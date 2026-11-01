@@ -18,6 +18,20 @@ test('feature routes support deep links, back navigation and keyboard skip links
   await expect(page).toHaveURL(/#\/context$/);
 });
 
+test('the app opens on the common home with one card per feature and links to each feature', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '오늘의 이동', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '홈', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['다음 이동', '대기 중인 제안', '최근 실행 상태']);
+  await expect(page.getByRole('main').getByText('연결 전')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole('link', { name: '근거와 제안 열기', exact: true }).click();
+  await expect(page).toHaveURL(/#\/context$/);
+  await expect(page.getByRole('heading', { name: '근거와 제안', exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+});
+
 test('phone preview remains usable at a narrow width and validates input', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/#/ui-preview');
