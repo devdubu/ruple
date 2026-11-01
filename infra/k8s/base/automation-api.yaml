@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: automation-api
+  labels:
+    app: automation-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: automation-api
+  template:
+    metadata:
+      labels:
+        app: automation-api
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 10
+      nodeSelector:
+        parasix.io/role: app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: automation-api
+        image: ruple-automation-api
+        env:
+        - name: APP_ENV
+          value: production
+        - name: AUTH_MODE
+          value: deny
+        - name: PORT
+          value: "3002"
+        ports:
+        - name: http
+          containerPort: 3002
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 192Mi
+        # /ready stays 503 while AUTH_MODE=deny; move this probe to /ready when a verifier exists.
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: automation-api
+  labels:
+    app: automation-api
+spec:
+  selector:
+    app: automation-api
+  ports:
+  - name: http
+    port: 3002
+    targetPort: http

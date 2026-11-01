@@ -15,6 +15,7 @@
     "dev:all": "cross-env VITE_DEV_TRACK=all nx run-many -t serve -p web,context-api,ai-api,automation-api,automation-worker,interaction-api --parallel=6 --outputStyle=stream",
     "check": "nx run-many -t lint typecheck test build && node harness/check.mjs && node harness/contracts.mjs && node --test harness/tests/*.test.mjs && node --test tools/development/*.test.mjs && node --test tools/deployment/*.test.mjs",
     "test:delivery": "node --test tools/deployment/*.test.mjs",
+    "test:images": "infra/deployment/build-images.sh && python3 scripts/smoke_images.py",
     "check:contracts": "node harness/contracts.mjs",
     "contract:new": "node harness/contract-drafts.mjs new",
     "contract:check": "node harness/contract-drafts.mjs check",
@@ -66,6 +67,7 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.1",
     "vite": "8.3.5",
-    "vitest": "5.0.5"
+    "vitest": "5.0.5",
+    "yaml": "2.9.0"
   }
 }

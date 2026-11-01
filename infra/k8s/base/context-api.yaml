@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: context-api
+  labels:
+    app: context-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: context-api
+  template:
+    metadata:
+      labels:
+        app: context-api
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 10
+      nodeSelector:
+        parasix.io/role: app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: context-api
+        image: ruple-context-api
+        env:
+        - name: APP_ENV
+          value: production
+        - name: AUTH_MODE
+          value: deny
+        - name: PORT
+          value: "3001"
+        ports:
+        - name: http
+          containerPort: 3001
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 192Mi
+        # /ready stays 503 while AUTH_MODE=deny; move this probe to /ready when a verifier exists.
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: context-api
+  labels:
+    app: context-api
+spec:
+  selector:
+    app: context-api
+  ports:
+  - name: http
+    port: 3001
+    targetPort: http
