@@ -8,6 +8,8 @@
 
 반복 방문 이력과 집·회사·즐겨찾기 등 등록 장소를 근거로 이동 루틴을 자동 제안하고, 사용자 승인 후 루틴을 활성화하는 방향을 추구합니다.
 
+개발·검토·배포의 기본 저장소는 [GitLab Ruple](https://gitlab.parasix.com/external-project/Ruple)입니다. GitHub에는 GitLab에서 배포에 성공한 커밋만 반영합니다. [배포 후 GitHub 게시 기준](docs/development/gitlab-delivery.md)에 연결 방법과 아직 구현하지 않은 실제 배포 범위를 정리했습니다.
+
 ## 현재 확정 기준
 
 2026년 10월 26일, 프로젝트 대표자 진민이 지금까지의 제품 방향·논리 아키텍처·개발 진행 기준을 확정했습니다. [전체 아키텍처와 제출 개발 계획](docs/planning/full-architecture-review-2026-10-26.md)이 제품·모듈·제출 범위의 기준입니다. 10월 27일에는 Kubernetes·MSA, 모듈별 화면·서버 수직 개발과 구체적인 [애플리케이션 아키텍처(AA)·기술 스택](docs/architecture/application-architecture.md)을 확정했습니다. 멀티모달 주 모델은 Gemma 4 12B IT입니다.

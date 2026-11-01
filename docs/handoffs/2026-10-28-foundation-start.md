@@ -6,12 +6,14 @@
 
 ## 1. 시작 위치
 
-새 기기에서 공개 GitHub `devdubu/ruple`의 `master`를 내려받고 최신 상태로 맞춥니다. 이 인계 직전 기준 커밋은 `f941af657948371b8ddc80ee2759d3c6a21cf003`이며, 이 문서를 포함한 후속 커밋이 원격에 있으면 그 커밋을 우선합니다.
+2026-10-30 갱신: 기본 저장소는 GitLab로 전환했습니다. GitLab에서 배포하고 성공한 커밋만 GitHub에 게시합니다. [현재 개발자 인계](../development/developer-handoff.md)와 [배포 기준](../development/gitlab-delivery.md)을 우선하며, 아래 완료 현황과 작업 순서는 2026-10-28 시점의 기록입니다.
+
+새 기기에서는 GitLab의 `master`를 내려받습니다. 이 인계 직전 기준 커밋은 `f941af657948371b8ddc80ee2759d3c6a21cf003`이며, 원격의 후속 커밋과 작업 브랜치 상태를 확인합니다.
 
 ```bash
-git clone git@github.com:devdubu/ruple.git
+git clone ssh://git@gitlab.parasix.com:2222/external-project/Ruple.git ruple
 cd ruple
-git pull --rebase origin master
+git pull --ff-only origin master
 git status --short
 ```
 

@@ -1,0 +1,35 @@
+# 실제 deploy 작업을 구현한 .gitlab-ci.yml에서만 include합니다.
+# Runner에는 Node.js 24와 Git이 필요합니다. executor/tag는 실제 Runner 확인 후 정합니다.
+.ruple-deploy:
+  stage: deploy
+  allow_failure: false
+  interruptible: false
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_PIPELINE_SOURCE =~ /^(push|web)$/'
+      # 배포 작업에서 지정한 when: manual을 덮지 않습니다.
+    - when: never
+  artifacts:
+    when: on_success
+    paths:
+      - local-artifacts/deployment/success.json
+    expire_in: 30 days
+
+github_after_deploy:
+  stage: .post
+  needs:
+    - job: deploy
+      artifacts: true
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_PIPELINE_SOURCE =~ /^(push|web)$/'
+      when: on_success
+    - when: never
+  resource_group: github-publish
+  interruptible: false
+  allow_failure: true
+  timeout: 5 minutes
+  script:
+    - node tools/deployment/delivery.mjs publish
