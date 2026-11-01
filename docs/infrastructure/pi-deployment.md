@@ -86,7 +86,7 @@ Kustomize 빌드는 기존 앱에서 쓰지 않았습니다. 🚧 Argo CD core�
 - 🚧 Runner: executor, tag, buildx 사용 여부. homelab 설정에는 `n100a`의 Docker 소켓 연결만 확인됩니다. `config.toml`은 저장소에 없습니다.
 - 🚧 도메인과 외부 경로: `ruple.parasix.com` 확정, n150 Traefik 경로, Pi Traefik 진입. repair의 외부 경로(R-5)도 완료 기록이 없습니다.
 - 🚧 자원: `pi-2`의 메모리 여유는 2026-10-27 기준 약 2.5GiB이고 repair 서버 계획과 공유합니다. 전체 Pod의 requests·limits를 확인해야 합니다.
-- 🚧 DB: 업무 저장소를 연결할 때 위치와 계정을 정합니다. 현재 API는 DB를 사용하지 않으므로 선언에 DB가 없습니다.
+- 🚧 DB: 위치는 [NAS 전용 인스턴스](nas-database.md)로 정했습니다. 현재 API는 DB를 사용하지 않으므로 선언에 DB가 없습니다. 연결할 때 비밀 주입과 NAS 송신 경로를 추가합니다.
 - 🚧 차량 프로필: 현재 웹 이미지는 `phone` 프로필로 빌드합니다. 차량 호스트 배포는 별도입니다.
 
 ## 검증 명령

@@ -16,6 +16,7 @@
     "check": "nx run-many -t lint typecheck test build && node harness/check.mjs && node harness/contracts.mjs && node --test harness/tests/*.test.mjs && node --test tools/development/*.test.mjs && node --test tools/deployment/*.test.mjs",
     "test:delivery": "node --test tools/deployment/*.test.mjs",
     "test:images": "infra/deployment/build-images.sh && python3 scripts/smoke_images.py",
+    "test:database": "python3 scripts/smoke_database.py",
     "check:contracts": "node harness/contracts.mjs",
     "contract:new": "node harness/contract-drafts.mjs new",
     "contract:check": "node harness/contract-drafts.mjs check",
