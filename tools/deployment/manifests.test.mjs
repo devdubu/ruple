@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse, parseAllDocuments } from 'yaml';
+import { pinImages } from './set-images.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const baseDirectory = path.join(root, 'infra/k8s/base');
@@ -91,6 +92,17 @@ test('the web proxy targets only the deployed services on their service ports', 
   const services = byKind('Service').filter((service) => service.metadata.name !== 'web')
     .map((service) => `${service.metadata.name}:${service.spec.ports[0].port}`).sort();
   assert.deepEqual(upstreams, services);
+});
+
+test('pinning replaces every placeholder with a registry image and digest, and refuses a missing digest', () => {
+  const text = read('infra/k8s/overlays/dev/kustomization.yaml');
+  const digest = `sha256:${'a'.repeat(64)}`;
+  const pinned = parse(pinImages(text, 'ghcr.io/example/ruple', () => digest));
+  assert.deepEqual(pinned.images.find((image) => image.name === 'ruple-web'),
+    { name: 'ruple-web', newName: 'ghcr.io/example/ruple/web', digest });
+  assert.ok(pinned.images.every((image) => image.newTag === undefined && image.digest === digest));
+  assert.equal(pinned.namespace, 'ruple-dev');
+  assert.throws(() => pinImages(text, 'ghcr.io/example/ruple', () => undefined), /No published digest/);
 });
 
 test('the dev overlay maps every image to a digest or the failing placeholder', () => {
