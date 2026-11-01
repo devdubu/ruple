@@ -14,6 +14,7 @@
 - [백엔드 공통 규약 v1](backend-conventions.md): 설정 검증·인증 연결·오류·요청 추적·JSON 로그·OpenAPI
 - [프론트 공통 기반 v1](frontend-foundation.md): 토큰·컴포넌트·화면 등록·API 주입·Query·개발 미리보기
 - [트랙별 DB·모의 실행](isolated-development.md): 서비스별 로컬 PostgreSQL·역할·Drizzle·기술 예제 데이터·상대 API 모의 응답·시험 시각
+- [공유 개발 DB 연결](shared-database.md): NAS PostgreSQL 접속 방법·권한·문제 해결
 - [계약 작성 기반](contract-authoring.md): 미등록 초안 생성·검증·공동 검토·등록, 공통 기술 원칙
 
 `/health`는 프로세스의 HTTP 응답 여부만 뜻합니다. `/ready`는 인증 설정과 등록한 probe를 검사하며 기본 `AUTH_MODE=deny`에서는 503입니다. DB·모델·RAG·작업 큐 준비나 제품 기능 완료를 뜻하지 않습니다. 워커는 기술 상태 API만 실행하며 예약·작업 처리를 하지 않습니다.
