@@ -87,7 +87,12 @@ def denied(reason, user, password, database, sql="SELECT 1", **options):
 
 
 def developer(instance, name, track):
-    return instance.tool("add-developer", name, track).split("Password (shown once): ")[1].strip()
+    output = instance.tool("add-developer", name, track)
+    path = instance.home / "developers" / f"dev_{name}.password"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600, oct(path.stat().st_mode)
+    password = path.read_text().strip()
+    assert len(password) == 64 and password not in output, "The password must stay out of command output"
+    return password
 
 
 def session_is_ended(user, password, database, action):
@@ -213,6 +218,7 @@ def main():
                                     lambda: instance.tool("remove-developer", "track_b_dev"))
             denied(BAD_PASSWORD, "dev_track_b_dev", first_b, "ruple_automation")
             assert "dev_track_b_dev" not in instance.tool("list")
+            assert not (instance.home / "developers" / "dev_track_b_dev.password").exists()
             assert "No such developer" in instance.tool("remove-developer", "track_b_dev")
             results["removalEndsAccessEvenWithLeftovers"] = True
 

@@ -71,6 +71,9 @@ check_settings() {
   require_env
   check_networks "$(setting RUPLE_ALLOWED_CIDRS)"
   check_san "$(setting RUPLE_TLS_SAN)"
+  case $(setting RUPLE_DB_DATA) in
+    ''|*[!A-Za-z0-9/_.-]*) die 'RUPLE_DB_DATA must be a volume name or a plain path' ;;
+  esac
   for name in $password_settings; do
     value=$(setting "$name")
     case $value in
@@ -186,6 +189,7 @@ init() {
     echo "RUPLE_TLS_SAN=$2"
     echo "RUPLE_DB_BIND=${RUPLE_DB_BIND:-127.0.0.1}"
     echo "RUPLE_DB_PORT=${RUPLE_DB_PORT:-5434}"
+    echo "RUPLE_DB_DATA=${RUPLE_DB_DATA:-data}"
     echo "RUPLE_ADMIN_PASSWORD=$(secret)"
     for service in CONTEXT AUTOMATION INTERACTION; do
       echo "RUPLE_${service}_MIGRATOR_PASSWORD=$(secret)"
@@ -218,12 +222,16 @@ ALTER ROLE :"role" NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION 
 ALTER ROLE :"role" SET statement_timeout = '60s';
 ALTER ROLE :"role" SET lock_timeout = '5s';
 ALTER ROLE :"role" SET idle_in_transaction_session_timeout = '60s';
+SET client_min_messages = 'error';
 REVOKE ruple_track_a, ruple_track_b FROM :"role";
 GRANT :"track" TO :"role";
 SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename = :'role';
 SQL
+  # A file, not stdout: this command may run through a logged remote session.
+  mkdir -p "$home/developers"
+  printf '%s\n' "$password" > "$home/developers/$role.password"
   echo "Role: $role"
-  echo "Password (shown once): $password"
+  echo "Password file: $home/developers/$role.password"
 }
 
 remove_developer() {
@@ -251,6 +259,7 @@ DROP OWNED BY :"role";
 \\connect postgres
 DROP ROLE :"role";
 SQL
+  rm -f "$home/developers/$role.password"
   echo "Removed: $role"
 }
 

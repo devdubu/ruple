@@ -13,7 +13,8 @@ services:
     ports:
       - "${RUPLE_DB_BIND:?Run ruple-db.sh init}:${RUPLE_DB_PORT:?Run ruple-db.sh init}:5432"
     volumes:
-      - data:/var/lib/postgresql/data
+      # A path binds that directory; the value "data" uses the named volume below.
+      - ${RUPLE_DB_DATA:?Run ruple-db.sh init}:/var/lib/postgresql/data
       - ./initdb:/docker-entrypoint-initdb.d:ro
     # TCP on purpose: the first-boot temporary server listens only on the socket and must not count as ready.
     healthcheck:
