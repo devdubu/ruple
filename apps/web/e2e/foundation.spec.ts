@@ -2,6 +2,17 @@ import { expect, test, type Page } from '@playwright/test';
 
 const carApp = 'http://127.0.0.1:5274';
 const menuOf = (page: Page) => page.getByRole('navigation', { name: '주요 메뉴' });
+const mapOf = (page: Page) => page.getByRole('figure', { name: '시험 자료 경로 지도' });
+const minimalStyle = {
+  version: 8,
+  sources: { empty: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } },
+  layers: [{ id: 'empty', type: 'line', source: 'empty' }],
+};
+
+// The map host stays out of the suite: tests decide whether it answers.
+test.beforeEach(async ({ page }) => {
+  await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
+});
 
 test('feature routes support deep links, back navigation and keyboard skip links', async ({ page }) => {
   await page.goto('/#/context');
@@ -31,12 +42,48 @@ test('the app opens on the common home with one card per feature and links to ea
   expect(await page.evaluate(() => window.history.length)).toBe(entries);
   await expect(page.getByRole('link', { name: '홈', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['다음 이동', '대기 중인 제안', '최근 실행 상태']);
-  await expect(page.getByRole('main').getByText('연결 전')).toHaveCount(3);
+  await expect(page.getByRole('main').getByText('연결 전')).toHaveCount(2);
+  await expect(page.getByRole('main').getByText('시험 자료', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole('link', { name: '근거와 제안 열기', exact: true }).click();
   await expect(page).toHaveURL(/#\/context$/);
   await expect(page.getByRole('heading', { name: '근거와 제안', exact: true })).toBeVisible();
   await expect(page.getByRole('main')).toBeFocused();
+});
+
+test('the route map falls back to a sketch that the title and panel do not cover', async ({ page }) => {
+  for (const [app, width, height] of [['', 375, 812], [carApp, 540, 600], [carApp, 812, 375], [carApp, 540, 420]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${app}/#/home`);
+    await expect(mapOf(page)).toHaveAttribute('data-map-state', 'fallback');
+    await expect(mapOf(page).getByRole('link')).toHaveCount(0);
+    const ends = mapOf(page).locator('circle');
+    await expect(ends).toHaveCount(2);
+    for (let index = 0; index < 2; index += 1) {
+      const covered = await ends.nth(index).evaluate((end) => {
+        const { x, y, width: size } = end.getBoundingClientRect();
+        return document.elementFromPoint(x + size / 2, y + size / 2)?.closest('figure') === null;
+      });
+      expect(covered, `route end ${index} at ${width}×${height}`).toBe(false);
+    }
+  }
+});
+
+test('the production build loads the map worker, draws the route and credits the map data', async ({ page }) => {
+  await page.unroute('https://tiles.openfreemap.org/**');
+  const hosts = new Set<string>();
+  page.on('request', (request) => { hosts.add(new URL(request.url()).host); });
+  await page.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ json: minimalStyle }));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('http://127.0.0.1:4173/#/home');
+  const webgl = await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')));
+  test.skip(!webgl, 'This Chromium has no WebGL 2');
+  await expect(mapOf(page)).toHaveAttribute('data-map-state', 'ready', { timeout: 15000 });
+  await expect(mapOf(page).locator('canvas')).toBeVisible();
+  await expect(mapOf(page).getByRole('link', { name: '© OpenStreetMap' })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+  expect([...hosts].sort()).toEqual(['127.0.0.1:4173', 'tiles.openfreemap.org']);
+  await page.getByRole('link', { name: '루틴', exact: true }).click();
+  await expect(mapOf(page)).toHaveCount(0);
 });
 
 test('the menu stays on screen and each history entry keeps its own scroll position', async ({ page }) => {
@@ -94,6 +141,13 @@ test('landscape car windows use a left rail and show the home without scrolling'
   await expect(cards).toHaveCount(3);
   for (let index = 0; index < 3; index += 1) await expect(cards.nth(index)).toBeInViewport({ ratio: 1 });
   expect(await page.getByRole('main').evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
+  const vehicle = page.getByRole('main').locator('img');
+  await expect(vehicle).toBeInViewport({ ratio: 1 });
+  expect(await vehicle.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBeGreaterThan(0);
+  await expect(mapOf(page)).toBeInViewport({ ratio: 1 });
+  const proposal = page.getByRole('link', { name: '대기 중인 제안 연결 전', exact: true });
+  await expect(proposal).toBeInViewport({ ratio: 1 });
+  expect((await proposal.boundingBox())!.height).toBeGreaterThanOrEqual(64);
   await page.screenshot({ path: 'local-artifacts/frontend/car-landscape.png' });
   await page.goto(`${carApp}/#/routines/sample`);
   await expect(page.getByRole('banner')).toBeVisible();
@@ -245,6 +299,9 @@ test('production serves Korean Asta Sans locally with its license and no font CD
   const license = await page.request.get('http://127.0.0.1:4173/licenses/asta-sans-OFL.txt');
   expect(license.ok()).toBe(true);
   expect(await license.text()).toContain('SIL OPEN FONT LICENSE Version 1.1');
+  const vehicleLicense = await page.request.get('http://127.0.0.1:4173/licenses/car-concept-CC-BY-4.0.txt');
+  expect(vehicleLicense.ok()).toBe(true);
+  expect(await vehicleLicense.text()).toContain('Creative Commons Attribution 4.0 International');
 });
 
 test('browser API client handles the registered error contract without leaking messages', async ({ page }) => {

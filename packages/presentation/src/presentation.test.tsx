@@ -7,7 +7,7 @@ import type { FormEvent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AppShell, AsyncContent, BareLayout, Button, DeviceProvider, Dialog, DialogContent,
-  DialogDescription, DialogTitle, DialogTrigger, HomeCard, HomeIcon, InputField, ThemeSelect, createHomeFeature, createSettingsFeature,
+  DialogDescription, DialogTitle, DialogTrigger, HomeCard, HomeHero, HomeIcon, InputField, RouteMap, ThemeSelect, createHomeFeature, createSettingsFeature,
   defineFeatures, useFeatureSubPath, validateFeatureMetadata, ThemeProvider, type FeatureEntry, type HomeCardEntry,
 } from './index';
 
@@ -166,6 +166,7 @@ describe('app shell', () => {
     expect(screen.getByRole('combobox', { name: '화면 테마' })).toBeVisible();
     expect(screen.getByRole('link', { name: '숨은 화면' })).toHaveAttribute('href', '#/hidden');
     expect(screen.queryByRole('link', { name: '첫 화면' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '출처 전문' })).toHaveAttribute('href', 'licenses/car-concept-CC-BY-4.0.txt');
   });
   it('applies the resolved theme to the document and clears it on unmount', async () => {
     const user = userEvent.setup();
@@ -182,6 +183,51 @@ describe('common home', () => {
   const card = (title: string) => () => <HomeCard title={title} status="연결 전" description="설명" href="#/first" actionLabel={`${title} 열기`} />;
   const page = (id: string, homeCards: HomeCardEntry[]) => (
     { id, path: `/${id}`, label: id, Component: () => <h1>{id}</h1>, homeCards });
+  const route = [[127.1, 37.4], [127.05, 37.45], [127.03, 37.5]] as const;
+  const Hero = () => <HomeHero title="다음 이동" status="시험 자료" time="08:10" detail="회사까지" days={[true, false, false, false, false, false, false]}
+    route={route} routeLabel="경로 지도" href="#/first" actionLabel="루틴 열기" />;
+  const noWebGL = () => vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+
+  it('draws a route sketch without WebGL and names the map', async () => {
+    const getContext = noWebGL();
+    render(<RouteMap route={route} label="경로 지도" />);
+    const map = screen.getByRole('figure', { name: '경로 지도' });
+    await waitFor(() => expect(map).toHaveAttribute('data-map-state', 'fallback'));
+    expect(map.querySelectorAll('circle')).toHaveLength(2);
+    expect(map.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(3);
+    expect(within(map).queryByRole('link')).not.toBeInTheDocument();
+    getContext.mockRestore();
+  });
+  it('places the hero with the map, keeps other cards and marks test data', () => {
+    const getContext = noWebGL();
+    const { Component } = createHomeFeature([page('mixed', [
+      { id: 'other-card', order: 1, Component: card('다른 카드') },
+      { id: 'hero-card', order: 2, hero: true, Component: Hero },
+    ])]);
+    render(<Component />);
+    expect(screen.getByRole('heading', { level: 1, name: '오늘의 이동' })).toBeVisible();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['다음 이동', '다른 카드']);
+    expect(screen.getByText('시험 자료')).toBeVisible();
+    expect(screen.getByRole('figure', { name: '경로 지도' })).toBeVisible();
+    expect(screen.getByRole('img', { name: '반복 요일 월' })).toBeVisible();
+    expect(document.querySelector('main img, img')).toBeNull();
+    getContext.mockRestore();
+  });
+  it('shows the vehicle only on the car profile and turns car cards into single links', () => {
+    const getContext = noWebGL();
+    const Card = card('카드');
+    render(<DeviceProvider device="car"><Hero /><Card /></DeviceProvider>);
+    expect(document.querySelector('img')).toHaveAttribute('alt', '');
+    expect(screen.getByRole('link', { name: '카드 연결 전' })).toHaveAttribute('href', '#/first');
+    expect(screen.queryByText('설명')).not.toBeInTheDocument();
+    getContext.mockRestore();
+  });
+  it('allows one hero and rejects other hero values', () => {
+    const entry = { order: 1, hero: true, Component: Hero };
+    expect(() => defineFeatures([page('one', [{ ...entry, id: 'a' }]), page('two', [{ ...entry, id: 'b' }])])).toThrow('home card');
+    expect(() => defineFeatures([page('one', [{ ...entry, id: 'a', hero: 'yes' } as unknown as HomeCardEntry])])).toThrow('home card');
+    expect(defineFeatures([page('one', [{ ...entry, id: 'a' }, { id: 'b', order: 2, hero: false, Component: Hero }])])).toHaveLength(1);
+  });
 
   it('shows feature cards by order and keeps the metadata contract unchanged', () => {
     const features = [page('late', [{ id: 'late-card', order: 20, Component: card('나중 카드') }]),

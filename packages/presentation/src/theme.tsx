@@ -17,6 +17,7 @@ export function useTheme() {
   if (!theme) throw new Error('ThemeProvider is required');
   return theme;
 }
+export const useResolvedTheme = () => useContext(ThemeContext)?.resolved ?? 'light';
 export function ThemeProvider({ defaultMode = 'system', children }: { defaultMode?: ThemeMode; children: ReactNode }) {
   const [mode, setMode] = useState<ThemeMode>(defaultMode);
   const dark = useSyncExternalStore(subscribe, systemIsDark, () => false);

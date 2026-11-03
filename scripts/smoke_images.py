@@ -2,6 +2,7 @@
 """Run the built images under the cluster's restrictions and report what they use."""
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.error
@@ -50,6 +51,11 @@ def verify_routes():
     assert headers["X-Content-Type-Options"] == "nosniff"
     assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
     assert "nginx/" not in (headers["Server"] or "")
+    assert "https://tiles.openfreemap.org" in headers["Content-Security-Policy"]
+    entry = re.search(r"/assets/index-[\w-]+\.js", body).group()
+    worker = re.search(r"assets/maplibre-gl-worker-[\w-]+\.mjs", fetch(entry)[1]).group()
+    status, _, worker_headers = fetch(f"/{worker}")
+    assert status == 200 and worker_headers["Content-Type"] == "text/javascript", worker_headers["Content-Type"]
     assert fetch("/nginx-health")[0] == 200
     assert fetch("/some/unknown/page")[0] == 200
     assert fetch("/services/ai/health")[0] == 404

@@ -1,6 +1,7 @@
 export * from './registry';
 export * from './app-shell';
 export * from './home';
+export * from './route-map';
 export * from './settings';
 export * from './icons';
 export * from './device';

@@ -18,6 +18,13 @@ function SettingsPage({ links }: { links: FeatureEntry[] }) {
         {links.map(({ id, path, label }) => <a key={id} href={`#${path}`} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>{label}</a>)}
       </CardContent>
     </Card>}
+    <Card>
+      <CardHeader><CardTitle>자료 출처</CardTitle></CardHeader>
+      <CardContent className="text-sm leading-relaxed text-muted-foreground">
+        <p>지도: OpenFreeMap, OpenMapTiles, OpenStreetMap 기여자</p>
+        <p>차량 이미지: Car Concept, Eric Chadwick, Darmstadt Graphics Group, CC BY 4.0을 수정해 사용 (<a href="licenses/car-concept-CC-BY-4.0.txt" className="underline">출처 전문</a>)</p>
+      </CardContent>
+    </Card>
   </div>;
 }
 
