@@ -1,0 +1,541 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:identity-auth:0.1.0",
+  "title": "DRAFT identity-auth",
+  "description": "🚧 미등록 초안. 호출별 적용 정의는 README.md 4장을 따릅니다. 오류 응답은 platform-http의 error 형식을 그대로 사용합니다.",
+  "oneOf": [
+    { "$ref": "#/$defs/createAccountRequest" },
+    { "$ref": "#/$defs/loginRequest" },
+    { "$ref": "#/$defs/emptyBody" },
+    { "$ref": "#/$defs/refreshTokenBody" },
+    { "$ref": "#/$defs/changePasswordRequest" },
+    { "$ref": "#/$defs/passwordResetRequest" },
+    { "$ref": "#/$defs/createPairingRequest" },
+    { "$ref": "#/$defs/userCodeBody" },
+    { "$ref": "#/$defs/decisionRequest" },
+    { "$ref": "#/$defs/pollSecretBody" },
+    { "$ref": "#/$defs/confirmRequest" },
+    { "$ref": "#/$defs/phoneSession" },
+    { "$ref": "#/$defs/carSession" },
+    { "$ref": "#/$defs/result" },
+    { "$ref": "#/$defs/me" },
+    { "$ref": "#/$defs/deviceList" },
+    { "$ref": "#/$defs/pairingCreated" },
+    { "$ref": "#/$defs/pairingLookup" },
+    { "$ref": "#/$defs/decisionResponse" },
+    { "$ref": "#/$defs/pairingPending" },
+    { "$ref": "#/$defs/pairingSlowDown" },
+    { "$ref": "#/$defs/pairingConfirmRequired" },
+    { "$ref": "#/$defs/pairingTerminal" },
+    { "$ref": "#/$defs/accessTokenHeader" },
+    { "$ref": "#/$defs/accessTokenClaims" }
+  ],
+  "$defs": {
+    "id": {
+      "description": "identity-api가 발급하는 불투명 식별자. platform-http identityId와 같은 형식",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "utcTime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(Z|\\+00:00)$"
+    },
+    "email": {
+      "description": "ASCII 이메일만 받음. 서버가 소문자로 정규화한 뒤 비교",
+      "type": "string",
+      "format": "email",
+      "maxLength": 254
+    },
+    "accountHint": {
+      "description": "정규화한 이메일의 마스킹 값. 로컬 부분 첫 글자, ***, @, 도메인",
+      "type": "string",
+      "maxLength": 254,
+      "pattern": "^[^@\\s]\\*\\*\\*@[^@\\s]+$"
+    },
+    "password": {
+      "description": "기존 비밀번호 입력. 길이는 유니코드 코드 포인트 기준",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "newPassword": {
+      "description": "가입·변경·재설정의 새 비밀번호. 최소 12자",
+      "type": "string",
+      "minLength": 12,
+      "maxLength": 128
+    },
+    "displayName": {
+      "description": "사용자 표시 이름. 제어·서식·구분·사용자 정의·미할당·기본 무시 문자, U+0020 외 공백, 앞뒤 공백을 받지 않음",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "pattern": "^(?! )(?!.* $)[^\\p{C}\\p{Zl}\\p{Zp}\\p{Default_Ignorable_Code_Point}\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000]+$"
+    },
+    "vehicleNameInput": {
+      "description": "차량이 보낸 미확인 표시 이름. 서버가 NFC 정규화 후 displayName이 금지하는 문자를 제거하고 공백을 정리함. 정리 후 비거나 24자를 넘으면 400",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "vehicleName": {
+      "description": "서버가 정리한 미확인 차량 이름. displayName과 같은 문자 규칙. 텍스트로만 표시",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "pattern": "^(?! )(?!.* $)[^\\p{C}\\p{Zl}\\p{Zp}\\p{Default_Ignorable_Code_Point}\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000]+$"
+    },
+    "accessToken": {
+      "description": "JWS compact 형식의 접근 토큰. 머리와 내용은 accessTokenHeader·accessTokenClaims",
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+    },
+    "opaqueSecret": {
+      "description": "256비트 난수의 정규 base64url(패딩 없음, 남는 비트 0). 갱신 토큰·조회 비밀값·일회용 값에 사용",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+    },
+    "userCode": {
+      "description": "0·O·1·I를 뺀 32자 집합의 8자 코드. 서버 응답은 하이픈 없는 대문자",
+      "type": "string",
+      "pattern": "^[2-9A-HJ-NP-Z]{8}$"
+    },
+    "userCodeInput": {
+      "description": "폰 입력. 서버가 대문자로 바꾸고 하이픈을 지워 정규화. 공백은 받지 않음",
+      "type": "string",
+      "pattern": "^[2-9A-HJ-NP-Za-hj-np-z]{4}-?[2-9A-HJ-NP-Za-hj-np-z]{4}$"
+    },
+    "longCodeInput": {
+      "description": "초대·재설정 코드. 130비트 난수를 userCode와 같은 문자 집합 26자로 표현. 하이픈 구분 허용",
+      "type": "string",
+      "pattern": "^[2-9A-HJ-NP-Za-hj-np-z](?:-?[2-9A-HJ-NP-Za-hj-np-z]){25}$"
+    },
+    "matchNumber": {
+      "description": "대조 번호. 두 자리 정수",
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 99
+    },
+    "accessExpiresIn": {
+      "description": "접근 토큰 유효 시간(초). 클라이언트는 단조 시계로 만료를 판단",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 900
+    },
+    "confirmExpiresIn": {
+      "description": "확정 기한까지 남은 시간(초). 승인 후 2분과 생성 후 10분 중 이른 시각 기준",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 120
+    },
+    "pollInterval": {
+      "description": "상태 조회 최소 간격(초)",
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 60
+    },
+    "signature": {
+      "description": "설치 키 서명 64바이트의 정규 base64url. ES256은 r||s 고정 길이",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{85}[AQgw]$"
+    },
+    "keyCoordinate": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+    },
+    "installKey": {
+      "description": "설치 공개 키 JWK. kty·crv·좌표 외의 멤버(개인 키 성분 d 포함)는 받지 않음",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kty", "crv", "x"],
+          "properties": {
+            "kty": { "const": "OKP" },
+            "crv": { "const": "Ed25519" },
+            "x": { "$ref": "#/$defs/keyCoordinate" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kty", "crv", "x", "y"],
+          "properties": {
+            "kty": { "const": "EC" },
+            "crv": { "const": "P-256" },
+            "x": { "$ref": "#/$defs/keyCoordinate" },
+            "y": { "$ref": "#/$defs/keyCoordinate" }
+          }
+        }
+      ]
+    },
+    "pairingState": {
+      "enum": ["pending", "confirm_required", "confirmed", "denied", "cancelled", "expired", "failed"]
+    },
+    "terminalState": {
+      "enum": ["confirmed", "denied", "cancelled", "expired", "failed"]
+    },
+    "createAccountRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inviteCode", "email", "password", "displayName"],
+      "properties": {
+        "inviteCode": { "$ref": "#/$defs/longCodeInput" },
+        "email": { "$ref": "#/$defs/email" },
+        "password": { "$ref": "#/$defs/newPassword" },
+        "displayName": { "$ref": "#/$defs/displayName" }
+      }
+    },
+    "loginRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["email", "password"],
+      "properties": {
+        "email": { "$ref": "#/$defs/email" },
+        "password": { "$ref": "#/$defs/password" }
+      }
+    },
+    "emptyBody": {
+      "description": "폰의 쿠키 기반 갱신·종료 본문과 기기 해제 본문",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "refreshTokenBody": {
+      "description": "차량의 본문 기반 갱신·종료 본문",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["refreshToken"],
+      "properties": {
+        "refreshToken": { "$ref": "#/$defs/opaqueSecret" }
+      }
+    },
+    "changePasswordRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currentPassword", "newPassword"],
+      "properties": {
+        "currentPassword": { "$ref": "#/$defs/password" },
+        "newPassword": { "$ref": "#/$defs/newPassword" }
+      }
+    },
+    "passwordResetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["email", "resetCode", "newPassword"],
+      "properties": {
+        "email": { "$ref": "#/$defs/email" },
+        "resetCode": { "$ref": "#/$defs/longCodeInput" },
+        "newPassword": { "$ref": "#/$defs/newPassword" }
+      }
+    },
+    "createPairingRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vehicleName"],
+      "properties": {
+        "vehicleName": { "$ref": "#/$defs/vehicleNameInput" },
+        "installKey": { "$ref": "#/$defs/installKey" }
+      }
+    },
+    "userCodeBody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userCode"],
+      "properties": {
+        "userCode": { "$ref": "#/$defs/userCodeInput" }
+      }
+    },
+    "decisionRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["userCode", "decision", "password"],
+          "properties": {
+            "userCode": { "$ref": "#/$defs/userCodeInput" },
+            "decision": { "const": "approve" },
+            "password": { "$ref": "#/$defs/password" }
+          }
+        },
+        {
+          "description": "deny는 pending에서, withdraw는 승인한 사용자가 confirm_required에서 사용",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["userCode", "decision"],
+          "properties": {
+            "userCode": { "$ref": "#/$defs/userCodeInput" },
+            "decision": { "enum": ["deny", "withdraw"] }
+          }
+        }
+      ]
+    },
+    "pollSecretBody": {
+      "description": "차량의 상태 조회·취소 본문",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pollSecret"],
+      "properties": {
+        "pollSecret": { "$ref": "#/$defs/opaqueSecret" }
+      }
+    },
+    "confirmRequest": {
+      "description": "설치 공개 키를 등록한 요청은 signature가 필수. 서명 대상은 README 6장",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pollSecret", "matchNumber"],
+      "properties": {
+        "pollSecret": { "$ref": "#/$defs/opaqueSecret" },
+        "matchNumber": { "$ref": "#/$defs/matchNumber" },
+        "signature": { "$ref": "#/$defs/signature" }
+      }
+    },
+    "phoneSession": {
+      "description": "폰 가입·로그인·갱신·비밀번호 변경 응답. 갱신 토큰은 본문이 아니라 쿠키로 전달",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accessToken", "tokenType", "expiresIn", "userId", "deviceId", "displayName"],
+      "properties": {
+        "accessToken": { "$ref": "#/$defs/accessToken" },
+        "tokenType": { "const": "Bearer" },
+        "expiresIn": { "$ref": "#/$defs/accessExpiresIn" },
+        "userId": { "$ref": "#/$defs/id" },
+        "deviceId": { "$ref": "#/$defs/id" },
+        "displayName": { "$ref": "#/$defs/displayName" }
+      }
+    },
+    "carSession": {
+      "description": "차량 확정·갱신 응답. 네이티브 계층만 갱신 토큰을 다룸",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accessToken", "tokenType", "expiresIn", "refreshToken", "userId", "deviceId", "vehicleId", "displayName", "accountHint"],
+      "properties": {
+        "accessToken": { "$ref": "#/$defs/accessToken" },
+        "tokenType": { "const": "Bearer" },
+        "expiresIn": { "$ref": "#/$defs/accessExpiresIn" },
+        "refreshToken": { "$ref": "#/$defs/opaqueSecret" },
+        "userId": { "$ref": "#/$defs/id" },
+        "deviceId": { "$ref": "#/$defs/id" },
+        "vehicleId": { "$ref": "#/$defs/id" },
+        "displayName": { "$ref": "#/$defs/displayName" },
+        "accountHint": { "$ref": "#/$defs/accountHint" }
+      }
+    },
+    "result": {
+      "description": "본문이 필요 없는 성공 응답. 204 대신 200과 JSON",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result"],
+      "properties": {
+        "result": { "enum": ["ended", "password_reset", "revoked"] }
+      }
+    },
+    "device": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["deviceId", "kind", "connectedAt", "lastUsedAt", "current"],
+          "properties": {
+            "deviceId": { "$ref": "#/$defs/id" },
+            "kind": { "const": "phone" },
+            "connectedAt": { "$ref": "#/$defs/utcTime" },
+            "lastUsedAt": { "$ref": "#/$defs/utcTime" },
+            "current": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["deviceId", "kind", "vehicleId", "vehicleName", "connectedAt", "lastUsedAt", "current"],
+          "properties": {
+            "deviceId": { "$ref": "#/$defs/id" },
+            "kind": { "const": "car" },
+            "vehicleId": { "$ref": "#/$defs/id" },
+            "vehicleName": { "$ref": "#/$defs/vehicleName" },
+            "connectedAt": { "$ref": "#/$defs/utcTime" },
+            "lastUsedAt": { "$ref": "#/$defs/utcTime" },
+            "current": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "me": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userId", "displayName", "accountHint", "device"],
+      "properties": {
+        "userId": { "$ref": "#/$defs/id" },
+        "displayName": { "$ref": "#/$defs/displayName" },
+        "accountHint": { "$ref": "#/$defs/accountHint" },
+        "device": { "$ref": "#/$defs/device" }
+      }
+    },
+    "deviceList": {
+      "description": "호출자 소유의 활성 기기. 폐기된 기기는 포함하지 않음",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["devices"],
+      "properties": {
+        "devices": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/device" }
+        }
+      }
+    },
+    "pairingCreated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pairingId", "pollSecret", "userCode", "verificationUri", "verificationUriComplete", "expiresIn", "interval"],
+      "properties": {
+        "pairingId": { "$ref": "#/$defs/id" },
+        "pollSecret": { "$ref": "#/$defs/opaqueSecret" },
+        "userCode": { "$ref": "#/$defs/userCode" },
+        "verificationUri": { "type": "string", "format": "uri", "maxLength": 512, "pattern": "^https://" },
+        "verificationUriComplete": { "type": "string", "format": "uri", "maxLength": 512, "pattern": "^https://" },
+        "expiresIn": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "interval": { "$ref": "#/$defs/pollInterval" }
+      }
+    },
+    "pairingLookup": {
+      "description": "폰의 요청 조회 결과. 대조 번호는 담지 않음. failureReason은 승인한 사용자의 failed 조회에만 담음",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vehicleName", "requestedAt", "ageSeconds", "state", "decidedByCaller"],
+      "properties": {
+        "vehicleName": { "$ref": "#/$defs/vehicleName" },
+        "requestedAt": { "$ref": "#/$defs/utcTime" },
+        "ageSeconds": { "type": "integer", "minimum": 0 },
+        "state": { "$ref": "#/$defs/pairingState" },
+        "decidedByCaller": { "type": "boolean" },
+        "failureReason": {
+          "enum": ["wrong_number", "signature_invalid", "approval_revoked", "vehicle_limit"]
+        }
+      }
+    },
+    "decisionResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["result", "matchNumber", "confirmExpiresIn"],
+          "properties": {
+            "result": { "const": "approved" },
+            "matchNumber": { "$ref": "#/$defs/matchNumber" },
+            "confirmExpiresIn": { "$ref": "#/$defs/confirmExpiresIn" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["result"],
+          "properties": {
+            "result": { "enum": ["denied", "withdrawn"] }
+          }
+        },
+        {
+          "description": "결정할 수 없는 요청. 대조 번호를 담지 않음",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["result", "state", "decidedByCaller"],
+          "properties": {
+            "result": { "const": "not_pending" },
+            "state": { "$ref": "#/$defs/pairingState" },
+            "decidedByCaller": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "pairingPending": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": { "const": "pending" }
+      }
+    },
+    "pairingSlowDown": {
+      "description": "상태가 아니라 조회 간격 경고. 다음 조회는 interval 이후",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "interval"],
+      "properties": {
+        "state": { "const": "slow_down" },
+        "interval": { "$ref": "#/$defs/pollInterval" }
+      }
+    },
+    "pairingConfirmRequired": {
+      "description": "후보와 일회용 값은 승인 시점에 한 번 정하고 확정 기한까지 바꾸지 않음",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "candidates", "nonce", "confirmExpiresIn"],
+      "properties": {
+        "state": { "const": "confirm_required" },
+        "candidates": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/matchNumber" }
+        },
+        "nonce": { "$ref": "#/$defs/opaqueSecret" },
+        "confirmExpiresIn": { "$ref": "#/$defs/confirmExpiresIn" }
+      }
+    },
+    "pairingTerminal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": { "$ref": "#/$defs/terminalState" }
+      }
+    },
+    "accessTokenHeader": {
+      "description": "identity-api가 발급하는 머리. 이 형식에는 jku·jwk·x5u·x5c가 없음. 검증기는 이 머리가 있어도 키 조회에 쓰지 않고 설정된 kid만 사용",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alg", "typ", "kid"],
+      "properties": {
+        "alg": { "const": "EdDSA" },
+        "typ": { "const": "at+jwt" },
+        "kid": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" }
+      }
+    },
+    "accessTokenClaims": {
+      "description": "업무 서비스 검증기가 소비하는 접근 토큰 내용. iat·exp는 NumericDate(초). iss·aud는 배포 설정값",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["iss", "aud", "sub", "did", "kind", "iat", "exp", "jti"],
+          "properties": {
+            "iss": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "aud": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "sub": { "$ref": "#/$defs/id" },
+            "did": { "$ref": "#/$defs/id" },
+            "kind": { "const": "phone" },
+            "iat": { "type": "integer", "minimum": 0 },
+            "exp": { "type": "integer", "minimum": 0 },
+            "jti": { "$ref": "#/$defs/id" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["iss", "aud", "sub", "did", "vid", "kind", "iat", "exp", "jti"],
+          "properties": {
+            "iss": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "aud": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "sub": { "$ref": "#/$defs/id" },
+            "did": { "$ref": "#/$defs/id" },
+            "vid": { "$ref": "#/$defs/id" },
+            "kind": { "const": "car" },
+            "iat": { "type": "integer", "minimum": 0 },
+            "exp": { "type": "integer", "minimum": 0 },
+            "jti": { "$ref": "#/$defs/id" }
+          }
+        }
+      ]
+    }
+  }
+}
