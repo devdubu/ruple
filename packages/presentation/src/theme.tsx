@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
@@ -21,6 +21,12 @@ export function ThemeProvider({ defaultMode = 'system', children }: { defaultMod
   const [mode, setMode] = useState<ThemeMode>(defaultMode);
   const dark = useSyncExternalStore(subscribe, systemIsDark, () => false);
   const resolved = mode === 'system' ? (dark ? 'dark' : 'light') : mode;
+  // The page background, scrollbars and overscroll area belong to the document, not this wrapper.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = resolved;
+    return () => { delete root.dataset.theme; };
+  }, [resolved]);
   return <ThemeContext value={{ mode, resolved, setMode }}>
     <div data-theme={resolved} data-theme-mode={mode} className="min-h-dvh bg-background text-foreground">{children}</div>
   </ThemeContext>;

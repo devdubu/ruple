@@ -19,7 +19,7 @@ pnpm dev:b
 
 | 위치 | 제공하는 것 |
 |---|---|
-| packages/presentation | 토큰·컴포넌트·디바이스 프로필·앱 셸·공통 홈·화면 등록 |
+| packages/presentation | 토큰·컴포넌트·디바이스 프로필·앱 셸·공통 홈·설정·아이콘·화면 등록 |
 | packages/platform | 기존 HTTP 기술 계약의 소비자 타입·응답 검사 |
 | packages/platform-client | API 클라이언트·서비스 주입·Query·캐시 경계 |
 | packages/<도메인>/ui | 담당자가 구현할 기능 화면·서버 상태 연결 |
@@ -45,8 +45,9 @@ Tailwind 4는 presentation, `packages/*/ui/src`, `apps/web/src`를 스캔합니�
 | Dialog* | Radix 기반 명명·포커스 제한·Escape·트리거 복귀 |
 | LoadingState·EmptyState·ErrorState | 로딩·확인된 빈 결과·실패·재시도 |
 | AsyncContent | 최초 실패와 기존 데이터가 있는 갱신 실패 구분 |
+| BareLayout | 로그인·기기 연결처럼 메뉴 없이 표시할 화면의 틀 |
 
-shadcn/ui 방식으로 컴포넌트 소스를 저장소가 소유합니다. Radix·CVA·clsx·tailwind-merge를 사용하며 `components.json`에 위치를 기록했습니다. 기본 재료는 presentation에, 업무 카드·폼의 구성은 담당 UI 패키지에 둡니다. 표·날짜 선택·음성·Gen UI 렌더러는 아직 없습니다.
+shadcn/ui 방식으로 컴포넌트 소스를 저장소가 소유합니다. Radix·CVA·clsx·tailwind-merge·lucide-react를 사용하며 `components.json`에 위치를 기록했습니다. 기본 재료는 presentation에, 업무 카드·폼의 구성은 담당 UI 패키지에 둡니다. 표·날짜 선택·음성·Gen UI 렌더러는 아직 없습니다.
 
 본문 건너뛰기·focus-visible·스크린리더 상태·reduced-motion을 기본으로 둡니다. 상세 화면의 접근성·입력 설명·초점 이동은 담당 기능에서 추가 검토합니다.
 
@@ -58,23 +59,75 @@ phone은 본문 16px, 보통 컨트롤 48px, 작은 컨트롤 최소 44px입니�
 <ThemeProvider><DeviceProvider device="car"><Button>내용 확인</Button></DeviceProvider></ThemeProvider>
 ```
 
-전체 앱은 `VITE_DEVICE_PROFILE=phone|car`로 선택합니다. 미리보기에서는 샘플 영역만 전환합니다. 좁은 화면은 가로 메뉴, 넓은 화면은 사이드 메뉴를 사용합니다.
+전체 앱은 `VITE_DEVICE_PROFILE=phone|car`로 선택합니다. 미리보기에서는 샘플 영역만 전환합니다.
 
 웹에서 검증한 표시 프로필입니다. 실제 Pleos WebView·Capacitor 호환, 주행 중 허용 정보·입력·마이크·심사 적합성은 미검증입니다. Tailwind 4의 최신 CSS를 사용하므로 대상 WebView 버전을 포함한 호스트 시험이 필요합니다.
+
+## 앱 셸
+
+폰과 차량은 같은 셸을 사용하고, 메뉴 위치는 기기가 아니라 창 방향으로 정합니다. Pleos가 앱에 세로·가로 두 레이아웃을 요구하고 창 크기가 바뀌어도 핵심 기능을 유지하도록 안내하기 때문입니다. 2026-11-03 진민이 이 구조를 승인했습니다. 앱 내부 사이드·하단 메뉴는 Pleos 문서에서 기준을 확인하지 못한 Ruple의 자체 판단입니다.
+
+```mermaid
+flowchart TD
+    session{"🚧 로그인 상태, 인증 구현 시 연결"}
+    session -->|"미인증·기기 미연결"| bare["BareLayout: 메뉴 없음"]
+    session -->|"인증"| shell["AppShell: 창 높이 고정"]
+    shell --> window{"창 방향"}
+    window -->|"세로"| portrait["상단 막대 + 본문 + 하단 메뉴"]
+    window -->|"가로"| landscape["왼쪽 레일 + 본문"]
+    portrait --> main["main만 스크롤"]
+    landscape --> main
+    main --> route{"경로 판정, 가장 긴 등록 경로"}
+    route -->|"일치"| depth{"세부 경로 있음"}
+    route -->|"불일치"| missing["화면을 찾을 수 없어요"]
+    depth -->|"없음"| root["기능 첫 화면"]
+    depth -->|"있음"| detail["상단 막대에 뒤로 표시, useFeatureSubPath로 전달"]
+```
+
+| 영역 | 세로 창 | 가로 창 |
+|---|---|---|
+| 메뉴 | 하단 | 왼쪽 레일 |
+| 상단 막대 | 항상 표시: 로고 또는 뒤로, 설정 | 세부 화면에서만 표시: 뒤로 |
+| 설정 | 상단 막대 아이콘 | 레일 맨 아래 |
+
+상태 표시줄·GNB는 앱 창 밖의 시스템 영역이므로 앱 안에 복제하지 않습니다. 크기 값은 `--top-bar-height`, `--rail-width`, `--nav-item-height`, `--nav-icon-size`, `--nav-font-size` 토큰으로 프로필별로 지정합니다. 창 높이가 32rem 미만인 가로 창에서는 메뉴를 표시할 공간을 확보하기 위해 레일의 로고를 숨깁니다.
+
+홈 카드는 창 방향이 아니라 본문 폭으로 배치합니다. 본문 폭이 42rem 이상이면 첫 카드를 크게 표시하고, 미만이면 폭에 맞는 열 수로 자동 배치합니다.
+
+셸은 `h-dvh`로 창 높이에 고정하고 스크롤은 `main`에서만 발생합니다. 메뉴는 스크롤 영역 밖에 있어 항상 표시됩니다. 주소의 hash가 비어 있으면 첫 화면 경로로 채워 경로 하나가 기록 항목 하나에 대응하게 합니다. 새 기록 항목은 맨 위에서 시작하고, 뒤로가기·앞으로가기는 `history.state`의 항목 키로 이전 위치를 복원합니다.
+
+복원 값은 메모리에만 두므로 새로고침하면 사라집니다. 복원 시점에 내용 높이가 부족하면 스크롤 위치가 낮아지고 그 값이 다시 저장됩니다. 조회 캐시가 없는 비동기 화면으로 돌아가면 맨 위에서 시작할 수 있고, 창 크기가 바뀌어 위치가 낮아진 경우에도 낮아진 값이 유지됩니다.
+
+🚧 iOS Safari의 주소창 높이 변화, PWA 설치 시 안전 영역, 실제 Pleos 앱 창 크기와 WebView 스크롤은 미검증입니다. WebView가 키보드 표시로 창 높이를 줄이는 경우 세로 창이 가로로 판정되어 메뉴 위치가 바뀔 수 있습니다. 차량 수치는 에뮬레이터 설정값 1080×600 기준의 웹 측정이며 실제 앱 창 값이 아닙니다.
 
 ## 기능 등록
 
 메타데이터 정본은 `presentation-feature@1.0.0`입니다. id·path·label과 선택적인 description을 정의합니다. React Component는 코드에서 연결하며 서버·AI JSON을 실행하지 않습니다. Gen UI의 동작 허용 목록과는 별도입니다.
 
 ```tsx
-import { PageHeading, type FeatureEntry } from '@ruple/presentation';
+import { PageHeading, RoutineIcon, type FeatureEntry } from '@ruple/presentation';
 function ExamplePage() { return <PageHeading title="내 화면" />; }
 export const exampleFeature: FeatureEntry = {
-  id: 'example', path: '/example', label: '내 화면', Component: ExamplePage,
+  id: 'example', path: '/example', label: '내 화면', icon: RoutineIcon, Component: ExamplePage,
 };
 ```
 
-자기 UI 패키지에서 export하고 앱 조립부에 등록합니다. 중복 id·path와 잘못된 메타데이터는 시작 시 거부합니다. 현재 경로는 `#/home`, `#/context`, `#/routines`, `#/activity`입니다. hash 라우팅으로 정적 호스팅에서 직접 진입·뒤로가기를 지원하고, 알 수 없는 경로는 오류를 표시합니다. 화면 전환 시 main으로 초점을 이동하고 기능을 새로 마운트합니다. 편집 이탈 확인은 기능별로 추가합니다.
+자기 UI 패키지에서 export하고 앱 조립부에 등록합니다. 중복 id·path와 잘못된 메타데이터는 시작 시 거부합니다. 현재 경로는 `#/home`, `#/context`, `#/routines`, `#/activity`, `#/settings`입니다. hash 라우팅으로 정적 호스팅에서 직접 진입·뒤로가기를 지원하고, 알 수 없는 경로는 오류를 표시합니다. 화면 전환 시 main으로 초점을 이동하고 기능을 새로 마운트합니다. 편집 이탈 확인은 기능별로 추가합니다.
+
+`label`은 메뉴에 표시되므로 세로 창에서도 한 줄로 들어가는 짧은 이름을 사용합니다. 현재 메뉴는 홈·제안·루틴·실행이며 화면 제목은 기능의 `PageHeading`이 정합니다.
+
+| 코드 전용 필드 | 값 | 용도 |
+|---|---|---|
+| `icon` | `@ruple/presentation`의 아이콘 | 메뉴 아이콘. 아이콘 라이브러리는 presentation에서만 참조 |
+| `navigation` | `main`(기본)·`utility`·`none` | 주 메뉴, 상단 막대·레일 하단, 메뉴 제외. `none` 화면은 설정에서 연결 |
+
+두 필드는 `homeCards`와 같이 코드에서만 연결하므로 `presentation-feature@1.0.0`의 등록 메타데이터에 포함하지 않습니다. 🚧 이 판단은 계약 책임자의 확인 전입니다.
+
+세부 화면은 등록 경로 뒤에 경로를 이어 표현합니다. `#/routines/abc`는 `/routines` 기능으로 연결되며, 기능은 `useFeatureSubPath()`로 `/abc`를 받습니다. 뒤로 링크는 경로를 한 단계 줄인 주소로 이동합니다. 세부 경로의 유효성과 없는 항목의 표시는 담당 기능이 처리합니다.
+
+## 설정
+
+설정은 공통 셸이 제공하는 화면이며 `#/settings`로 이동합니다. 화면 테마 선택을 이곳에서 제공하고, `navigation: 'none'`으로 등록한 화면의 링크를 함께 표시합니다. 개발 미리보기는 이 방식으로 연결하며 production에는 등록되지 않습니다.
 
 ## 공통 홈
 
@@ -107,8 +160,6 @@ export const exampleFeature: FeatureEntry = {
 잘못된 카드 등록은 시작 시 거부하므로 카드 하나로도 앱이 시작되지 않습니다. 렌더 실패는 해당 카드에만 격리하며 다른 카드는 유지합니다.
 
 세 카드는 업무 계약이 없어 `연결 전`으로 표시합니다. 자료가 없다고 표현하면 확인된 부재로 오해할 수 있으므로 빈 결과 문구를 사용하지 않습니다. 담당 기능은 계약 합의 후 카드 내용과 조회를 연결합니다. 🚧 홈 제목 문구, 카드의 세부 표시 항목, 차량 프로필의 주행 중 허용 정보는 미정입니다.
-
-상단의 화면 테마 선택은 사용자 설정 화면이 없어 앱 셸에 둔 임시 위치입니다. 로그인 기능을 연결할 때 사용자 설정으로 옮깁니다.
 
 ## API·서버 상태
 

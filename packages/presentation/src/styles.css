@@ -97,6 +97,11 @@
   --dialog-space: 1.5rem;
   --page-space: clamp(1rem, 3vw, 2.5rem);
   --content-width: 76rem;
+  --top-bar-height: 3.5rem;
+  --rail-width: 5.5rem;
+  --nav-item-height: 3.5rem;
+  --nav-icon-size: 1.375rem;
+  --nav-font-size: .8125rem;
   --font-family: "Asta Sans Variable", ui-sans-serif, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
@@ -115,6 +120,11 @@
   --dialog-width: 56rem;
   --dialog-space: clamp(1.5rem, 3vw, 2.5rem);
   --page-space: clamp(1.5rem, 4vw, 3rem);
+  --top-bar-height: 4.5rem;
+  --rail-width: 8rem;
+  --nav-item-height: 4.5rem;
+  --nav-icon-size: 1.75rem;
+  --nav-font-size: 1.125rem;
   --radius: 2rem;
 }
 

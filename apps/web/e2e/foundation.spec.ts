@@ -1,11 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+const carApp = 'http://127.0.0.1:5274';
+const menuOf = (page: Page) => page.getByRole('navigation', { name: '주요 메뉴' });
 
 test('feature routes support deep links, back navigation and keyboard skip links', async ({ page }) => {
   await page.goto('/#/context');
   await expect(page.getByRole('heading', { name: '근거와 제안', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: '루틴 관리', exact: true }).click();
+  await page.getByRole('link', { name: '루틴', exact: true }).click();
   await expect(page.getByRole('heading', { name: '루틴 관리', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: '실행과 알림', exact: true }).click();
+  await page.getByRole('link', { name: '실행', exact: true }).click();
   await expect(page.getByRole('heading', { name: '실행과 알림', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/#\/routines$/);
@@ -22,6 +25,10 @@ test('the app opens on the common home with one card per feature and links to ea
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '오늘의 이동', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#\/home$/);
+  const entries = await page.evaluate(() => window.history.length);
+  await page.getByRole('link', { name: '홈', exact: true }).click();
+  expect(await page.evaluate(() => window.history.length)).toBe(entries);
   await expect(page.getByRole('link', { name: '홈', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['다음 이동', '대기 중인 제안', '최근 실행 상태']);
   await expect(page.getByRole('main').getByText('연결 전')).toHaveCount(3);
@@ -30,6 +37,97 @@ test('the app opens on the common home with one card per feature and links to ea
   await expect(page).toHaveURL(/#\/context$/);
   await expect(page.getByRole('heading', { name: '근거와 제안', exact: true })).toBeVisible();
   await expect(page.getByRole('main')).toBeFocused();
+});
+
+test('the menu stays on screen and each history entry keeps its own scroll position', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/#/ui-preview');
+  await expect(page.getByRole('heading', { name: '공통 UI 미리보기' })).toBeVisible();
+  const main = page.getByRole('main');
+  const scrollTop = () => main.evaluate((element) => Math.round(element.scrollTop));
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(812);
+  await main.evaluate(async (element) => {
+    element.scrollTop = 900;
+    await new Promise(requestAnimationFrame);
+  });
+  expect(await scrollTop()).toBe(900);
+  await expect(menuOf(page)).toBeInViewport({ ratio: 1 });
+  await menuOf(page).getByRole('link', { name: '홈', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '오늘의 이동', exact: true })).toBeVisible();
+  expect(await scrollTop()).toBe(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/ui-preview$/);
+  await expect.poll(scrollTop).toBe(900);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('portrait windows keep the menu at the bottom on phone and car', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/#/activity');
+  const phoneMenu = (await menuOf(page).boundingBox())!;
+  expect(phoneMenu.y + phoneMenu.height).toBe(640);
+  await expect(menuOf(page).getByRole('link', { name: '실행', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(menuOf(page).getByRole('link', { name: '실행', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('banner').getByRole('link', { name: '설정', exact: true })).toBeVisible();
+  expect(await menuOf(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.goto(`${carApp}/#/home`);
+  await expect(page.getByRole('heading', { name: '오늘의 이동', exact: true })).toBeVisible();
+  const carMenu = (await menuOf(page).boundingBox())!;
+  expect(carMenu.y + carMenu.height).toBe(800);
+  const carLink = menuOf(page).getByRole('link', { name: '제안', exact: true });
+  expect((await carLink.boundingBox())!.height).toBeGreaterThanOrEqual(64);
+  await expect(carLink).toHaveCSS('font-size', '18px');
+  expect(await menuOf(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.screenshot({ path: 'local-artifacts/frontend/car-portrait.png' });
+});
+
+test('landscape car windows use a left rail and show the home without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1080, height: 600 });
+  await page.goto(`${carApp}/#/home`);
+  await expect(page.getByRole('heading', { name: '오늘의 이동', exact: true })).toBeVisible();
+  const rail = (await menuOf(page).boundingBox())!;
+  expect([rail.x, rail.y, rail.height]).toEqual([0, 0, 600]);
+  await expect(page.getByRole('banner')).toBeHidden();
+  await expect(menuOf(page).getByRole('link', { name: '설정', exact: true })).toBeInViewport({ ratio: 1 });
+  const cards = page.getByRole('main').getByRole('heading', { level: 2 });
+  await expect(cards).toHaveCount(3);
+  for (let index = 0; index < 3; index += 1) await expect(cards.nth(index)).toBeInViewport({ ratio: 1 });
+  expect(await page.getByRole('main').evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
+  await page.screenshot({ path: 'local-artifacts/frontend/car-landscape.png' });
+  await page.goto(`${carApp}/#/routines/sample`);
+  await expect(page.getByRole('banner')).toBeVisible();
+  await page.getByRole('link', { name: '뒤로', exact: true }).click();
+  await expect(page).toHaveURL(/#\/routines$/);
+  await expect(page.getByRole('banner')).toBeHidden();
+  await page.setViewportSize({ width: 540, height: 420 });
+  await expect(menuOf(page).getByRole('link', { name: '설정', exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+test('the night theme reaches the document behind the shell', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(29, 30, 33)');
+});
+
+test('settings hold the theme and screens outside the shell cover its menus', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await page.getByRole('banner').getByRole('link', { name: '설정', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '설정', exact: true })).toBeVisible();
+  await page.getByLabel('화면 테마').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('link', { name: 'UI 미리보기', exact: true }).click();
+  await page.getByRole('link', { name: '셸 밖 화면 보기', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '셸 밖 화면', exact: true })).toBeVisible();
+  const covered = await menuOf(page).evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return !element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+  expect(covered).toBe(true);
+  await page.screenshot({ path: 'local-artifacts/frontend/bare-layout.png' });
 });
 
 test('phone preview remains usable at a narrow width and validates input', async ({ page }) => {
