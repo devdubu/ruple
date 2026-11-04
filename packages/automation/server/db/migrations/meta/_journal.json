@@ -15,6 +15,13 @@
       "when": 1793787129191,
       "tag": "0001_routines_and_executions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793791094459,
+      "tag": "0002_execution_open_uniqueness",
+      "breakpoints": true
     }
   ]
 }

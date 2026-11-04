@@ -28,6 +28,7 @@ export const EXECUTION_STATUSES = [
   'planned', 'due', 'requested', 'accepted', 'in_progress', 'succeeded',
   'failed', 'unconfirmed', 'snoozed', 'cancelled', 'expired',
 ] as const;
+export const OPEN_EXECUTION_STATUSES = ['planned', 'due', 'snoozed', 'requested', 'accepted', 'in_progress'] as const;
 export const CANCEL_REASONS = ['user_skip', 'user_cancel', 'routine_changed', 'routine_deleted', 'consent_revoked'] as const;
 export const EVENT_SOURCES = ['system', 'user', 'vehicle_report', 'delivery_receipt'] as const;
 export const CLOCK_MODES = ['real', 'test'] as const;
@@ -126,7 +127,9 @@ export const execution = app.table('execution', {
   ...auditColumns,
 }, (t) => [
   foreignKey({ columns: [t.routineId, t.routineVersion], foreignColumns: [routineVersion.routineId, routineVersion.version], name: 'execution_routine_version_fk' }),
-  unique('execution_routine_version_due').on(t.routineId, t.routineVersion, t.dueAt),
+  // 같은 판·같은 예정 시각의 열린 실행 건은 하나뿐입니다. 취소·종료된 건은 남아 있어도 다시 잡을 수 있습니다(끄고 다시 켜기).
+  uniqueIndex('execution_open_routine_version_due').on(t.routineId, t.routineVersion, t.dueAt)
+    .where(sql.raw(`"status" in (${OPEN_EXECUTION_STATUSES.map((s) => `'${s}'`).join(', ')})`)),
   check('execution_data_mode', oneOf('data_mode', DATA_MODES)),
   check('execution_status', oneOf('status', EXECUTION_STATUSES)),
   check('execution_cancel_reason', sql`"cancel_reason" is null or ${oneOf('cancel_reason', CANCEL_REASONS)}`),
