@@ -18,7 +18,7 @@ function Toast() {
     return () => window.clearTimeout(timer);
   }, [notice]);
   if (!notice) return null;
-  return <div className="pointer-events-none fixed inset-x-4 bottom-6 z-30 flex justify-center">
+  return <div className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--nav-item-height)+2rem)] z-30 flex justify-center landscape:bottom-6 landscape:left-[calc(var(--rail-width)+1rem)]">
     <p role="status" className="rounded-[var(--control-radius)] bg-primary px-4 py-3 text-sm text-primary-foreground shadow-lg">{notice.text}</p>
   </div>;
 }
