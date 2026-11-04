@@ -1,2 +1,0 @@
-ALTER TABLE "app"."execution" DROP CONSTRAINT "execution_routine_version_due";--> statement-breakpoint
-CREATE UNIQUE INDEX "execution_open_routine_version_due" ON "app"."execution" USING btree ("routine_id","routine_version","due_at") WHERE "status" in ('planned', 'due', 'snoozed', 'requested', 'accepted', 'in_progress');

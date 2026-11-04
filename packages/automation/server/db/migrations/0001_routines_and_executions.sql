@@ -48,7 +48,6 @@ CREATE TABLE "app"."execution" (
 	"last_error" text,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "execution_routine_version_due" UNIQUE("routine_id","routine_version","due_at"),
 	CONSTRAINT "execution_data_mode" CHECK ("data_mode" in ('test', 'real')),
 	CONSTRAINT "execution_status" CHECK ("status" in ('planned', 'due', 'requested', 'accepted', 'in_progress', 'succeeded', 'failed', 'unconfirmed', 'snoozed', 'cancelled', 'expired')),
 	CONSTRAINT "execution_cancel_reason" CHECK ("cancel_reason" is null or "cancel_reason" in ('user_skip', 'user_cancel', 'routine_changed', 'routine_deleted', 'consent_revoked')),
@@ -155,6 +154,7 @@ ALTER TABLE "app"."execution_event" ADD CONSTRAINT "execution_event_execution_id
 ALTER TABLE "app"."notification_policy" ADD CONSTRAINT "notification_policy_routine_id_routine_id_fk" FOREIGN KEY ("routine_id") REFERENCES "app"."routine"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."routine_version" ADD CONSTRAINT "routine_version_routine_id_routine_id_fk" FOREIGN KEY ("routine_id") REFERENCES "app"."routine"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "evaluation_log_routine_evaluated" ON "app"."evaluation_log" USING btree ("routine_id","evaluated_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "execution_open_routine_version_due" ON "app"."execution" USING btree ("routine_id","routine_version","due_at") WHERE "status" in ('planned', 'due', 'snoozed', 'requested', 'accepted', 'in_progress');--> statement-breakpoint
 CREATE INDEX "execution_subject_due" ON "app"."execution" USING btree ("subject_ref","due_at");--> statement-breakpoint
 CREATE INDEX "execution_status_due" ON "app"."execution" USING btree ("status","due_at");--> statement-breakpoint
 CREATE INDEX "execution_event_execution_at" ON "app"."execution_event" USING btree ("execution_id","at");--> statement-breakpoint

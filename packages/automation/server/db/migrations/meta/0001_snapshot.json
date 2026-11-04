@@ -1,5 +1,5 @@
 {
-  "id": "aa4b3ee3-7e0e-4780-8143-f0a2a7f451d1",
+  "id": "1fadeb3f-9c3f-4f8a-bc07-ab50dcdd4bc9",
   "prevId": "3c604975-dad8-4903-a0a3-c7e272a9c6fa",
   "version": "7",
   "dialect": "postgresql",
@@ -375,6 +375,34 @@
         }
       },
       "indexes": {
+        "execution_open_routine_version_due": {
+          "name": "execution_open_routine_version_due",
+          "columns": [
+            {
+              "expression": "routine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "routine_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"status\" in ('planned', 'due', 'snoozed', 'requested', 'accepted', 'in_progress')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "execution_subject_due": {
           "name": "execution_subject_due",
           "columns": [
@@ -437,17 +465,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "execution_routine_version_due": {
-          "name": "execution_routine_version_due",
-          "nullsNotDistinct": false,
-          "columns": [
-            "routine_id",
-            "routine_version",
-            "due_at"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "execution_data_mode": {
