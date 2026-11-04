@@ -6,7 +6,7 @@ import type { ExecutionEvent, ExecutionState } from '../domain/execution';
 import type { Schedule } from '../domain/schedule';
 import {
   OPEN_EXECUTION_STATUSES, type RoutineAction, type RoutineRecord, type RoutineStore, type RoutineTarget, type RoutineUnitOfWork,
-  type RoutineVersionRecord, type StoredReceipt,
+  type RoutineVersionRecord, type SchedulerUnitOfWork, type StoredReceipt,
 } from './types';
 
 // ruple_automation에 저장하는 구현. 한 transaction() 호출이 PostgreSQL 트랜잭션 하나입니다.
@@ -21,11 +21,15 @@ export class DrizzleRoutineStore implements RoutineStore {
     return this.database.db.transaction((tx) => work(unitOfWork(tx)));
   }
 
+  schedulerTransaction<T>(work: (uow: SchedulerUnitOfWork) => Promise<T>): Promise<T> {
+    return this.database.db.transaction((tx) => work(unitOfWork(tx)));
+  }
+
   ready() { return this.database.ready(); }
   close() { return this.database.close(); }
 }
 
-function unitOfWork(tx: Tx): RoutineUnitOfWork {
+function unitOfWork(tx: Tx): SchedulerUnitOfWork {
   return {
     async findReceipt(subjectRef, commandRef) {
       const [row] = await tx.select().from(schema.commandReceipt)
@@ -91,6 +95,33 @@ function unitOfWork(tx: Tx): RoutineUnitOfWork {
     },
     async appendOutbox(record) {
       await tx.insert(schema.outbox).values({ id: randomUUID(), ...record });
+    },
+    async listActiveRoutines() {
+      const rows = await tx.select({ routine: schema.routine, version: schema.routineVersion }).from(schema.routine)
+        .innerJoin(schema.routineVersion, and(eq(schema.routineVersion.routineId, schema.routine.id), eq(schema.routineVersion.version, schema.routine.currentVersion)))
+        .where(eq(schema.routine.status, 'active')).orderBy(schema.routine.createdAt);
+      return rows.map((row) => ({ routine: toRoutine(row.routine), version: toVersion(row.version) }));
+    },
+    async listActiveExecutionsForVehicle(vehicleRef) {
+      const rows = await tx.select().from(schema.execution)
+        .where(and(eq(schema.execution.vehicleRef, vehicleRef), inArray(schema.execution.status, ['requested', 'accepted', 'in_progress'])));
+      return rows.map(toExecution);
+    },
+    async findPolicy(subjectRef, routineId) {
+      const rows = await tx.select().from(schema.notificationPolicy).where(eq(schema.notificationPolicy.subjectRef, subjectRef));
+      const row = rows.find((r) => r.routineId === routineId) ?? rows.find((r) => r.routineId === null);
+      if (!row) return null;
+      return {
+        subjectRef: row.subjectRef, routineId: row.routineId, leadTimeS: row.leadTimeS, snoozeS: row.snoozeS, maxSnoozes: row.maxSnoozes,
+        repeatIntervalS: row.repeatIntervalS, maxRepeats: row.maxRepeats, quietHours: row.quietHours ?? null,
+      };
+    },
+    async getTestClock(subjectRef) {
+      const [row] = await tx.select().from(schema.testClock).where(eq(schema.testClock.subjectRef, subjectRef)).limit(1);
+      return row ? { subjectRef: row.subjectRef, mode: row.mode as 'fixed' | 'offset', fixedAt: row.fixedAt, offsetS: row.offsetS, updatedAt: row.updatedAt } : null;
+    },
+    async saveTestClock(record) {
+      await tx.insert(schema.testClock).values(record).onConflictDoUpdate({ target: schema.testClock.subjectRef, set: { mode: record.mode, fixedAt: record.fixedAt, offsetS: record.offsetS, updatedAt: record.updatedAt } });
     },
   };
 }

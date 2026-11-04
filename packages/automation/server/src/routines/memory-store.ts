@@ -1,7 +1,7 @@
 import type { ExecutionEvent, ExecutionState } from '../domain/execution';
 import {
   OPEN_EXECUTION_STATUSES, type ExecutionOwner, type OutboxRecord, type RoutineRecord, type RoutineStore, type RoutineUnitOfWork,
-  type RoutineVersionRecord, type StoredReceipt,
+  type RoutineVersionRecord, type SchedulerUnitOfWork, type StoredPolicy, type StoredReceipt, type TestClockRecord,
 } from './types';
 
 // DB 없이 돌리는 저장소. 시험과 DB 없는 로컬 부팅에만 씁니다. 운영에서는 쓰지 않습니다.
@@ -14,6 +14,8 @@ interface State {
   events: ExecutionEvent[];
   receipts: Map<string, StoredReceipt>;
   outbox: OutboxRecord[];
+  policies: StoredPolicy[];
+  testClocks: Map<string, TestClockRecord>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -25,7 +27,7 @@ function withoutOwner(row: ExecutionState & ExecutionOwner): ExecutionState {
 }
 
 export class MemoryRoutineStore implements RoutineStore {
-  private state: State = { routines: new Map(), versions: new Map(), executions: new Map(), events: [], receipts: new Map(), outbox: [] };
+  private state: State = { routines: new Map(), versions: new Map(), executions: new Map(), events: [], receipts: new Map(), outbox: [], policies: [], testClocks: new Map() };
   private queue: Promise<unknown> = Promise.resolve();
 
   /** 시험에서 저장된 내용을 들여다볼 때 씁니다. */
@@ -41,6 +43,10 @@ export class MemoryRoutineStore implements RoutineStore {
   }
 
   transaction<T>(work: (uow: RoutineUnitOfWork) => Promise<T>): Promise<T> {
+    return this.schedulerTransaction(work);
+  }
+
+  schedulerTransaction<T>(work: (uow: SchedulerUnitOfWork) => Promise<T>): Promise<T> {
     const run = async () => {
       const before = clone(this.state);
       try {
@@ -58,8 +64,9 @@ export class MemoryRoutineStore implements RoutineStore {
   async ready() { return true; }
   async close() { /* 메모리 저장소는 닫을 자원이 없습니다. */ }
 
-  private unitOfWork(): RoutineUnitOfWork {
+  private unitOfWork(): SchedulerUnitOfWork {
     const s = this.state;
+    const ACTIVE = ['requested', 'accepted', 'in_progress'];
     const versionKey = (routineId: string, version: number) => `${routineId}#${version}`;
     const receiptKey = (subjectRef: string, commandRef: string) => `${subjectRef}#${commandRef}`;
     return {
@@ -115,6 +122,23 @@ export class MemoryRoutineStore implements RoutineStore {
         s.events.push(clone(event));
       },
       async appendOutbox(record) { s.outbox.push(clone(record)); },
+      async listActiveRoutines() {
+        return [...s.routines.values()].filter((r) => r.status === 'active')
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+          .flatMap((routine) => {
+            const version = s.versions.get(versionKey(routine.id, routine.currentVersion));
+            return version ? [{ routine: clone(routine), version: clone(version) }] : [];
+          });
+      },
+      async listActiveExecutionsForVehicle(vehicleRef) {
+        return [...s.executions.values()].filter((e) => e.vehicleRef === vehicleRef && ACTIVE.includes(e.status)).map((e) => clone(withoutOwner(e)));
+      },
+      async findPolicy(subjectRef, routineId) {
+        return clone(s.policies.find((p) => p.subjectRef === subjectRef && p.routineId === routineId)
+          ?? s.policies.find((p) => p.subjectRef === subjectRef && p.routineId === null) ?? null);
+      },
+      async getTestClock(subjectRef) { return clone(s.testClocks.get(subjectRef) ?? null); },
+      async saveTestClock(record) { s.testClocks.set(record.subjectRef, clone(record)); },
     };
   }
 }

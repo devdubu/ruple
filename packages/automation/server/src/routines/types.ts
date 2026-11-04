@@ -101,7 +101,37 @@ export interface RoutineUnitOfWork {
   appendOutbox(record: OutboxRecord): Promise<void>;
 }
 
+export interface StoredPolicy {
+  subjectRef: string;
+  routineId: string | null;
+  leadTimeS: number | null;
+  snoozeS: number | null;
+  maxSnoozes: number | null;
+  repeatIntervalS: number | null;
+  maxRepeats: number | null;
+  quietHours: unknown | null;
+}
+
+export interface TestClockRecord {
+  subjectRef: string;
+  mode: 'fixed' | 'offset';
+  fixedAt: Date | null;
+  offsetS: number | null;
+  updatedAt: Date;
+}
+
+/** 판정 루프가 쓰는 읽기·쓰기. 사용자 범위를 넘어 켜진 루틴 전체를 봅니다. */
+export interface SchedulerUnitOfWork extends RoutineUnitOfWork {
+  listActiveRoutines(): Promise<Array<{ routine: RoutineRecord; version: RoutineVersionRecord }>>;
+  /** 같은 차량에서 차량 전달 대기~안내 중인 실행 건. 한 차량에 길안내 하나 규칙에 씁니다. */
+  listActiveExecutionsForVehicle(vehicleRef: string): Promise<ExecutionState[]>;
+  findPolicy(subjectRef: string, routineId: string): Promise<StoredPolicy | null>;
+  getTestClock(subjectRef: string): Promise<TestClockRecord | null>;
+  saveTestClock(record: TestClockRecord): Promise<void>;
+}
+
 export interface RoutineStore {
+  schedulerTransaction<T>(work: (uow: SchedulerUnitOfWork) => Promise<T>): Promise<T>;
   transaction<T>(work: (uow: RoutineUnitOfWork) => Promise<T>): Promise<T>;
   ready(): Promise<boolean>;
   close(): Promise<void>;

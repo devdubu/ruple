@@ -1,8 +1,30 @@
 import { createServiceApp, type ServiceOptions } from '@ruple/platform-server';
+import { MemoryRoutineStore, type Clock, type CycleSummary, type RoutineStore } from '@ruple/automation-server';
+import { createSchedulerModule } from './scheduler.module';
 
 export const service: ServiceOptions = { service: 'automation-worker', defaultPort: 3004 };
 
-// Domain modules are added to this service definition, never to the shared runtime.
-export function createApp(options: Omit<ServiceOptions, 'service' | 'defaultPort'> = {}) {
-  return createServiceApp({ ...options, ...service });
+export interface WorkerOptions extends Omit<ServiceOptions, 'service' | 'defaultPort' | 'module'> {
+  store?: RoutineStore;
+  clock?: Clock;
+  /** 판정 주기(밀리초). 기본 1분. 0이면 자동 실행 없음. */
+  intervalMs?: number;
+  onCycle?: (summary: CycleSummary) => void;
+}
+
+// 워커는 HTTP 기술 상태(health·ready)만 노출하고 업무 경로는 두지 않습니다. 판정 루프가 이 프로세스의 본업입니다.
+export function serviceOptions(options: WorkerOptions = {}): ServiceOptions {
+  const { store = new MemoryRoutineStore(), clock = { now: () => new Date() }, intervalMs = 60_000, onCycle, readinessChecks = [], ...rest } = options;
+  return {
+    ...rest, ...service,
+    module: createSchedulerModule({
+      store, clock, intervalMs, onCycle,
+      onError: () => console.info(JSON.stringify({ event: 'scheduler.cycle.failed', service: service.service })),
+    }),
+    readinessChecks: [...readinessChecks, () => store.ready()],
+  };
+}
+
+export function createApp(options: WorkerOptions = {}) {
+  return createServiceApp(serviceOptions(options));
 }

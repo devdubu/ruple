@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../index';
 import { DrizzleRoutineStore } from './drizzle-store';
 import { RoutineService, type Actor } from './service';
+import { runEvaluationCycle } from '../scheduler/evaluate';
 
 // 실제 PostgreSQL에 대고 돌리는 시험. 로컬 격리 DB(pnpm db:up b)의 runtime 계정 URL을 환경변수로 받을 때만 실행합니다.
 // URL은 출력하지 않습니다. 사용자별로 격리되므로 시험마다 새 subject_ref를 써서 남은 자료와 섞이지 않게 합니다.
@@ -52,6 +53,23 @@ describe.skipIf(!url)('DrizzleRoutineStore against ruple_automation', () => {
     expect(rows.rows.map((r) => r.cancel_reason).sort()).toEqual(['routine_changed', 'routine_changed', 'routine_deleted', 'user_skip']);
     const receipts = await database.pool.query('select count(*)::int as n from app.command_receipt where subject_ref = $1', [actor.subjectRef]);
     expect(receipts.rows[0].n).toBe(6);
+  });
+
+  it('runs an evaluation cycle against real tables using the subject test clock', async () => {
+    const subject: Actor = { ...actor, subjectRef: `vitest-${randomUUID()}`, vehicleRef: `vitest-vehicle-${randomUUID()}` };
+    const created = await service.create(subject, commute('cmd-1'));
+    const routine = created.body as { id: string };
+    await store.schedulerTransaction((uow) => uow.saveTestClock({ subjectRef: subject.subjectRef, mode: 'fixed', fixedAt: new Date('2026-11-03T22:20:00.000Z'), offsetS: null, updatedAt: new Date() }));
+    const summary = await runEvaluationCycle(store, { now: () => new Date('2026-11-03T09:00:00.000Z') });
+    expect(summary.routines).toBeGreaterThanOrEqual(1);
+    const rows = await database.pool.query('select status, vehicle_action_ref from app.execution where routine_id = $1', [routine.id]);
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0].status).toBe('requested');
+    expect(rows.rows[0].vehicle_action_ref).toMatch(/^[0-9a-f-]{36}$/);
+    const outbox = await database.pool.query("select event_type from app.outbox where aggregate_id = $1 and event_type = 'VehicleActionRequest'", [routine.id]);
+    expect(outbox.rows).toHaveLength(0); // 사건의 aggregate는 실행 건입니다.
+    const byExecution = await database.pool.query("select event_type from app.outbox where event_type = 'VehicleActionRequest' and payload->>'routineId' = $1", [routine.id]);
+    expect(byExecution.rows).toHaveLength(1);
   });
 
   it('rolls the whole command back when a later step fails', async () => {
