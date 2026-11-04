@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:context-routine-proposal:0.1.0",
+  "title": "DRAFT context-routine-proposal",
+  "description": "트랙 A(context-api)가 만든 루틴 후보의 조회 응답. 1차는 출근 루틴(commute)만 다룬다. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
+  "oneOf": [
+    { "$ref": "#/$defs/proposalList" },
+    { "$ref": "#/$defs/proposal" }
+  ],
+  "$defs": {
+    "utcTime": {
+      "type": "string",
+      "description": "UTC로 정규화한 RFC 3339 시각",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "localTime": {
+      "type": "string",
+      "description": "timeZone 기준 현지 시각 HH:MM",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "proposalList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proposals"],
+      "properties": {
+        "proposals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/proposal" }
+        }
+      }
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposalId", "version", "routineKind", "mode", "status", "place", "condition",
+        "checkItems", "basis", "explanation", "includesSynthetic", "dataMode", "createdAt"
+      ],
+      "properties": {
+        "proposalId": { "$ref": "#/$defs/uuid" },
+        "version": { "type": "integer", "minimum": 1 },
+        "routineKind": {
+          "description": "루틴 종류. 장주기·정비는 후속 부버전에서 추가",
+          "enum": ["commute"]
+        },
+        "mode": {
+          "description": "timed: 관측으로 추정한 출발 시각을 포함한 제안. confirm: 등록 정보만 있거나 시각이 일정하지 않아 사용자가 시각을 정해야 하는 제안",
+          "enum": ["timed", "confirm"]
+        },
+        "status": {
+          "enum": ["proposed", "approved", "rejected", "superseded", "withdrawn"]
+        },
+        "place": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["placeId", "name", "registeredCategory"],
+          "properties": {
+            "placeId": { "$ref": "#/$defs/uuid" },
+            "name": { "type": ["string", "null"], "maxLength": 200 },
+            "registeredCategory": {
+              "description": "즐겨찾기에 등록된 분류. 등록 없이 관측으로 찾은 장소면 null",
+              "enum": ["HOME", "OFFICE", "EV_CHARGING_STATION", "DEFAULT", null]
+            }
+          }
+        },
+        "condition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["weekdays", "departureLocalTime", "timeZone"],
+          "properties": {
+            "weekdays": {
+              "description": "ISO 요일(1=월 … 7=일)",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "integer", "minimum": 1, "maximum": 7 }
+            },
+            "departureLocalTime": {
+              "description": "추정 출발 시각. mode가 confirm이면 null",
+              "oneOf": [{ "$ref": "#/$defs/localTime" }, { "type": "null" }]
+            },
+            "timeZone": { "const": "Asia/Seoul" }
+          }
+        },
+        "checkItems": {
+          "description": "사용자가 승인 전에 확인하거나 정할 항목",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["departure_time", "weekdays"] }
+        },
+        "basis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["registered", "observedDays", "matchedDays", "windowStart", "windowEnd", "confidence", "evidenceCount"],
+          "properties": {
+            "registered": { "description": "즐겨찾기 등록 정보를 근거로 썼는지", "type": "boolean" },
+            "observedDays": { "description": "분석 구간에서 이 장소로 출근한 것으로 본 평일 수", "type": "integer", "minimum": 0 },
+            "matchedDays": { "description": "출발 시각이 중앙값 ±30분 안에 든 날 수", "type": "integer", "minimum": 0 },
+            "windowStart": { "$ref": "#/$defs/utcTime" },
+            "windowEnd": { "$ref": "#/$defs/utcTime" },
+            "confidence": {
+              "description": "frequent: 맞은 날 8일 이상, sometimes: 5~7일. 그 밖이나 confirm이면 null",
+              "enum": ["frequent", "sometimes", null]
+            },
+            "evidenceCount": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["primary", "supporting"],
+              "properties": {
+                "primary": { "type": "integer", "minimum": 0 },
+                "supporting": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        },
+        "explanation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text", "source"],
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "source": { "description": "template: 규칙 문장, ai: 모델이 만든 문장(조건부 확장)", "enum": ["template", "ai"] }
+          }
+        },
+        "includesSynthetic": { "description": "합성 이력을 하나라도 근거로 썼는지. true면 화면에 합성 이력 포함을 밝힘", "type": "boolean" },
+        "dataMode": { "enum": ["test", "real"] },
+        "createdAt": { "$ref": "#/$defs/utcTime" }
+      }
+    }
+  }
+}
