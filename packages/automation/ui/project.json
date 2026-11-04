@@ -9,6 +9,12 @@
     "env:browser"
   ],
   "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run packages/automation/ui"
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {

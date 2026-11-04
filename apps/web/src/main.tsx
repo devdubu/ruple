@@ -13,7 +13,10 @@ async function start() {
   const features: FeatureEntry[] = [];
   if (track !== 'b') features.push((await import('@ruple/context-ui')).contextFeature);
   if (track !== 'a') {
-    features.push((await import('@ruple/automation-ui')).automationFeature);
+    const automation = await import('@ruple/automation-ui');
+    // 🚧 제안 카드가 들어갈 "근거와 제안" 자리는 트랙 A 패키지에 있다. 트랙 B 단독 실행에서만 임시 페이지로 대신 보여준다.
+    if (track === 'b') features.push(automation.proposalFeature);
+    features.push(automation.automationFeature);
     features.push((await import('@ruple/interaction-ui')).interactionFeature);
   }
   if (import.meta.env.DEV && import.meta.env.VITE_UI_PREVIEW === 'true') {
