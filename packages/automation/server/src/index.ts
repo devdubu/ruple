@@ -1,8 +1,9 @@
 import { openDatabase } from '@ruple/platform-server';
-import { developmentProbe } from './db/schema';
-export { developmentProbe } from './db/schema';
+import * as schema from './db/schema';
 
-// Sample factory; lifecycle and actual business schema remain owned by this service.
+export * from './db/schema';
+
+// 이 서비스가 소유한 ruple_automation의 Drizzle 스키마와 pool·ready()·close()를 제공합니다.
 export function createDatabase(connectionString: string) {
-  return openDatabase(connectionString, { developmentProbe }, 'ruple_automation');
+  return openDatabase(connectionString, schema, 'ruple_automation');
 }
