@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { stableId } from '../ids';
 import type {
   evidence, geofence, place, placeListItem, visitObservation,
 } from '../db/schema';
@@ -28,17 +28,10 @@ export const commuteScenario = {
   usualOfficeExit: '18:30',
 } as const;
 
+export { stableId };
+
 const SEOUL_OFFSET_H = 9;
 const DATA = { dataMode: 'test', dataOrigin: 'synthetic_seed' } as const;
-
-/** Stable UUID derived from a name, so reloading the scenario does not duplicate rows. */
-export function stableId(name: string): string {
-  const hex = createHash('sha1').update(`ruple-context:${name}`).digest('hex').slice(0, 32).split('');
-  hex[12] = '5';
-  hex[16] = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
-  const s = hex.join('');
-  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
-}
 
 /** Seoul local date and HH:MM to a UTC Date. */
 export function seoulTime(date: string, hhmm: string, plusMin = 0): Date {
