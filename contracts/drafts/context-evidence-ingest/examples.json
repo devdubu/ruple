@@ -1,0 +1,170 @@
+{
+  "valid": [
+    {
+      "name": "bookmark-list-registered",
+      "value": {
+        "eventId": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+        "kind": "bookmark_list",
+        "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:00:01.120Z",
+        "firstSinceAppStart": true,
+        "outcome": "received",
+        "items": [
+          {
+            "category": "HOME", "name": "합성 집(서울시청)", "address": "합성 주소 1",
+            "latitude": 37.5665, "longitude": 126.978,
+            "poiId": "synthetic-poi-home", "poiSubId": null, "poiProvider": "synthetic"
+          },
+          {
+            "category": "OFFICE", "name": "합성 회사(42dot 판교)", "address": "합성 주소 2",
+            "latitude": 37.4129, "longitude": 127.0938,
+            "poiId": "synthetic-poi-office", "poiSubId": null, "poiProvider": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bookmark-list-unregistered",
+      "value": {
+        "eventId": "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a",
+        "kind": "bookmark_list",
+        "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:00:01.120Z",
+        "firstSinceAppStart": true,
+        "outcome": "received",
+        "items": [
+          { "category": "HOME", "name": "", "address": "", "latitude": 0, "longitude": 0, "poiId": "", "poiSubId": null, "poiProvider": "" },
+          { "category": "OFFICE", "name": "", "address": "", "latitude": 0, "longitude": 0, "poiId": "", "poiSubId": null, "poiProvider": "" }
+        ]
+      }
+    },
+    {
+      "name": "bookmark-list-fetch-failed",
+      "value": {
+        "eventId": "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+        "kind": "bookmark_list",
+        "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:00:06.000Z",
+        "firstSinceAppStart": false,
+        "outcome": "fetch_failed",
+        "errorDetail": "timeout after 5000 ms"
+      }
+    },
+    {
+      "name": "geofence-exit-home",
+      "value": {
+        "eventId": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c",
+        "kind": "geofence_transition",
+        "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:05:00.002Z",
+        "observedAt": "2026-11-02T23:05:00.000Z",
+        "geofenceId": "0c1d2e3f-4a5b-5c6d-8e7f-9a0b1c2d3e4f",
+        "alertId": "19aa49eb-6e41-46fb-a5f5-6855369ffa48",
+        "transition": "EXIT"
+      }
+    },
+    {
+      "name": "result-created",
+      "value": {
+        "eventId": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c",
+        "evidenceId": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "kind": "geofence_transition",
+        "status": "present",
+        "result": "created",
+        "receivedAt": "2026-11-02T23:05:00.310Z"
+      }
+    },
+    {
+      "name": "result-unchanged",
+      "value": {
+        "eventId": "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e",
+        "evidenceId": "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f",
+        "kind": "bookmark_list",
+        "status": "present",
+        "result": "unchanged",
+        "receivedAt": "2026-11-03T03:00:01.400Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unreviewed-input",
+      "value": {}
+    },
+    {
+      "name": "received-without-items",
+      "value": {
+        "eventId": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f", "kind": "bookmark_list", "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:00:01.120Z", "firstSinceAppStart": true, "outcome": "received"
+      }
+    },
+    {
+      "name": "failed-with-items",
+      "value": {
+        "eventId": "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b", "kind": "bookmark_list", "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:00:06.000Z", "firstSinceAppStart": false, "outcome": "fetch_failed",
+        "errorDetail": "timeout after 5000 ms", "items": []
+      }
+    },
+    {
+      "name": "failed-without-error-detail",
+      "value": {
+        "eventId": "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b", "kind": "bookmark_list", "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:00:06.000Z", "firstSinceAppStart": false, "outcome": "unsupported"
+      }
+    },
+    {
+      "name": "display-coordinates-sent",
+      "value": {
+        "eventId": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f", "kind": "bookmark_list", "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:00:01.120Z", "firstSinceAppStart": true, "outcome": "received",
+        "items": [{
+          "category": "HOME", "name": "합성 집", "address": "합성 주소 1", "latitude": 37.5665, "longitude": 126.978,
+          "displayLatitude": 37.5665, "displayLongitude": 126.978,
+          "poiId": "synthetic-poi-home", "poiSubId": null, "poiProvider": "synthetic"
+        }]
+      }
+    },
+    {
+      "name": "synthetic-origin-through-api",
+      "value": {
+        "eventId": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c", "kind": "geofence_transition", "dataOrigin": "synthetic_seed",
+        "deviceReceivedAt": "2026-11-02T23:05:00.002Z", "geofenceId": "0c1d2e3f-4a5b-5c6d-8e7f-9a0b1c2d3e4f",
+        "alertId": "19aa49eb-6e41-46fb-a5f5-6855369ffa48", "transition": "EXIT"
+      }
+    },
+    {
+      "name": "client-sent-data-mode",
+      "value": {
+        "eventId": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c", "kind": "geofence_transition", "dataOrigin": "emulator_live",
+        "dataMode": "real",
+        "deviceReceivedAt": "2026-11-02T23:05:00.002Z", "geofenceId": "0c1d2e3f-4a5b-5c6d-8e7f-9a0b1c2d3e4f",
+        "alertId": "19aa49eb-6e41-46fb-a5f5-6855369ffa48", "transition": "EXIT"
+      }
+    },
+    {
+      "name": "transition-without-geofence-id",
+      "value": {
+        "eventId": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c", "kind": "geofence_transition", "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:05:00.002Z",
+        "alertId": "19aa49eb-6e41-46fb-a5f5-6855369ffa48", "transition": "EXIT"
+      }
+    },
+    {
+      "name": "transition-lowercase",
+      "value": {
+        "eventId": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c", "kind": "geofence_transition", "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-02T23:05:00.002Z", "geofenceId": "0c1d2e3f-4a5b-5c6d-8e7f-9a0b1c2d3e4f",
+        "alertId": "19aa49eb-6e41-46fb-a5f5-6855369ffa48", "transition": "exit"
+      }
+    },
+    {
+      "name": "non-utc-device-time",
+      "value": {
+        "eventId": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c", "kind": "geofence_transition", "dataOrigin": "emulator_live",
+        "deviceReceivedAt": "2026-11-03T08:05:00+09:00", "geofenceId": "0c1d2e3f-4a5b-5c6d-8e7f-9a0b1c2d3e4f",
+        "alertId": "19aa49eb-6e41-46fb-a5f5-6855369ffa48", "transition": "EXIT"
+      }
+    }
+  ]
+}
