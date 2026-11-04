@@ -1,0 +1,120 @@
+import type { ExecutionEvent, ExecutionState } from '../domain/execution';
+import {
+  OPEN_EXECUTION_STATUSES, type ExecutionOwner, type OutboxRecord, type RoutineRecord, type RoutineStore, type RoutineUnitOfWork,
+  type RoutineVersionRecord, type StoredReceipt,
+} from './types';
+
+// DB 없이 돌리는 저장소. 시험과 DB 없는 로컬 부팅에만 씁니다. 운영에서는 쓰지 않습니다.
+// 트랜잭션은 한 번에 하나씩 실행하고, 실패하면 시작 시점 상태로 되돌립니다.
+
+interface State {
+  routines: Map<string, RoutineRecord>;
+  versions: Map<string, RoutineVersionRecord>;
+  executions: Map<string, ExecutionState & ExecutionOwner>;
+  events: ExecutionEvent[];
+  receipts: Map<string, StoredReceipt>;
+  outbox: OutboxRecord[];
+}
+
+const clone = <T>(value: T): T => structuredClone(value);
+const isOpen = (status: string) => (OPEN_EXECUTION_STATUSES as readonly string[]).includes(status);
+function withoutOwner(row: ExecutionState & ExecutionOwner): ExecutionState {
+  const { subjectRef, vehicleRef, dataMode, ...execution } = row;
+  void subjectRef; void vehicleRef; void dataMode;
+  return execution;
+}
+
+export class MemoryRoutineStore implements RoutineStore {
+  private state: State = { routines: new Map(), versions: new Map(), executions: new Map(), events: [], receipts: new Map(), outbox: [] };
+  private queue: Promise<unknown> = Promise.resolve();
+
+  /** 시험에서 저장된 내용을 들여다볼 때 씁니다. */
+  snapshot() {
+    return {
+      routines: [...this.state.routines.values()].map(clone),
+      versions: [...this.state.versions.values()].map(clone),
+      executions: [...this.state.executions.values()].map(clone),
+      events: this.state.events.map(clone),
+      receipts: [...this.state.receipts.values()].map(clone),
+      outbox: this.state.outbox.map(clone),
+    };
+  }
+
+  transaction<T>(work: (uow: RoutineUnitOfWork) => Promise<T>): Promise<T> {
+    const run = async () => {
+      const before = clone(this.state);
+      try {
+        return await work(this.unitOfWork());
+      } catch (error) {
+        this.state = before;
+        throw error;
+      }
+    };
+    const next = this.queue.then(run, run);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  async ready() { return true; }
+  async close() { /* 메모리 저장소는 닫을 자원이 없습니다. */ }
+
+  private unitOfWork(): RoutineUnitOfWork {
+    const s = this.state;
+    const versionKey = (routineId: string, version: number) => `${routineId}#${version}`;
+    const receiptKey = (subjectRef: string, commandRef: string) => `${subjectRef}#${commandRef}`;
+    return {
+      async findReceipt(subjectRef, commandRef) { return clone(s.receipts.get(receiptKey(subjectRef, commandRef)) ?? null); },
+      async saveReceipt(receipt) { s.receipts.set(receiptKey(receipt.subjectRef, receipt.commandRef), clone(receipt)); },
+      async listRoutines(subjectRef) {
+        return [...s.routines.values()].filter((r) => r.subjectRef === subjectRef && r.status !== 'deleted')
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map(clone);
+      },
+      async findRoutine(subjectRef, routineId) {
+        const routine = s.routines.get(routineId);
+        return routine && routine.subjectRef === subjectRef ? clone(routine) : null;
+      },
+      async findRoutineByProposal(subjectRef, proposalRef) {
+        return clone([...s.routines.values()].find((r) => r.subjectRef === subjectRef && r.proposalRef === proposalRef) ?? null);
+      },
+      async findVersion(routineId, version) { return clone(s.versions.get(versionKey(routineId, version)) ?? null); },
+      async insertRoutine(routine, version) {
+        if (s.routines.has(routine.id)) throw new Error('duplicate routine id');
+        const duplicateProposal = routine.proposalRef && [...s.routines.values()].some((r) => r.subjectRef === routine.subjectRef && r.proposalRef === routine.proposalRef);
+        if (duplicateProposal) throw new Error('unique violation: routine_subject_proposal');
+        s.routines.set(routine.id, clone(routine));
+        s.versions.set(versionKey(version.routineId, version.version), clone(version));
+      },
+      async updateRoutine(routine) {
+        if (!s.routines.has(routine.id)) throw new Error('routine not found');
+        s.routines.set(routine.id, clone(routine));
+      },
+      async insertVersion(version) {
+        const key = versionKey(version.routineId, version.version);
+        if (s.versions.has(key)) throw new Error('duplicate routine version');
+        s.versions.set(key, clone(version));
+      },
+      async listOpenExecutions(routineIds) {
+        const ids = new Set(routineIds);
+        return [...s.executions.values()]
+          .filter((e) => ids.has(e.routineId) && isOpen(e.status))
+          .sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime())
+          .map((e) => clone(withoutOwner(e)));
+      },
+      async insertExecution(execution, owner, event) {
+        // DB의 부분 유니크 인덱스와 같은 규칙: 열린 실행 건만 비교합니다.
+        const duplicate = [...s.executions.values()].some((e) => isOpen(e.status) && e.routineId === execution.routineId
+          && e.routineVersion === execution.routineVersion && e.dueAt.getTime() === execution.dueAt.getTime());
+        if (duplicate) throw new Error('unique violation: execution_open_routine_version_due');
+        s.executions.set(execution.id, clone({ ...execution, ...owner }));
+        s.events.push(clone(event));
+      },
+      async updateExecution(execution, event) {
+        const existing = s.executions.get(execution.id);
+        if (!existing) throw new Error('execution not found');
+        s.executions.set(execution.id, clone({ ...existing, ...execution }));
+        s.events.push(clone(event));
+      },
+      async appendOutbox(record) { s.outbox.push(clone(record)); },
+    };
+  }
+}

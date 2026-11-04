@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:automation-routines:0.1.0",
+  "title": "DRAFT automation-routines",
+  "description": "M3 루틴 관리 API(automation-api /api/v1/routines)의 요청·응답 모양. 공통 오류 응답은 platform-http@1.0.0을 그대로 씁니다.",
+  "oneOf": [
+    { "$ref": "#/$defs/routine" },
+    { "$ref": "#/$defs/routineList" },
+    { "$ref": "#/$defs/createRoutine" },
+    { "$ref": "#/$defs/updateRoutine" },
+    { "$ref": "#/$defs/toggleRoutine" },
+    { "$ref": "#/$defs/deleteRoutine" },
+    { "$ref": "#/$defs/skipNext" },
+    { "$ref": "#/$defs/deleted" }
+  ],
+  "$defs": {
+    "commandRef": {
+      "description": "명령 중복 방지 키. 클라이언트가 만들고 사용자 범위 안에서 고유합니다.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "uuid": { "type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "instant": { "description": "UTC RFC 3339", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$" },
+    "clockTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+    "timeZone": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "version": { "type": "integer", "minimum": 1 },
+    "placeTarget": {
+      "description": "이동형 루틴의 목적지. 내비 즐겨찾기·최근 목적지 모양. 승인 시 복사해 저장합니다.",
+      "type": "object",
+      "required": ["poiId", "name", "address"],
+      "additionalProperties": false,
+      "properties": {
+        "poiId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "enum": ["HOME", "OFFICE", "OTHER"] },
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180 }
+      }
+    },
+    "stateTarget": {
+      "description": "상태형 루틴의 대상. 🚧 종류는 트랙 A 계약 확정 후",
+      "type": "object",
+      "required": ["subject"],
+      "additionalProperties": false,
+      "properties": { "subject": { "type": "string", "minLength": 1, "maxLength": 64 } }
+    },
+    "target": { "oneOf": [{ "$ref": "#/$defs/placeTarget" }, { "$ref": "#/$defs/stateTarget" }] },
+    "schedule": {
+      "description": "반복 일정. 시간은 tz의 벽시계 시각이고 서버가 UTC 예정 시각으로 바꿉니다.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "days", "time", "tz"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "weekly" },
+            "days": { "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": { "type": "integer", "minimum": 0, "maximum": 6 } },
+            "time": { "$ref": "#/$defs/clockTime" },
+            "tz": { "$ref": "#/$defs/timeZone" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "every", "anchor", "time", "tz"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "interval" },
+            "every": {
+              "type": "object", "additionalProperties": false, "minProperties": 1,
+              "properties": { "months": { "type": "integer", "minimum": 1, "maximum": 24 }, "days": { "type": "integer", "minimum": 1, "maximum": 366 } }
+            },
+            "anchor": { "description": "마지막 방문·완료 날짜(YYYY-MM-DD)", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+            "time": { "$ref": "#/$defs/clockTime" },
+            "tz": { "$ref": "#/$defs/timeZone" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "at"],
+          "additionalProperties": false,
+          "properties": { "type": { "const": "once" }, "at": { "type": "string", "format": "date-time" } }
+        },
+        {
+          "type": "object",
+          "required": ["type", "when"],
+          "additionalProperties": false,
+          "properties": { "type": { "const": "state" }, "when": { "type": "object" } }
+        }
+      ]
+    },
+    "action": {
+      "oneOf": [
+        { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "navigate" } } },
+        { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "notify" }, "message": { "type": "string", "maxLength": 200 } } }
+      ]
+    },
+    "routine": {
+      "description": "저장된 루틴의 현재 판. GET·POST·PATCH·toggle·skip-next 응답.",
+      "type": "object",
+      "required": ["id", "name", "kind", "status", "source", "version", "target", "schedule", "action", "nextRunAt", "createdAt", "updatedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "name": { "$ref": "#/$defs/name" },
+        "kind": { "enum": ["movement", "state"] },
+        "status": { "enum": ["active", "inactive"] },
+        "source": { "enum": ["proposal", "manual"] },
+        "version": { "$ref": "#/$defs/version" },
+        "target": { "$ref": "#/$defs/target" },
+        "schedule": { "$ref": "#/$defs/schedule" },
+        "action": { "$ref": "#/$defs/action" },
+        "nextRunAt": { "description": "다음 예정 시각. 꺼져 있거나 남은 회차가 없으면 null", "oneOf": [{ "$ref": "#/$defs/instant" }, { "type": "null" }] },
+        "createdAt": { "$ref": "#/$defs/instant" },
+        "updatedAt": { "$ref": "#/$defs/instant" }
+      }
+    },
+    "routineList": {
+      "description": "GET /routines 응답. 삭제된 루틴은 빼고 켜진·꺼진 루틴을 만든 순서로 돌려줍니다.",
+      "type": "object",
+      "required": ["items"],
+      "additionalProperties": false,
+      "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/routine" } } }
+    },
+    "createRoutine": {
+      "description": "POST /routines. 제안 승인(source=proposal) 또는 직접 등록(source=manual). 201 + routine.",
+      "type": "object",
+      "required": ["commandRef", "kind", "target", "schedule", "action", "source", "approvedFrom"],
+      "additionalProperties": false,
+      "properties": {
+        "commandRef": { "$ref": "#/$defs/commandRef" },
+        "name": { "$ref": "#/$defs/name" },
+        "kind": { "enum": ["movement", "state"] },
+        "target": { "$ref": "#/$defs/target" },
+        "schedule": { "$ref": "#/$defs/schedule" },
+        "action": { "$ref": "#/$defs/action" },
+        "source": { "enum": ["proposal", "manual"] },
+        "proposalRef": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "proposalVersion": { "$ref": "#/$defs/version" },
+        "approvedFrom": { "enum": ["phone", "car"] },
+        "userEdited": { "type": "boolean" }
+      },
+      "if": { "properties": { "source": { "const": "proposal" } } },
+      "then": { "properties": { "proposalRef": { "type": "string" } }, "required": ["proposalRef"] },
+      "else": { "not": { "properties": { "proposalRef": { "type": "string" } }, "required": ["proposalRef"] } }
+    },
+    "updateRoutine": {
+      "description": "PATCH /routines/{id}. target·schedule이 바뀌면 새 판. seenVersion이 현재 판과 다르면 409.",
+      "type": "object",
+      "required": ["commandRef", "seenVersion"],
+      "additionalProperties": false,
+      "anyOf": [
+        { "properties": { "name": { "$ref": "#/$defs/name" } }, "required": ["name"] },
+        { "properties": { "target": { "$ref": "#/$defs/target" } }, "required": ["target"] },
+        { "properties": { "schedule": { "$ref": "#/$defs/schedule" } }, "required": ["schedule"] }
+      ],
+      "properties": {
+        "commandRef": { "$ref": "#/$defs/commandRef" },
+        "seenVersion": { "$ref": "#/$defs/version" },
+        "name": { "$ref": "#/$defs/name" },
+        "target": { "$ref": "#/$defs/target" },
+        "schedule": { "$ref": "#/$defs/schedule" },
+        "changeNote": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "toggleRoutine": {
+      "description": "POST /routines/{id}/toggle. 판은 그대로이고 끄면 예정 실행 건을 취소합니다.",
+      "type": "object",
+      "required": ["commandRef", "seenVersion", "active"],
+      "additionalProperties": false,
+      "properties": {
+        "commandRef": { "$ref": "#/$defs/commandRef" },
+        "seenVersion": { "$ref": "#/$defs/version" },
+        "active": { "type": "boolean" }
+      }
+    },
+    "deleteRoutine": {
+      "description": "POST /routines/{id}/delete. 삭제 표시만 하고 기록은 남깁니다.",
+      "type": "object",
+      "required": ["commandRef", "seenVersion"],
+      "additionalProperties": false,
+      "properties": {
+        "commandRef": { "$ref": "#/$defs/commandRef" },
+        "seenVersion": { "$ref": "#/$defs/version" }
+      }
+    },
+    "skipNext": {
+      "description": "POST /routines/{id}/skip-next. 다음 예정 실행 건 하나를 건너뜁니다.",
+      "type": "object",
+      "required": ["commandRef"],
+      "additionalProperties": false,
+      "properties": { "commandRef": { "$ref": "#/$defs/commandRef" } }
+    },
+    "deleted": {
+      "description": "삭제 응답.",
+      "type": "object",
+      "required": ["id", "status", "deletedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "status": { "const": "deleted" },
+        "deletedAt": { "$ref": "#/$defs/instant" }
+      }
+    }
+  }
+}

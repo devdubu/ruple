@@ -1,0 +1,333 @@
+{
+  "valid": [
+    {
+      "name": "routine-active",
+      "value": {
+        "id": "7d6d3b1e-5f1a-4c2b-9a8e-1b2c3d4e5f60",
+        "name": "회사까지 길안내",
+        "kind": "movement",
+        "status": "active",
+        "source": "proposal",
+        "version": 1,
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2",
+          "category": "OFFICE"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "nextRunAt": "2026-11-03T22:30:00.000Z",
+        "createdAt": "2026-11-03T09:00:00.000Z",
+        "updatedAt": "2026-11-03T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "routine-inactive-notify",
+      "value": {
+        "id": "2f0c9a44-8b1d-4e6f-a3c7-5d6e7f809a1b",
+        "name": "세차 알림",
+        "kind": "movement",
+        "status": "inactive",
+        "source": "manual",
+        "version": 2,
+        "target": {
+          "poiId": "TEST-POI-0005",
+          "name": "시험 세차장",
+          "address": "서울특별시 시험구 시험로 5",
+          "category": "OTHER"
+        },
+        "schedule": {
+          "type": "interval",
+          "every": {
+            "months": 3
+          },
+          "anchor": "2026-08-01",
+          "time": "10:00",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "notify",
+          "message": "세차한 지 3개월이 됐어요"
+        },
+        "nextRunAt": null,
+        "createdAt": "2026-08-01T01:00:00.000Z",
+        "updatedAt": "2026-11-03T09:10:00.000Z"
+      }
+    },
+    {
+      "name": "routine-list-empty",
+      "value": {
+        "items": []
+      }
+    },
+    {
+      "name": "create-from-proposal",
+      "value": {
+        "commandRef": "phone-01K9ABCDEF-approve",
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2",
+          "category": "OFFICE"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "time": "07:20",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "proposal",
+        "proposalRef": "proposal-commute-am",
+        "proposalVersion": 1,
+        "approvedFrom": "phone",
+        "userEdited": true
+      }
+    },
+    {
+      "name": "create-manual-state",
+      "value": {
+        "commandRef": "phone-01K9ABCDEG-create",
+        "name": "엔진오일 점검",
+        "kind": "state",
+        "target": {
+          "subject": "engine_oil"
+        },
+        "schedule": {
+          "type": "state",
+          "when": {
+            "metric": "odometer_km",
+            "gte_since_last": 5000
+          }
+        },
+        "action": {
+          "type": "notify"
+        },
+        "source": "manual",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "update-schedule",
+      "value": {
+        "commandRef": "phone-01K9ABCDEH-update",
+        "seenVersion": 1,
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "time": "19:00",
+          "tz": "Asia/Seoul"
+        },
+        "changeNote": "금요일 제외"
+      }
+    },
+    {
+      "name": "update-name-only",
+      "value": {
+        "commandRef": "phone-01K9ABCDEI-rename",
+        "seenVersion": 2,
+        "name": "퇴근"
+      }
+    },
+    {
+      "name": "toggle-off",
+      "value": {
+        "commandRef": "car-01K9ABCDEJ-toggle",
+        "seenVersion": 2,
+        "active": false
+      }
+    },
+    {
+      "name": "delete",
+      "value": {
+        "commandRef": "phone-01K9ABCDEK-delete",
+        "seenVersion": 2
+      }
+    },
+    {
+      "name": "skip-next",
+      "value": {
+        "commandRef": "car-01K9ABCDEL-skip"
+      }
+    },
+    {
+      "name": "deleted",
+      "value": {
+        "id": "7d6d3b1e-5f1a-4c2b-9a8e-1b2c3d4e5f60",
+        "status": "deleted",
+        "deletedAt": "2026-11-03T09:30:00.000Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "create-without-command-ref",
+      "value": {
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "manual",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "create-proposal-without-ref",
+      "value": {
+        "commandRef": "phone-x",
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "proposal",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "weekday-out-of-range",
+      "value": {
+        "commandRef": "phone-y",
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            7
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "manual",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "time-without-zone",
+      "value": {
+        "commandRef": "phone-z",
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1
+          ],
+          "time": "07:30"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "manual",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "unknown-field",
+      "value": {
+        "commandRef": "phone-v",
+        "seenVersion": 1,
+        "active": true,
+        "force": true
+      }
+    },
+    {
+      "name": "routine-with-local-offset-time",
+      "value": {
+        "id": "7d6d3b1e-5f1a-4c2b-9a8e-1b2c3d4e5f60",
+        "name": "회사까지 길안내",
+        "kind": "movement",
+        "status": "active",
+        "source": "manual",
+        "version": 1,
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "nextRunAt": "2026-11-04T07:30:00+09:00",
+        "createdAt": "2026-11-03T09:00:00.000Z",
+        "updatedAt": "2026-11-03T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "unreviewed-input",
+      "value": {}
+    }
+  ]
+}

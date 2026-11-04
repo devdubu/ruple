@@ -1,25 +1,84 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { MemoryRoutineStore } from '@ruple/automation-server';
 import { createApp } from './app';
+
+const development = { ...process.env, AUTH_MODE: 'development', DEV_USER_ID: 'dev-user', DEV_DEVICE_ID: 'dev-phone', DEV_VEHICLE_ID: 'dev-vehicle' };
+const commute = (commandRef: string) => ({
+  commandRef, kind: 'movement', source: 'manual', approvedFrom: 'phone', action: { type: 'navigate' },
+  target: { poiId: 'TEST-POI-0002', name: '회사', address: '서울특별시 시험구 시험로 2', category: 'OFFICE' },
+  schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:30', tz: 'Asia/Seoul' },
+});
 
 describe('automation-api standalone HTTP application', () => {
   let app: NestFastifyApplication | undefined;
   afterEach(async () => { await app?.close(); });
 
-  it('boots without a DB, AI, or peer service and responds to an HTTP probe', async () => {
-    app = await createApp();
+  async function boot(options: Parameters<typeof createApp>[0] = {}) {
+    app = await createApp(options);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
-    const response = await app.inject({ method: 'GET', url: '/health' });
+    return app;
+  }
+
+  it('boots without a DB, AI, or peer service and responds to an HTTP probe', async () => {
+    await boot();
+    const response = await app!.inject({ method: 'GET', url: '/health' });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok', service: 'automation-api' });
   });
 
-  it('has no business endpoint in the foundation skeleton', async () => {
-    app = await createApp();
-    await app.init();
-    await app.getHttpAdapter().getInstance().ready();
-    const response = await app.inject({ method: 'POST', url: '/routines' });
-    expect(response.statusCode).toBe(404);
+  it('denies business endpoints under the default deny auth mode', async () => {
+    await boot({ env: { ...process.env, AUTH_MODE: 'deny' } });
+    const response = await app!.inject({ method: 'POST', url: '/api/v1/routines', payload: commute('cmd-1') });
+    expect(response.statusCode).toBe(401);
+    expect(response.json().error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('creates, lists, updates, skips and deletes routines for the development identity', async () => {
+    const store = new MemoryRoutineStore();
+    await boot({ env: development, store, clock: { now: () => new Date('2026-11-03T09:00:00.000Z') } });
+    const created = await app!.inject({ method: 'POST', url: '/api/v1/routines', payload: commute('cmd-1') });
+    expect(created.statusCode).toBe(201);
+    const routine = created.json();
+    expect(routine).toMatchObject({ name: '회사까지 길안내', version: 1, status: 'active', nextRunAt: '2026-11-03T22:30:00.000Z' });
+    expect(store.snapshot().routines[0]).toMatchObject({ subjectRef: 'dev-user', vehicleRef: 'dev-vehicle', dataMode: 'test' });
+
+    const replay = await app!.inject({ method: 'POST', url: '/api/v1/routines', payload: commute('cmd-1') });
+    expect(replay.statusCode).toBe(201);
+    expect(replay.json()).toEqual(routine);
+
+    const list = await app!.inject({ method: 'GET', url: '/api/v1/routines' });
+    expect(list.json().items).toHaveLength(1);
+
+    const stale = await app!.inject({ method: 'PATCH', url: `/api/v1/routines/${routine.id}`, payload: { commandRef: 'cmd-2', seenVersion: 9, name: '출근' } });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json().error.code).toBe('CONFLICT');
+
+    const renamed = await app!.inject({ method: 'PATCH', url: `/api/v1/routines/${routine.id}`, payload: { commandRef: 'cmd-3', seenVersion: 1, name: '출근' } });
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.json().name).toBe('출근');
+
+    const skipped = await app!.inject({ method: 'POST', url: `/api/v1/routines/${routine.id}/skip-next`, payload: { commandRef: 'cmd-4' } });
+    expect(skipped.json().nextRunAt).toBe('2026-11-04T22:30:00.000Z');
+
+    const off = await app!.inject({ method: 'POST', url: `/api/v1/routines/${routine.id}/toggle`, payload: { commandRef: 'cmd-5', seenVersion: 1, active: false } });
+    expect(off.json()).toMatchObject({ status: 'inactive', nextRunAt: null });
+
+    const deleted = await app!.inject({ method: 'POST', url: `/api/v1/routines/${routine.id}/delete`, payload: { commandRef: 'cmd-6', seenVersion: 1 } });
+    expect(deleted.json()).toMatchObject({ id: routine.id, status: 'deleted' });
+    const missing = await app!.inject({ method: 'GET', url: `/api/v1/routines/${routine.id}` });
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it('normalizes validation failures to 400 without echoing the input', async () => {
+    await boot({ env: development });
+    const unknownField = await app!.inject({ method: 'POST', url: '/api/v1/routines', payload: { ...commute('cmd-1'), extra: true } });
+    expect(unknownField.statusCode).toBe(400);
+    expect(unknownField.json()).toEqual({ error: { code: 'INVALID_REQUEST', message: 'Request validation failed.', requestId: unknownField.headers['x-request-id'] } });
+    const badSchedule = await app!.inject({ method: 'POST', url: '/api/v1/routines', payload: { ...commute('cmd-2'), schedule: { type: 'weekly', days: [7], time: '07:30', tz: 'Asia/Seoul' } } });
+    expect(badSchedule.statusCode).toBe(400);
+    const badId = await app!.inject({ method: 'GET', url: '/api/v1/routines/not-a-uuid' });
+    expect(badId.statusCode).toBe(400);
   });
 });
