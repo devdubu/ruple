@@ -9,6 +9,12 @@
     "env:server"
   ],
   "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run packages/automation/server"
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
