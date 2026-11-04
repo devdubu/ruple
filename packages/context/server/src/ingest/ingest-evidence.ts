@@ -73,6 +73,8 @@ export async function ingestEvidence(db: Db, principal: Principal, request: Inge
   const digest = requestDigest(request);
 
   return db.transaction(async (tx) => {
+    // Serialize sends of the same key so a concurrent resend waits and then replays instead of hitting the primary key.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`evidence-ingest:${subjectRef}:${request.eventId}`}, 0))`);
     const [seen] = await tx.select({ event: schema.evidenceIngestEvent, status: schema.evidence.status })
       .from(schema.evidenceIngestEvent)
       .innerJoin(schema.evidence, eq(schema.evidence.id, schema.evidenceIngestEvent.evidenceId))
@@ -118,14 +120,14 @@ async function placeFor(tx: Db, principal: Principal, dataMode: DataMode, origin
     sql`coalesce(${schema.place.poiProvider}, '') = ${provider ?? ''}`,
     sql`coalesce(${schema.place.poiSubId}, '') = ${subId ?? ''}`,
   );
-  const [existing] = await tx.select({ id: schema.place.id }).from(schema.place).where(sameIdentifier);
-  if (existing) return existing.id;
-  const [created] = await tx.insert(schema.place).values({
+  // Insert first and let place_poi_unique drop a duplicate, so two lists with the same new place cannot both create it.
+  await tx.insert(schema.place).values({
     id: randomUUID(), subjectRef: principal.userId, dataMode, dataOrigin: origin, usageScope: 'allowed',
     name: orNull(item.name), address: orNull(item.address), latitude: item.latitude, longitude: item.longitude,
     poiId, poiSubId: subId, poiProvider: provider, createdAt: at,
-  }).returning({ id: schema.place.id });
-  return created.id;
+  }).onConflictDoNothing();
+  const [place] = await tx.select({ id: schema.place.id }).from(schema.place).where(sameIdentifier);
+  return place.id;
 }
 
 async function storeBookmarkList(tx: Db, principal: Principal, dataMode: DataMode, request: BookmarkListRequest, receivedAt: Date) {
@@ -137,11 +139,13 @@ async function storeBookmarkList(tx: Db, principal: Principal, dataMode: DataMod
   }
 
   // Same list as the previous one: keep the old row and only move its last confirmed time (rules.md "같은 값이 다시 올 때").
+  // Only values compare; each failure is kept as its own row so its error detail is not lost.
   const [previous] = await tx.select().from(schema.evidence)
     .where(and(eq(schema.evidence.subjectRef, principal.userId), eq(schema.evidence.dataMode, dataMode),
       eq(schema.evidence.kind, 'bookmark_list')))
     .orderBy(desc(schema.evidence.receivedAt)).limit(1);
-  if (previous && !request.firstSinceAppStart && previous.status === status) {
+  const comparable = status === 'present' || status === 'confirmed_absent';
+  if (previous && comparable && !request.firstSinceAppStart && previous.status === status) {
     const previousItems = await tx.select().from(schema.placeListItem)
       .where(eq(schema.placeListItem.evidenceId, previous.id)).orderBy(schema.placeListItem.position);
     const same = JSON.stringify(previousItems.map(({ position, category, hasContent: c, placeId }) =>

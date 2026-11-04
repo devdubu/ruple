@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
 import type { DataMode, Db } from '../runtime-types';
@@ -7,18 +7,23 @@ import { COMMUTE_METHOD_VERSION, commuteRule, type CommuteDecision, type Commute
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const TIME_ZONE = 'Asia/Seoul';
 
-const usable = (dataMode: DataMode, subjectRef: string) => and(
+const allowed = (dataMode: DataMode, subjectRef: string) => and(
   eq(schema.evidence.subjectRef, subjectRef), eq(schema.evidence.dataMode, dataMode),
-  eq(schema.evidence.status, 'present'), eq(schema.evidence.usageScope, 'allowed'), isNull(schema.evidence.usageStoppedAt),
+  eq(schema.evidence.usageScope, 'allowed'), isNull(schema.evidence.usageStoppedAt),
 );
+const usable = (dataMode: DataMode, subjectRef: string) =>
+  and(allowed(dataMode, subjectRef), eq(schema.evidence.status, 'present'));
 
 /** Reads the judgment input for one subject: latest registered places and observed visits. */
 export async function readCommuteInput(db: Db, subjectRef: string, dataMode: DataMode, now: Date): Promise<CommuteInput> {
+  // The latest known list wins, including an empty one (the user removed the places).
+  // Failed or unsupported fetches say nothing about the list, so they are skipped.
   const [bookmark] = await db.select().from(schema.evidence)
-    .where(and(usable(dataMode, subjectRef), eq(schema.evidence.kind, 'bookmark_list')))
+    .where(and(allowed(dataMode, subjectRef), eq(schema.evidence.kind, 'bookmark_list'),
+      inArray(schema.evidence.status, ['present', 'confirmed_absent'])))
     .orderBy(desc(schema.evidence.receivedAt)).limit(1);
   const registered: CommuteInput['registered'] = {};
-  if (bookmark) {
+  if (bookmark?.status === 'present') {
     const items = await db.select().from(schema.placeListItem).where(eq(schema.placeListItem.evidenceId, bookmark.id));
     registered.evidenceId = bookmark.id;
     registered.synthetic = bookmark.dataOrigin === 'synthetic_seed';
@@ -53,7 +58,11 @@ function explanation(decision: CommuteDecision): string {
     : '등록한 회사가 있어 출근 시각을 확인하려고 합니다.';
 }
 
-/** Saves the pattern and proposal for a decision. Returns the IDs written (existing rows are kept). */
+/**
+ * Saves the pattern and proposal for a decision. Returns the IDs written (existing rows are kept).
+ * 1st prototype: one proposal per subject and place, version 1 only (Share/db/tables.md). Once it exists, later
+ * judgments write nothing, so no pattern row is left without a proposal. New versions come after the 11/6 checkpoint.
+ */
 export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: DataMode, decision: CommuteDecision) {
   if (decision.outcome === 'observing' || !decision.placeId) return {};
   const placeId = decision.placeId;
@@ -61,8 +70,13 @@ export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: 
   const usedIds = decision.days.flatMap((d) => [d.arrivalEvidenceId, d.departureEvidenceId].filter(Boolean) as string[]);
   const registrationIds = decision.evidenceIds.filter((id) => !usedIds.includes(id));
   const timed = decision.outcome === 'timed_proposal';
+  const proposalId = stableId(`proposal:${subjectRef}:commute:${placeId}`);
 
   return db.transaction(async (tx) => {
+    const [existing] = await tx.select({ patternId: schema.routineProposal.patternId }).from(schema.routineProposal)
+      .where(and(eq(schema.routineProposal.proposalId, proposalId), eq(schema.routineProposal.version, 1)));
+    if (existing) return { patternId: existing.patternId ?? undefined, proposalId, proposalCreated: false };
+
     let patternId: string | undefined;
     if (decision.observedDays > 0) {
       patternId = stableId(`pattern:${subjectRef}:commute_departure:${placeId}:${now.toISOString()}:${COMMUTE_METHOD_VERSION}`);
@@ -81,8 +95,6 @@ export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: 
       }
     }
 
-    // 1st prototype: one proposal per subject and place, version 1 only (Share/db/tables.md).
-    const proposalId = stableId(`proposal:${subjectRef}:commute:${placeId}`);
     const inserted = await tx.insert(schema.routineProposal).values({
       proposalId, version: 1, subjectRef, dataMode, proposalType: 'movement', placeId, patternId,
       estimatedCondition: { kind: 'commute', weekdays: WEEKDAYS, departure: decision.departure ?? null, timeZone: TIME_ZONE },

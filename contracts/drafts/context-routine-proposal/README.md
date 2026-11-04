@@ -19,7 +19,7 @@
 
 | 항목 | 결정 내용 |
 |---|---|
-| 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/proposals`(목록, 기본은 `status=proposed`), `GET /api/v1/context/proposals/{proposalId}`(한 건, 최신 판). 🚧 경로는 검토 후 확정 |
+| 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/proposals`(목록, 기본은 `status=proposed`. 승인 뒤 루틴 등록을 기다리는 후보는 응답할 수 없으므로 이 목록에서 빠짐), `GET /api/v1/context/proposals/{proposalId}`(한 건, 최신 판). 🚧 경로는 검토 후 확정 |
 | 입력·정상 출력 | 목록은 `$defs/proposalList`(예시 `list-with-timed-commute`, `empty-list`), 한 건은 `$defs/proposal`(예시 `confirm-commute-registered-only`) |
 | 정상 응답 코드·접수 의미 | `200`. 조회 시점에 저장된 후보 상태를 돌려줌. 제안 화면에 전달·표시되었다는 뜻이 아님 |
 | 인증·인가 | 서버가 검증한 신원(`platform-http` `principal.userId`)의 후보만 돌려줌. 클라이언트가 보낸 사용자 값을 쓰지 않음 |

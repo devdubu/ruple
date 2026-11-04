@@ -80,11 +80,17 @@ export async function respondToProposal(
     if (inFlight) throw new ContextError('CONFLICT', 'an approval for this proposal is still being processed');
 
     const condition = latest.estimatedCondition as { weekdays: number[]; departure: string | null };
-    if (request.response === 'approved' && condition.departure === null) {
+    const modified = request.response === 'approved_modified';
+    // The schema already ties `modification` to approved_modified; repeat it here for callers that skip validation.
+    if (modified !== (request.modification !== undefined)) {
+      throw new ContextError('INVALID_REQUEST', 'modification is required for approved_modified and allowed only there');
+    }
+    const change = modified ? request.modification : undefined;
+    // A confirm proposal has no time yet, so any approval must bring one.
+    if (isApproval(request.response) && condition.departure === null && !change?.departureLocalTime) {
       throw new ContextError('INVALID_REQUEST', 'confirm proposals need a departure time (approved_modified)');
     }
-    const change = request.modification;
-    if (request.response === 'approved_modified' && change) {
+    if (change) {
       const timeSame = change.departureLocalTime === undefined || change.departureLocalTime === condition.departure;
       const daysSame = change.weekdays === undefined || sameWeekdays(change.weekdays, condition.weekdays);
       if (timeSame && daysSame) throw new ContextError('INVALID_REQUEST', 'modification does not change the proposal');

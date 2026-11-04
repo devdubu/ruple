@@ -100,9 +100,19 @@ async function toView(db: Db, row: ProposalRow): Promise<ProposalView> {
   };
 }
 
-/** Lists the subject's proposals (latest version each), by default only those still waiting for an answer. */
+/**
+ * Lists the subject's proposals (latest version each), by default only those still waiting for an answer.
+ * A proposal whose approval is being registered (pending, unknown) stays `proposed` but cannot be answered again,
+ * so it is left out of the `proposed` list.
+ */
 export async function listProposals(db: Db, subjectRef: string, status: ProposalStatus = 'proposed') {
-  const rows = (await latestRows(db, subjectRef)).filter((r) => r.status === status)
+  const inFlight = await db.select({ proposalId: schema.proposalResponse.proposalId, version: schema.proposalResponse.version })
+    .from(schema.proposalResponse)
+    .where(and(eq(schema.proposalResponse.subjectRef, subjectRef),
+      inArray(schema.proposalResponse.approvalState, ['pending', 'unknown'])));
+  const busy = new Set(inFlight.map((r) => `${r.proposalId}:${r.version}`));
+  const rows = (await latestRows(db, subjectRef))
+    .filter((r) => r.status === status && !(status === 'proposed' && busy.has(`${r.proposalId}:${r.version}`)))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   return { proposals: await Promise.all(rows.map((row) => toView(db, row))) };
 }

@@ -12,7 +12,7 @@ import { readCommuteInput, saveCommuteDecision } from './commute/commute-store';
 import { judgeCommute } from './commute/judge-commute';
 import { ingestEvidence, type BookmarkItem, type BookmarkListRequest, type GeofenceTransitionRequest } from './ingest/ingest-evidence';
 import { getProposal, listProposals } from './proposal/read-proposals';
-import { respondToProposal } from './proposal/respond-to-proposal';
+import { respondToProposal, type ResponseRequest } from './proposal/respond-to-proposal';
 import { buildCommuteScenario, commuteScenario, stableId } from './synthetic/commute-scenario';
 import { loadScenario } from './synthetic/load';
 import { type Clock, ContextError, type Db, type Principal } from './runtime-types';
@@ -105,7 +105,25 @@ describe.skipIf(!url)('commute slice on the local database', () => {
     expect(failed.status).toBe('fetch_failed');
     const [row] = await tx.select().from(schema.evidence).where(eq(schema.evidence.id, failed.evidenceId));
     expect(row.errorDetail).toBe('timeout after 5000 ms');
+    // A second failure is its own row with its own detail, not an "unchanged" copy of the first.
+    const failedAgain = await ingestEvidence(tx, user, bookmarks('00000000-0000-4000-8000-000000000008',
+      { outcome: 'fetch_failed', items: undefined, errorDetail: 'HTTP 503' }), clock);
+    expect(failedAgain).toMatchObject({ status: 'fetch_failed', result: 'created' });
+    expect(failedAgain.evidenceId).not.toBe(failed.evidenceId);
   }));
+
+  it('stops using a removed office once an empty list arrives, and ignores failed fetches', () =>
+    inRolledBackTransaction(async (tx) => {
+      const registered = async () => (await readCommuteInput(tx, s.subjectRef, 'test', judgedAt)).registered;
+      expect((await registered()).officePlaceId).toBeDefined();
+      const empty = { ...item('OFFICE', 'office'), name: '', latitude: 0, longitude: 0, poiId: '', poiProvider: '' };
+      const absent = await ingestEvidence(tx, user, bookmarks('00000000-0000-4000-8000-000000000009', { items: [empty] }), clock);
+      expect(await registered()).toEqual({});
+      await ingestEvidence(tx, user, bookmarks('00000000-0000-4000-8000-000000000010',
+        { outcome: 'fetch_failed', items: undefined, errorDetail: 'timeout after 5000 ms' }), { now: () => new Date('2026-11-03T01:00:00.000Z') });
+      expect(await registered()).toEqual({});
+      expect(absent.status).toBe('confirmed_absent');
+    }));
 
   it('stores a geofence exit as a visit and hides other users\' geofences', () => inRolledBackTransaction(async (tx) => {
     const result = await ingestEvidence(tx, user, homeExit('00000000-0000-4000-8000-000000000005'), clock);
@@ -139,6 +157,9 @@ describe.skipIf(!url)('commute slice on the local database', () => {
       const first = await respondToProposal(tx, user, id, request, clock);
       expectShape('context-proposal-response', 'responseResult', first);
       expect(first).toMatchObject({ proposalStatus: 'proposed', approval: { state: 'pending' } });
+      // While the approval is processed the proposal leaves the waiting list but can still be opened.
+      expect((await listProposals(tx, s.subjectRef)).proposals).toEqual([]);
+      expect((await getProposal(tx, s.subjectRef, id)).status).toBe('proposed');
       expect(await respondToProposal(tx, user, id, request, clock)).toEqual(first);
       const other = { commandId: '00000000-0000-4000-8000-000000000012', version: 1, response: 'rejected' as const };
       await expect(respondToProposal(tx, user, id, other, clock).catch(code)).resolves.toBe('CONFLICT');
@@ -158,4 +179,35 @@ describe.skipIf(!url)('commute slice on the local database', () => {
       expect((await listProposals(tx, s.subjectRef)).proposals).toEqual([]);
       await expect(answer(4, { response: 'postponed' })).resolves.toBe('CONFLICT');
     }));
+
+  it('asks confirm proposals for a departure time and keeps edits only on modified approvals', () =>
+    inRolledBackTransaction(async (tx) => {
+      const { proposalId: id } = await judged(tx);
+      await tx.update(schema.routineProposal).set({
+        estimatedCondition: { kind: 'commute', weekdays: [1, 2, 3, 4, 5], departure: null, timeZone: 'Asia/Seoul' },
+        checkItems: ['departure_time'],
+      }).where(eq(schema.routineProposal.proposalId, id));
+      const answer = (n: number, body: Omit<ResponseRequest, 'commandId' | 'version'>) =>
+        respondToProposal(tx, user, id, { commandId: `00000000-0000-4000-8000-00000000003${n}`, version: 1, ...body }, clock)
+          .catch(code);
+      await expect(answer(1, { response: 'approved' })).resolves.toBe('INVALID_REQUEST');
+      await expect(answer(2, { response: 'approved_modified', modification: { weekdays: [1, 2, 3] } }))
+        .resolves.toBe('INVALID_REQUEST');
+      await expect(answer(3, { response: 'postponed', modification: { departureLocalTime: '08:00' } }))
+        .resolves.toBe('INVALID_REQUEST');
+      const approved = await answer(4, { response: 'approved_modified', modification: { departureLocalTime: '08:30' } });
+      expectShape('context-proposal-response', 'responseResult', approved);
+      expect(approved).toMatchObject({ modification: { departureLocalTime: '08:30' }, approval: { state: 'pending' } });
+    }));
+
+  it('writes no new pattern rows once the proposal exists', () => inRolledBackTransaction(async (tx) => {
+    const { proposalId } = await judged(tx);
+    const patterns = async () => (await tx.select({ id: schema.personalPattern.id }).from(schema.personalPattern)).length;
+    const before = await patterns();
+    const later = new Date('2026-11-04T00:00:00+09:00');
+    const saved = await saveCommuteDecision(tx, s.subjectRef, 'test',
+      judgeCommute(await readCommuteInput(tx, s.subjectRef, 'test', later)));
+    expect(saved).toMatchObject({ proposalId, proposalCreated: false });
+    expect(await patterns()).toBe(before);
+  }));
 });
