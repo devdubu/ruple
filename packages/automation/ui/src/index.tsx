@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Button, Card, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState,
-  HomeCard, HomeHero, Input, PageHeading, RoutineIcon, useDeviceProfile, type FeatureEntry,
+  HomeCard, HomeHero, Input, PageHeading, ProposalIcon, RoutineIcon, useDeviceProfile, type FeatureEntry,
 } from '@ruple/presentation';
 import {
   dayLabels, formatDateTime, formatPlace, formatSchedule, recentPlaces, routineName, savedPlaces,
@@ -475,6 +475,7 @@ export function ProposalPage() {
     </div>;
   }
   return <div className="grid gap-10 break-keep">
+    <PageHeading title="제안" />
     <Toast />
     {proposals.length
       ? <div className="grid gap-4">
@@ -510,10 +511,12 @@ export function AutomationPage() {
   </div>;
 }
 
+// 트랙 A의 "근거와 제안" 자리를 트랙 B 단독 실행에서만 대신한다. 메뉴 이름·아이콘은 트랙 A 등록과 같게 둔다.
 export const proposalFeature: FeatureEntry = {
   id: 'proposals',
   path: '/proposals',
   label: '제안',
+  icon: ProposalIcon,
   Component: ProposalPage,
 };
 
