@@ -30,3 +30,5 @@ export const proposalStatuses = ['proposed', 'approved', 'rejected', 'superseded
 export const proposalEvidenceRoles = ['primary', 'supporting'] as const;
 export const proposalResponses = ['approved', 'approved_modified', 'rejected', 'postponed'] as const;
 export const approvalStates = ['pending', 'succeeded', 'failed', 'conflict', 'unknown'] as const;
+/** Outcome of one evidence ingest event (contracts/drafts/context-evidence-ingest). */
+export const ingestResults = ['created', 'unchanged'] as const;

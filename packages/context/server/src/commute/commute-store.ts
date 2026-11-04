@@ -1,11 +1,9 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
+import type { DataMode, Db } from '../runtime-types';
 import { COMMUTE_METHOD_VERSION, commuteRule, type CommuteDecision, type CommuteInput, type VisitInput } from './judge-commute';
 
-type Db = NodePgDatabase<typeof schema>;
-type DataMode = 'test' | 'real';
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const TIME_ZONE = 'Asia/Seoul';
 

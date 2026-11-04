@@ -15,6 +15,13 @@
       "when": 1793755093459,
       "tag": "0001_commute_slice_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793769818692,
+      "tag": "0002_evidence_ingest_event",
+      "breakpoints": true
     }
   ]
 }

@@ -112,6 +112,21 @@ export const evidence = app.table('evidence', {
   testOnlyOrigin('evidence'),
 ]);
 
+// One row per ingest event key, so a resent event returns its first result (draft context-evidence-ingest).
+export const evidenceIngestEvent = app.table('evidence_ingest_event', {
+  subjectRef: text('subject_ref').notNull(),
+  eventRef: text('event_ref').notNull(),
+  requestDigest: text('request_digest').notNull(),
+  evidenceId: uuid('evidence_id').notNull().references(() => evidence.id),
+  kind: text('kind').notNull(),
+  result: text('result').notNull(),
+  receivedAt: at('received_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.subjectRef, t.eventRef] }),
+  oneOf('evidence_ingest_event', 'kind', v.evidenceKinds),
+  oneOf('evidence_ingest_event', 'result', v.ingestResults),
+]);
+
 export const placeListItem = app.table('place_list_item', {
   evidenceId: uuid('evidence_id').notNull().references(() => evidence.id),
   position: integer('position').notNull(),
