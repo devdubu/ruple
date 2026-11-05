@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:context-evidence-context:0.1.0",
+  "title": "DRAFT context-evidence-context",
+  "description": "트랙 B(automation, M4)가 루틴을 준비·판정하기 전에 트랙 A(context, M1)에 묻는 장소 하나의 현재 근거. 1차는 즐겨찾기 등록 여부와 마지막 방문. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
+  "$ref": "#/$defs/evidenceContext",
+  "$defs": {
+    "utcTime": {
+      "type": "string",
+      "description": "UTC로 정규화한 RFC 3339 시각",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "description": "present 값 있음, confirmed_absent 확인된 부재, fetch_failed 조회 실패, stale 오래됨, unsupported 미지원",
+      "enum": [
+        "present",
+        "confirmed_absent",
+        "fetch_failed",
+        "stale",
+        "unsupported"
+      ]
+    },
+    "registrationFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "basis",
+        "source",
+        "observedAt",
+        "receivedAt",
+        "lastConfirmedAt",
+        "evidenceRefs",
+        "value"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "observedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utcTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "SDK가 알려 준 측정 시각. 없으면 null"
+        },
+        "receivedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utcTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "트랙 A 서버가 받은 시각. 한 번도 받지 못했으면 null"
+        },
+        "lastConfirmedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utcTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "같은 값을 마지막으로 다시 받은 시각. 없으면 null"
+        },
+        "evidenceRefs": {
+          "description": "근거 행 ID. 화면·감사용이며 B가 해석하지 않음",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid"
+          }
+        },
+        "basis": {
+          "const": "registered"
+        },
+        "source": {
+          "const": "navihelper"
+        },
+        "value": {
+          "description": "마지막으로 받은 즐겨찾기 목록이 말한 내용. 목록을 한 번도 받지 못했으면 null",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "registered",
+                "registeredCategory"
+              ],
+              "properties": {
+                "registered": {
+                  "type": "boolean"
+                },
+                "registeredCategory": {
+                  "enum": [
+                    "HOME",
+                    "OFFICE",
+                    "EV_CHARGING_STATION",
+                    "DEFAULT",
+                    null
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "lastVisitFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "basis",
+        "source",
+        "observedAt",
+        "receivedAt",
+        "lastConfirmedAt",
+        "evidenceRefs",
+        "value"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "observedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utcTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "SDK가 알려 준 측정 시각. 없으면 null"
+        },
+        "receivedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utcTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "트랙 A 서버가 받은 시각. 한 번도 받지 못했으면 null"
+        },
+        "lastConfirmedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utcTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "같은 값을 마지막으로 다시 받은 시각. 없으면 null"
+        },
+        "evidenceRefs": {
+          "description": "근거 행 ID. 화면·감사용이며 B가 해석하지 않음",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid"
+          }
+        },
+        "basis": {
+          "const": "observed"
+        },
+        "source": {
+          "description": "구역 들어옴(근접 알림)으로 판정한 방문",
+          "const": "fused_location"
+        },
+        "value": {
+          "description": "트랙 A가 판정한 마지막 방문. 알려진 방문이 없으면 null",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "visitId",
+                "arrivedAt",
+                "departedAt",
+                "strength"
+              ],
+              "properties": {
+                "visitId": {
+                  "$ref": "#/$defs/uuid"
+                },
+                "arrivedAt": {
+                  "$ref": "#/$defs/utcTime"
+                },
+                "departedAt": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/utcTime"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "strength": {
+                  "description": "certain: 내비 안내를 시작한 뒤 그 장소 구역에 들어옴. observed: 구역 들어옴만",
+                  "enum": [
+                    "certain",
+                    "observed"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "evidenceContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asOf",
+        "dataMode",
+        "placeId",
+        "facts"
+      ],
+      "properties": {
+        "asOf": {
+          "description": "트랙 A가 이 응답을 만든 시각(서버 주입 시계). stale 판단의 기준",
+          "$ref": "#/$defs/utcTime"
+        },
+        "dataMode": {
+          "enum": [
+            "test",
+            "real"
+          ]
+        },
+        "placeId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "facts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "registration",
+            "lastVisit"
+          ],
+          "properties": {
+            "registration": {
+              "$ref": "#/$defs/registrationFact"
+            },
+            "lastVisit": {
+              "$ref": "#/$defs/lastVisitFact"
+            }
+          }
+        }
+      }
+    }
+  }
+}

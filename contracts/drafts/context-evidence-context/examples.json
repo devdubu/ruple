@@ -1,0 +1,444 @@
+{
+  "valid": [
+    {
+      "name": "registered-place-fresh",
+      "value": {
+        "asOf": "2026-10-30T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+        "facts": {
+          "registration": {
+            "status": "present",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-20T22:00:02.000Z",
+            "lastConfirmedAt": "2026-10-29T22:00:02.000Z",
+            "evidenceRefs": [
+              "63d84538-5177-5dd5-828b-204579925a22"
+            ],
+            "value": {
+              "registered": true,
+              "registeredCategory": "OFFICE"
+            }
+          },
+          "lastVisit": {
+            "status": "present",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": "2026-10-29T23:41:00.000Z",
+            "receivedAt": "2026-10-29T23:41:03.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "5a6b7c8d-9e0f-5a1b-8c2d-3e4f5a6b7c8d"
+            ],
+            "value": {
+              "visitId": "9b8a7c6d-5e4f-5a3b-9c2d-1e0f9a8b7c6d",
+              "arrivedAt": "2026-10-29T23:41:00.000Z",
+              "departedAt": "2026-10-30T09:20:00.000Z",
+              "strength": "observed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "registered-place-stale-list",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "facts": {
+          "registration": {
+            "status": "stale",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-01T00:00:02.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "c7f421fc-3a70-55b0-9057-e25c9d30cf63"
+            ],
+            "value": {
+              "registered": true,
+              "registeredCategory": "DEFAULT"
+            }
+          },
+          "lastVisit": {
+            "status": "present",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": "2026-10-17T02:00:00.000Z",
+            "receivedAt": "2026-10-17T02:00:03.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "0d9f7e2a-1b3c-5d4e-8f6a-7b8c9d0e1f2a"
+            ],
+            "value": {
+              "visitId": "93e45a91-34a3-5b1b-be4f-a32bb3fdc97f",
+              "arrivedAt": "2026-10-17T02:00:00.000Z",
+              "departedAt": "2026-10-17T02:50:00.000Z",
+              "strength": "observed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unregistered-place-no-list",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+        "facts": {
+          "registration": {
+            "status": "fetch_failed",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": null,
+            "lastConfirmedAt": null,
+            "evidenceRefs": [],
+            "value": null
+          },
+          "lastVisit": {
+            "status": "present",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": "2026-08-01T05:10:00.000Z",
+            "receivedAt": "2026-08-01T05:10:03.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "4e5f6a7b-8c9d-5e0f-9a1b-2c3d4e5f6a7b"
+            ],
+            "value": {
+              "visitId": "82930f8d-8de6-5fa9-98db-d1cced99309e",
+              "arrivedAt": "2026-08-01T05:10:00.000Z",
+              "departedAt": "2026-08-01T05:40:00.000Z",
+              "strength": "observed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "intended-place-never-visited",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "2f3e4d5c-6b7a-5c8d-9e0f-1a2b3c4d5e6f",
+        "facts": {
+          "registration": {
+            "status": "confirmed_absent",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-24T09:50:02.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "6c7d8e9f-0a1b-5c2d-8e3f-4a5b6c7d8e9f"
+            ],
+            "value": {
+              "registered": false,
+              "registeredCategory": null
+            }
+          },
+          "lastVisit": {
+            "status": "confirmed_absent",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": null,
+            "receivedAt": null,
+            "lastConfirmedAt": null,
+            "evidenceRefs": [],
+            "value": null
+          }
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown-status",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "facts": {
+          "registration": {
+            "status": "expired",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-01T00:00:02.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "c7f421fc-3a70-55b0-9057-e25c9d30cf63"
+            ],
+            "value": {
+              "registered": true,
+              "registeredCategory": "DEFAULT"
+            }
+          },
+          "lastVisit": {
+            "status": "present",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": "2026-10-17T02:00:00.000Z",
+            "receivedAt": "2026-10-17T02:00:03.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "0d9f7e2a-1b3c-5d4e-8f6a-7b8c9d0e1f2a"
+            ],
+            "value": {
+              "visitId": "93e45a91-34a3-5b1b-be4f-a32bb3fdc97f",
+              "arrivedAt": "2026-10-17T02:00:00.000Z",
+              "departedAt": "2026-10-17T02:50:00.000Z",
+              "strength": "observed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-last-visit",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "facts": {
+          "registration": {
+            "status": "stale",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-01T00:00:02.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "c7f421fc-3a70-55b0-9057-e25c9d30cf63"
+            ],
+            "value": {
+              "registered": true,
+              "registeredCategory": "DEFAULT"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "coordinates-exposed",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "facts": {
+          "registration": {
+            "status": "stale",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-01T00:00:02.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "c7f421fc-3a70-55b0-9057-e25c9d30cf63"
+            ],
+            "value": {
+              "registered": true,
+              "registeredCategory": "DEFAULT"
+            }
+          },
+          "lastVisit": {
+            "status": "present",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": "2026-10-17T02:00:00.000Z",
+            "receivedAt": "2026-10-17T02:00:03.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "0d9f7e2a-1b3c-5d4e-8f6a-7b8c9d0e1f2a"
+            ],
+            "value": {
+              "visitId": "93e45a91-34a3-5b1b-be4f-a32bb3fdc97f",
+              "arrivedAt": "2026-10-17T02:00:00.000Z",
+              "departedAt": "2026-10-17T02:50:00.000Z",
+              "strength": "observed",
+              "latitude": 37.511
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "local-time-arrival",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "facts": {
+          "registration": {
+            "status": "stale",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-01T00:00:02.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "c7f421fc-3a70-55b0-9057-e25c9d30cf63"
+            ],
+            "value": {
+              "registered": true,
+              "registeredCategory": "DEFAULT"
+            }
+          },
+          "lastVisit": {
+            "status": "present",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": "2026-10-17T02:00:00.000Z",
+            "receivedAt": "2026-10-17T02:00:03.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "0d9f7e2a-1b3c-5d4e-8f6a-7b8c9d0e1f2a"
+            ],
+            "value": {
+              "visitId": "93e45a91-34a3-5b1b-be4f-a32bb3fdc97f",
+              "arrivedAt": "2026-10-17T11:00:00+09:00",
+              "departedAt": "2026-10-17T02:50:00.000Z",
+              "strength": "observed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "estimated-strength",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "facts": {
+          "registration": {
+            "status": "stale",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-01T00:00:02.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "c7f421fc-3a70-55b0-9057-e25c9d30cf63"
+            ],
+            "value": {
+              "registered": true,
+              "registeredCategory": "DEFAULT"
+            }
+          },
+          "lastVisit": {
+            "status": "present",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": "2026-10-17T02:00:00.000Z",
+            "receivedAt": "2026-10-17T02:00:03.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "0d9f7e2a-1b3c-5d4e-8f6a-7b8c9d0e1f2a"
+            ],
+            "value": {
+              "visitId": "93e45a91-34a3-5b1b-be4f-a32bb3fdc97f",
+              "arrivedAt": "2026-10-17T02:00:00.000Z",
+              "departedAt": "2026-10-17T02:50:00.000Z",
+              "strength": "estimated"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "odometer-fact-not-in-first-version",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "facts": {
+          "registration": {
+            "status": "stale",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-01T00:00:02.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "c7f421fc-3a70-55b0-9057-e25c9d30cf63"
+            ],
+            "value": {
+              "registered": true,
+              "registeredCategory": "DEFAULT"
+            }
+          },
+          "lastVisit": {
+            "status": "present",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": "2026-10-17T02:00:00.000Z",
+            "receivedAt": "2026-10-17T02:00:03.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "0d9f7e2a-1b3c-5d4e-8f6a-7b8c9d0e1f2a"
+            ],
+            "value": {
+              "visitId": "93e45a91-34a3-5b1b-be4f-a32bb3fdc97f",
+              "arrivedAt": "2026-10-17T02:00:00.000Z",
+              "departedAt": "2026-10-17T02:50:00.000Z",
+              "strength": "observed"
+            }
+          },
+          "odometer": {
+            "status": "present"
+          }
+        }
+      }
+    },
+    {
+      "name": "internal-subject-field",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "facts": {
+          "registration": {
+            "status": "stale",
+            "basis": "registered",
+            "source": "navihelper",
+            "observedAt": null,
+            "receivedAt": "2026-10-01T00:00:02.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "c7f421fc-3a70-55b0-9057-e25c9d30cf63"
+            ],
+            "value": {
+              "registered": true,
+              "registeredCategory": "DEFAULT"
+            }
+          },
+          "lastVisit": {
+            "status": "present",
+            "basis": "observed",
+            "source": "fused_location",
+            "observedAt": "2026-10-17T02:00:00.000Z",
+            "receivedAt": "2026-10-17T02:00:03.000Z",
+            "lastConfirmedAt": null,
+            "evidenceRefs": [
+              "0d9f7e2a-1b3c-5d4e-8f6a-7b8c9d0e1f2a"
+            ],
+            "value": {
+              "visitId": "93e45a91-34a3-5b1b-be4f-a32bb3fdc97f",
+              "arrivedAt": "2026-10-17T02:00:00.000Z",
+              "departedAt": "2026-10-17T02:50:00.000Z",
+              "strength": "observed"
+            }
+          }
+        },
+        "subjectRef": "synthetic-user-03"
+      }
+    }
+  ]
+}

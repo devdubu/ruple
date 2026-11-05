@@ -1,0 +1,399 @@
+{
+  "valid": [
+    {
+      "name": "bookmarks-and-recent",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "sources": {
+          "bookmarks": {
+            "status": "present",
+            "receivedAt": "2026-10-29T22:00:02.000Z"
+          },
+          "recentDestinations": {
+            "status": "present",
+            "receivedAt": "2026-10-30T09:30:02.000Z"
+          }
+        },
+        "options": [
+          {
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2",
+            "origin": "bookmark",
+            "registeredCategory": "HOME",
+            "name": "합성 집(서울시청)",
+            "address": "중구 태평로1가",
+            "latitude": 37.5665,
+            "longitude": 126.978,
+            "poiId": "synthetic-poi-home",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+            "origin": "bookmark",
+            "registeredCategory": "OFFICE",
+            "name": "합성 회사(42dot 판교)",
+            "address": "수정구 시흥동",
+            "latitude": 37.4129,
+            "longitude": 127.0938,
+            "poiId": "synthetic-poi-office",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "8f1e2d3c-4b5a-5968-8776-a5b4c3d2e1f0",
+            "origin": "recent_destination",
+            "registeredCategory": null,
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "latitude": 37.367,
+            "longitude": 127.108,
+            "poiId": "synthetic-poi-carwash",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty-bookmarks-recent-not-received",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "sources": {
+          "bookmarks": {
+            "status": "confirmed_absent",
+            "receivedAt": "2026-10-29T22:00:02.000Z"
+          },
+          "recentDestinations": {
+            "status": "fetch_failed",
+            "receivedAt": null
+          }
+        },
+        "options": []
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "missing-sources",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "options": [
+          {
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2",
+            "origin": "bookmark",
+            "registeredCategory": "HOME",
+            "name": "합성 집(서울시청)",
+            "address": "중구 태평로1가",
+            "latitude": 37.5665,
+            "longitude": 126.978,
+            "poiId": "synthetic-poi-home",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+            "origin": "bookmark",
+            "registeredCategory": "OFFICE",
+            "name": "합성 회사(42dot 판교)",
+            "address": "수정구 시흥동",
+            "latitude": 37.4129,
+            "longitude": 127.0938,
+            "poiId": "synthetic-poi-office",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "8f1e2d3c-4b5a-5968-8776-a5b4c3d2e1f0",
+            "origin": "recent_destination",
+            "registeredCategory": null,
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "latitude": 37.367,
+            "longitude": 127.108,
+            "poiId": "synthetic-poi-carwash",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-origin",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "sources": {
+          "bookmarks": {
+            "status": "present",
+            "receivedAt": "2026-10-29T22:00:02.000Z"
+          },
+          "recentDestinations": {
+            "status": "present",
+            "receivedAt": "2026-10-30T09:30:02.000Z"
+          }
+        },
+        "options": [
+          {
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2",
+            "origin": "bookmark",
+            "registeredCategory": "HOME",
+            "name": "합성 집(서울시청)",
+            "address": "중구 태평로1가",
+            "latitude": 37.5665,
+            "longitude": 126.978,
+            "poiId": "synthetic-poi-home",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+            "origin": "bookmark",
+            "registeredCategory": "OFFICE",
+            "name": "합성 회사(42dot 판교)",
+            "address": "수정구 시흥동",
+            "latitude": 37.4129,
+            "longitude": 127.0938,
+            "poiId": "synthetic-poi-office",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "8f1e2d3c-4b5a-5968-8776-a5b4c3d2e1f0",
+            "origin": "search",
+            "registeredCategory": null,
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "latitude": 37.367,
+            "longitude": 127.108,
+            "poiId": "synthetic-poi-carwash",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "latitude-out-of-range",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "sources": {
+          "bookmarks": {
+            "status": "present",
+            "receivedAt": "2026-10-29T22:00:02.000Z"
+          },
+          "recentDestinations": {
+            "status": "present",
+            "receivedAt": "2026-10-30T09:30:02.000Z"
+          }
+        },
+        "options": [
+          {
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2",
+            "origin": "bookmark",
+            "registeredCategory": "HOME",
+            "name": "합성 집(서울시청)",
+            "address": "중구 태평로1가",
+            "latitude": 137.5,
+            "longitude": 126.978,
+            "poiId": "synthetic-poi-home",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+            "origin": "bookmark",
+            "registeredCategory": "OFFICE",
+            "name": "합성 회사(42dot 판교)",
+            "address": "수정구 시흥동",
+            "latitude": 37.4129,
+            "longitude": 127.0938,
+            "poiId": "synthetic-poi-office",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "8f1e2d3c-4b5a-5968-8776-a5b4c3d2e1f0",
+            "origin": "recent_destination",
+            "registeredCategory": null,
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "latitude": 37.367,
+            "longitude": 127.108,
+            "poiId": "synthetic-poi-carwash",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "option-without-place-id",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "sources": {
+          "bookmarks": {
+            "status": "present",
+            "receivedAt": "2026-10-29T22:00:02.000Z"
+          },
+          "recentDestinations": {
+            "status": "present",
+            "receivedAt": "2026-10-30T09:30:02.000Z"
+          }
+        },
+        "options": [
+          {
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2",
+            "origin": "bookmark",
+            "registeredCategory": "HOME",
+            "name": "합성 집(서울시청)",
+            "address": "중구 태평로1가",
+            "latitude": 37.5665,
+            "longitude": 126.978,
+            "poiId": "synthetic-poi-home",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+            "origin": "bookmark",
+            "registeredCategory": "OFFICE",
+            "name": "합성 회사(42dot 판교)",
+            "address": "수정구 시흥동",
+            "latitude": 37.4129,
+            "longitude": 127.0938,
+            "poiId": "synthetic-poi-office",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "origin": "recent_destination",
+            "registeredCategory": null,
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "latitude": 37.367,
+            "longitude": 127.108,
+            "poiId": "synthetic-poi-carwash",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "internal-subject-field",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "sources": {
+          "bookmarks": {
+            "status": "present",
+            "receivedAt": "2026-10-29T22:00:02.000Z"
+          },
+          "recentDestinations": {
+            "status": "present",
+            "receivedAt": "2026-10-30T09:30:02.000Z"
+          }
+        },
+        "options": [
+          {
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2",
+            "origin": "bookmark",
+            "registeredCategory": "HOME",
+            "name": "합성 집(서울시청)",
+            "address": "중구 태평로1가",
+            "latitude": 37.5665,
+            "longitude": 126.978,
+            "poiId": "synthetic-poi-home",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+            "origin": "bookmark",
+            "registeredCategory": "OFFICE",
+            "name": "합성 회사(42dot 판교)",
+            "address": "수정구 시흥동",
+            "latitude": 37.4129,
+            "longitude": 127.0938,
+            "poiId": "synthetic-poi-office",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "8f1e2d3c-4b5a-5968-8776-a5b4c3d2e1f0",
+            "origin": "recent_destination",
+            "registeredCategory": null,
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "latitude": 37.367,
+            "longitude": 127.108,
+            "poiId": "synthetic-poi-carwash",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          }
+        ],
+        "subjectRef": "synthetic-user-01"
+      }
+    },
+    {
+      "name": "category-lowercase",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "sources": {
+          "bookmarks": {
+            "status": "present",
+            "receivedAt": "2026-10-29T22:00:02.000Z"
+          },
+          "recentDestinations": {
+            "status": "present",
+            "receivedAt": "2026-10-30T09:30:02.000Z"
+          }
+        },
+        "options": [
+          {
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2",
+            "origin": "bookmark",
+            "registeredCategory": "home",
+            "name": "합성 집(서울시청)",
+            "address": "중구 태평로1가",
+            "latitude": 37.5665,
+            "longitude": 126.978,
+            "poiId": "synthetic-poi-home",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+            "origin": "bookmark",
+            "registeredCategory": "OFFICE",
+            "name": "합성 회사(42dot 판교)",
+            "address": "수정구 시흥동",
+            "latitude": 37.4129,
+            "longitude": 127.0938,
+            "poiId": "synthetic-poi-office",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          },
+          {
+            "placeId": "8f1e2d3c-4b5a-5968-8776-a5b4c3d2e1f0",
+            "origin": "recent_destination",
+            "registeredCategory": null,
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "latitude": 37.367,
+            "longitude": 127.108,
+            "poiId": "synthetic-poi-carwash",
+            "poiSubId": null,
+            "poiProvider": "synthetic"
+          }
+        ]
+      }
+    }
+  ]
+}
