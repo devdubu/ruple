@@ -1,0 +1,194 @@
+{
+  "valid": [
+    {
+      "name": "maintenance-engine-oil-revisit",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:65663a80-30cf-55d5-bcd9-c2aa0608d36a:381029c2-51f6-5d04-b859-03b26dee4c8b",
+        "updatedAt": "2026-11-10T15:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "dataMode": "test",
+        "routineRef": "fake-routine-8433c6a5",
+        "routineVersion": "1",
+        "item": "engine_oil",
+        "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+        "baselineAt": "2026-11-10T01:00:00.000Z",
+        "baselineOdometerKm": 39520,
+        "thresholdDays": 365,
+        "thresholdKm": 15000,
+        "thresholdSource": "official",
+        "nextDueAt": "2027-11-10T01:00:00.000Z",
+        "reason": "new_visit"
+      }
+    },
+    {
+      "name": "visit-routine-new-visit",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:0b6a2f4e-5c1d-5e7a-9f3b-2d8c4e6a1b90:7d3e9c21-4a5b-5c6d-8e7f-1a2b3c4d5e6f",
+        "updatedAt": "2026-11-14T15:00:00.000Z",
+        "userId": "synthetic-user-03",
+        "dataMode": "test",
+        "routineRef": "fake-routine-1c2d3e4f",
+        "routineVersion": "1",
+        "item": "visit",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "baselineAt": "2026-11-14T02:00:00.000Z",
+        "baselineOdometerKm": null,
+        "thresholdDays": 30,
+        "thresholdKm": null,
+        "thresholdSource": "user",
+        "nextDueAt": "2026-12-14T02:00:00.000Z",
+        "reason": "new_visit"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "missing-next-due-at",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:65663a80-30cf-55d5-bcd9-c2aa0608d36a:381029c2-51f6-5d04-b859-03b26dee4c8b",
+        "updatedAt": "2026-11-10T15:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "dataMode": "test",
+        "routineRef": "fake-routine-8433c6a5",
+        "routineVersion": "1",
+        "item": "engine_oil",
+        "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+        "baselineAt": "2026-11-10T01:00:00.000Z",
+        "baselineOdometerKm": 39520,
+        "thresholdDays": 365,
+        "thresholdKm": 15000,
+        "thresholdSource": "official",
+        "reason": "new_visit"
+      }
+    },
+    {
+      "name": "local-time-baseline",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:65663a80-30cf-55d5-bcd9-c2aa0608d36a:381029c2-51f6-5d04-b859-03b26dee4c8b",
+        "updatedAt": "2026-11-10T15:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "dataMode": "test",
+        "routineRef": "fake-routine-8433c6a5",
+        "routineVersion": "1",
+        "item": "engine_oil",
+        "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+        "baselineAt": "2026-11-10T10:00:00+09:00",
+        "baselineOdometerKm": 39520,
+        "thresholdDays": 365,
+        "thresholdKm": 15000,
+        "thresholdSource": "official",
+        "nextDueAt": "2027-11-10T01:00:00.000Z",
+        "reason": "new_visit"
+      }
+    },
+    {
+      "name": "no-threshold",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:0b6a2f4e-5c1d-5e7a-9f3b-2d8c4e6a1b90:7d3e9c21-4a5b-5c6d-8e7f-1a2b3c4d5e6f",
+        "updatedAt": "2026-11-14T15:00:00.000Z",
+        "userId": "synthetic-user-03",
+        "dataMode": "test",
+        "routineRef": "fake-routine-1c2d3e4f",
+        "routineVersion": "1",
+        "item": "visit",
+        "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+        "baselineAt": "2026-11-14T02:00:00.000Z",
+        "baselineOdometerKm": null,
+        "thresholdDays": null,
+        "thresholdKm": null,
+        "thresholdSource": "user",
+        "nextDueAt": "2026-12-14T02:00:00.000Z",
+        "reason": "new_visit"
+      }
+    },
+    {
+      "name": "unknown-reason",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:65663a80-30cf-55d5-bcd9-c2aa0608d36a:381029c2-51f6-5d04-b859-03b26dee4c8b",
+        "updatedAt": "2026-11-10T15:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "dataMode": "test",
+        "routineRef": "fake-routine-8433c6a5",
+        "routineVersion": "1",
+        "item": "engine_oil",
+        "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+        "baselineAt": "2026-11-10T01:00:00.000Z",
+        "baselineOdometerKm": 39520,
+        "thresholdDays": 365,
+        "thresholdKm": 15000,
+        "thresholdSource": "official",
+        "nextDueAt": "2027-11-10T01:00:00.000Z",
+        "reason": "user_reset"
+      }
+    },
+    {
+      "name": "internal-subject-field",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:65663a80-30cf-55d5-bcd9-c2aa0608d36a:381029c2-51f6-5d04-b859-03b26dee4c8b",
+        "updatedAt": "2026-11-10T15:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "dataMode": "test",
+        "routineRef": "fake-routine-8433c6a5",
+        "routineVersion": "1",
+        "item": "engine_oil",
+        "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+        "baselineAt": "2026-11-10T01:00:00.000Z",
+        "baselineOdometerKm": 39520,
+        "thresholdDays": 365,
+        "thresholdKm": 15000,
+        "thresholdSource": "official",
+        "nextDueAt": "2027-11-10T01:00:00.000Z",
+        "reason": "new_visit",
+        "subjectRef": "synthetic-user-04"
+      }
+    },
+    {
+      "name": "missing-routine-version",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:65663a80-30cf-55d5-bcd9-c2aa0608d36a:381029c2-51f6-5d04-b859-03b26dee4c8b",
+        "updatedAt": "2026-11-10T15:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "dataMode": "test",
+        "routineRef": "fake-routine-8433c6a5",
+        "item": "engine_oil",
+        "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+        "baselineAt": "2026-11-10T01:00:00.000Z",
+        "baselineOdometerKm": 39520,
+        "thresholdDays": 365,
+        "thresholdKm": 15000,
+        "thresholdSource": "official",
+        "nextDueAt": "2027-11-10T01:00:00.000Z",
+        "reason": "new_visit"
+      }
+    },
+    {
+      "name": "approval-command-ref",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "approval:39ec55df-e297-4d23-960b-b62047071374",
+        "updatedAt": "2026-11-10T15:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "dataMode": "test",
+        "routineRef": "fake-routine-8433c6a5",
+        "routineVersion": "1",
+        "item": "engine_oil",
+        "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+        "baselineAt": "2026-11-10T01:00:00.000Z",
+        "baselineOdometerKm": 39520,
+        "thresholdDays": 365,
+        "thresholdKm": 15000,
+        "thresholdSource": "official",
+        "nextDueAt": "2027-11-10T01:00:00.000Z",
+        "reason": "new_visit"
+      }
+    }
+  ]
+}

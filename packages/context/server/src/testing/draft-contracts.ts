@@ -5,7 +5,9 @@ import { resolve } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020';
 import { expect } from 'vitest';
 
-const drafts = ['context-evidence-ingest', 'context-routine-proposal', 'context-proposal-response'] as const;
+const drafts = [
+  'context-evidence-ingest', 'context-routine-proposal', 'context-proposal-response', 'context-baseline-updated',
+] as const;
 type Draft = (typeof drafts)[number];
 
 const read = (id: string, file: string) =>
@@ -21,9 +23,10 @@ for (const id of drafts) {
 
 export const draftExamples = (id: Draft) => read(id, 'examples.json');
 
-/** Fails the test when the value does not match `$defs/<def>` of the draft (any version). */
-export function expectShape(contract: Draft, def: string, value: unknown) {
-  const check = ajv.getSchema(`${schemaIds.get(contract)}#/$defs/${def}`);
+/** Fails the test when the value does not match `$defs/<def>` of the draft (any version), or the whole schema. */
+export function expectShape(contract: Draft, def: string | null, value: unknown) {
+  const id = schemaIds.get(contract);
+  const check = ajv.getSchema(def ? `${id}#/$defs/${def}` : `${id}`);
   if (!check) throw new Error(`missing schema ${contract}#${def}`);
   expect(check(value), JSON.stringify(check.errors)).toBe(true);
 }

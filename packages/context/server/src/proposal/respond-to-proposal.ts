@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import * as schema from '../db/schema';
-import { enqueue, payloadSchemas, placeCopy } from '../outbox/events';
+import { conditionForB, enqueue, payloadSchemas, placeCopy } from '../outbox/events';
 import { type Clock, ContextError, type DataMode, type Db, type Principal, requestDigest } from '../runtime-types';
 import { approvedCondition, type Modification, type ProposalCondition } from './conditions';
 
@@ -142,11 +142,11 @@ export async function respondToProposal(
       eventKey: `approval:${responseId}`, aggregateRef: responseId,
       payload: {
         schema: payloadSchemas.routine_approval_requested, commandRef: `approval:${responseId}`,
-        requestedAt: respondedAt.toISOString(), subjectRef, vehicleRef: latest.vehicleRef,
+        requestedAt: respondedAt.toISOString(), userId: subjectRef, vehicleId: latest.vehicleRef,
         dataMode: latest.dataMode as DataMode,
         proposal: { proposalId, version: latest.version, routineKind: latest.routineKind, mode: latest.mode, responseId,
           response: request.response as 'approved' | 'approved_modified' },
-        place: await placeCopy(tx, latest.placeId), condition: approvedCondition(condition, change ?? null),
+        place: await placeCopy(tx, latest.placeId), condition: conditionForB(approvedCondition(condition, change ?? null)),
         explanation: latest.explanation, includesSynthetic: latest.includesSynthetic,
       },
     }, respondedAt) : null;

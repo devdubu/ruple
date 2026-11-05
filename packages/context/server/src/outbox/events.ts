@@ -17,15 +17,16 @@ export interface ApprovalRequestPayload {
   /** Track B's duplicate-prevention key; the same key must give the first result again. */
   commandRef: string;
   requestedAt: string;
-  subjectRef: string;
-  vehicleRef: string | null;
+  /** Server-verified user (platform-http principal.userId); 🚧 common ID format not decided. */
+  userId: string;
+  vehicleId: string | null;
   dataMode: DataMode;
   proposal: { proposalId: string; version: number; routineKind: string; mode: string; responseId: string;
     response: 'approved' | 'approved_modified' };
   /** Copy of the place: track B keeps its own copy when it registers the routine. */
   place: { placeId: string; name: string | null; address: string | null; latitude: number | null;
     longitude: number | null; poiId: string | null; poiSubId: string | null; poiProvider: string | null } | null;
-  condition: ProposalCondition;
+  condition: ConditionForB;
   explanation: string | null;
   includesSynthetic: boolean;
 }
@@ -34,7 +35,7 @@ export interface BaselineUpdatedPayload {
   schema: (typeof payloadSchemas)['baseline_updated'];
   commandRef: string;
   updatedAt: string;
-  subjectRef: string;
+  userId: string;
   dataMode: DataMode;
   routineRef: string;
   routineVersion: string;
@@ -51,6 +52,27 @@ export interface BaselineUpdatedPayload {
 }
 
 export type OutboxPayload = ApprovalRequestPayload | BaselineUpdatedPayload;
+
+/** The approved condition as track B needs it; track A's own judgment details stay in track A. */
+export type ConditionForB =
+  | { kind: 'commute'; weekdays: number[]; departureLocalTime: string | null; timeZone: 'Asia/Seoul' }
+  | { kind: 'accumulation'; intervalDays: number | null; thresholdSource: 'history' | 'user' | null; lastVisitAt: string;
+    nextDueAt: string | null; timeZone: 'Asia/Seoul' }
+  | { kind: 'maintenance'; item: 'engine_oil'; baselineAt: string; baselineOdometerKm: number | null; thresholdKm: number;
+    thresholdMonths: number; thresholdSource: 'official'; source: string; nextDueAt: string; timeZone: 'Asia/Seoul' };
+
+export function conditionForB(c: ProposalCondition): ConditionForB {
+  if (c.kind === 'commute') {
+    return { kind: c.kind, weekdays: c.weekdays, departureLocalTime: c.departure, timeZone: c.timeZone };
+  }
+  if (c.kind === 'accumulation') {
+    return { kind: c.kind, intervalDays: c.intervalDays, thresholdSource: c.thresholdSource, lastVisitAt: c.lastVisitAt,
+      nextDueAt: c.nextDueAt, timeZone: c.timeZone };
+  }
+  return { kind: c.kind, item: c.item, baselineAt: c.baselineAt, baselineOdometerKm: c.baselineOdometerKm,
+    thresholdKm: c.thresholdKm, thresholdMonths: c.thresholdMonths, thresholdSource: c.thresholdSource, source: c.source,
+    nextDueAt: c.nextDueAt, timeZone: c.timeZone };
+}
 
 /** Writes one event. The same event key is written once; returns the event ID. */
 export async function enqueue(tx: Db, event: {

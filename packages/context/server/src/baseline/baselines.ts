@@ -93,7 +93,7 @@ export async function refreshBaselines(db: Db, subjectRef: string, dataMode: Dat
       return enqueue(tx, {
         subjectRef, dataMode, eventType: 'baseline_updated', eventKey: key, aggregateRef: baseline.id,
         payload: {
-          schema: payloadSchemas.baseline_updated, commandRef: key, updatedAt: now.toISOString(), subjectRef, dataMode,
+          schema: payloadSchemas.baseline_updated, commandRef: key, updatedAt: now.toISOString(), userId: subjectRef, dataMode,
           routineRef: baseline.routineRef as string, routineVersion: baseline.routineVersion as string,
           item: baseline.item, placeId: baseline.placeId, baselineAt: next.baselineAt.toISOString(),
           baselineOdometerKm: next.baselineOdometerKm, thresholdDays: baseline.thresholdDays,

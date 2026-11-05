@@ -16,6 +16,7 @@ import {
 } from '../synthetic/core-scenarios';
 import { loadScenario } from '../synthetic/load';
 import { clearSubjects } from '../testing/clear-subjects';
+import { expectShape } from '../testing/draft-contracts';
 import { runVisitJudgment, visitIdFor } from '../visit/visit-store';
 import { deliverDue, outboxRule } from './deliver-outbox';
 import type { ApprovalRequestPayload, BaselineUpdatedPayload } from './events';
@@ -189,6 +190,7 @@ describe.skipIf(!url)('approval flow on the local database', () => {
       expect(events).toHaveLength(1);
       expect(events[0].payload as BaselineUpdatedPayload).toMatchObject({ reason: 'new_visit', item: 'engine_oil',
         nextDueAt: update.nextDueAt?.toISOString() });
+      expectShape('context-baseline-updated', null, events[0].payload);
       clock.set(revisitJudged);
       expect((await deliverDue(tx, b, clock))[0]).toMatchObject({ eventType: 'baseline_updated', outcome: 'succeeded' });
     });
