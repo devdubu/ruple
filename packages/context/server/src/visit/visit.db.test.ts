@@ -8,6 +8,7 @@ import { stableId } from '../ids';
 import type { Db } from '../runtime-types';
 import { buildCancelledRouteScenario, buildCarWashScenario, carWashScenario } from '../synthetic/core-scenarios';
 import { loadScenario } from '../synthetic/load';
+import { clearSubjects } from '../testing/clear-subjects';
 import { runVisitJudgment } from './visit-store';
 
 const url = process.env.CONTEXT_DATABASE_URL;
@@ -23,6 +24,7 @@ describe.skipIf(!url)('visit judgment on the local database', () => {
   async function inRolledBackTransaction(work: (tx: Db) => Promise<void>) {
     try {
       await resource.db.transaction(async (tx) => {
+        await clearSubjects(tx, [s.subjectRef, 'synthetic-user-06']);
         await loadScenario(tx, buildCarWashScenario());
         await loadScenario(tx, buildCancelledRouteScenario());
         await work(tx);

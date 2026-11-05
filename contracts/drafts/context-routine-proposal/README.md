@@ -1,10 +1,10 @@
 # context-routine-proposal 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
-- 검토 버전: `0.1.0`. 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.2.0`(2026-11-05, 장주기·정비 후보 추가). 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: context-api(트랙 A, M2). 후보 상태는 `ruple_context`의 `routine_proposal`이 정본
 - 소비 서비스·화면: 트랙 A의 제안 화면(웹·차량 공통 웹 화면), 🚧 트랙 B의 제안 전달(M6 `PresentationRequest`)이 이 응답을 그대로 쓸지는 B 검토 필요
-- 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 A 담당자 작성(2026-11-04) / 🚧 트랙 B 담당자 검토 전 / 🚧 프로젝트 책임자 확인 전
+- 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 A 담당자 작성(2026-11-04, 0.2.0은 2026-11-05) / 🚧 트랙 B 담당자 검토 전 / 🚧 프로젝트 책임자 확인 전
 - 관련 흐름·요구사항: `contracts/flows/commute-routine.md` 2단계(M2 출력 "출근 루틴 후보와 제안 근거"), `docs/architecture/functional-modules.md`의 `RoutineProposal`, `docs/planning/prototype-v1-scope.md` AC03
 
 ## 목적과 경계
@@ -13,14 +13,22 @@
 
 조회 전용입니다. 후보에 대한 응답(승인·거절·나중에)은 별도 계약 `context-proposal-response`(🚧 초안)에서 다룹니다. 승인된 루틴의 저장은 트랙 B(M3)가 소유하며, 이 계약의 `status: approved`는 트랙 B가 등록 성공을 알린 뒤에만 나옵니다.
 
-1차는 출근 루틴(`routineKind: commute`)만 다룹니다. 장주기·정비는 후속 부버전에서 `routineKind` 값과 조건 필드를 더합니다. DB의 표·열 이름, 판정 알고리즘, 근거 원본은 이 계약에 고정하지 않습니다.
+후보는 세 종류입니다. `routineKind`에 따라 `mode`·`condition`·`checkItems`·`basis`의 모양이 달라집니다(스키마 `commuteProposal`, `accumulationProposal`, `maintenanceProposal`).
+
+| `routineKind` | 무엇 | `mode` |
+|---|---|---|
+| `commute` | 평일 출근 출발 시각 | `timed` 추정 시각 포함, `confirm` 사용자가 시각을 정함 |
+| `accumulation` | 몇 주~몇 달 간격으로 가는 곳(세차장 등) | `ask` 간격을 묻는 카드, `propose` 내 기록 간격으로 챙길지 묻는 제안 |
+| `maintenance` | 정비 시기. 1차는 엔진오일 | `propose` 공식 기준으로 다음 시기를 챙길지 묻는 제안 |
+
+DB의 표·열 이름, 판정 알고리즘, 근거 원본은 이 계약에 고정하지 않습니다.
 
 ## 인터페이스
 
 | 항목 | 결정 내용 |
 |---|---|
 | 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/proposals`(목록, 기본은 `status=proposed`. 승인 뒤 루틴 등록을 기다리는 후보는 응답할 수 없으므로 이 목록에서 빠짐), `GET /api/v1/context/proposals/{proposalId}`(한 건, 최신 판). 🚧 경로는 검토 후 확정 |
-| 입력·정상 출력 | 목록은 `$defs/proposalList`(예시 `list-with-timed-commute`, `empty-list`), 한 건은 `$defs/proposal`(예시 `confirm-commute-registered-only`) |
+| 입력·정상 출력 | 목록은 `$defs/proposalList`(예시 `list-with-timed-commute`, `empty-list`, `list-with-accumulation-propose`), 한 건은 `$defs/proposal`(예시 `confirm-commute-registered-only`, `accumulation-ask-registered-place`, `maintenance-approved-engine-oil`). 목록은 "이번엔 아니요"로 30일 숨긴 후보도 뺌 |
 | 정상 응답 코드·접수 의미 | `200`. 조회 시점에 저장된 후보 상태를 돌려줌. 제안 화면에 전달·표시되었다는 뜻이 아님 |
 | 인증·인가 | 서버가 검증한 신원(`platform-http` `principal.userId`)의 후보만 돌려줌. 클라이언트가 보낸 사용자 값을 쓰지 않음 |
 | 사용자·기기·차량 맥락 | 사용자만 사용. 기기·차량별 필터는 1차에 없음 |
@@ -31,13 +39,13 @@
 | 필드 | 뜻 |
 |---|---|
 | `proposalId`, `version` | 후보 ID와 판. 내용이 바뀌면 새 판. 1차는 판 1만 씀 |
-| `routineKind` | 루틴 종류. 1차 `commute` |
-| `mode` | `timed`: 관측으로 추정한 출발 시각을 포함. `confirm`: 등록 정보만 있거나 시각이 일정하지 않아 사용자가 시각을 정해야 함 |
+| `routineKind` | 루틴 종류. `commute`, `accumulation`, `maintenance` |
+| `mode` | 위 표. 종류마다 쓸 수 있는 값이 다름 |
 | `status` | `proposed`, `approved`, `rejected`, `superseded`, `withdrawn`. "나중에" 응답은 상태를 바꾸지 않음 |
-| `place` | 장소 ID, 이름(없을 수 있음), 즐겨찾기 분류(등록 없이 관측으로 찾았으면 `null`) |
-| `condition` | ISO 요일 배열, 현지 출발 시각 `HH:MM`(`confirm`이면 `null`), 시간대 `Asia/Seoul` |
-| `checkItems` | 승인 전에 사용자가 확인하거나 정할 항목 |
-| `basis` | 근거 요약. 등록 정보 사용 여부, 관측 일수, 일치 일수, 분석 구간(UTC), 신뢰 단계, 주·보조 근거 수 |
+| `place` | 장소 ID, 이름(없을 수 있음), 즐겨찾기 분류(등록 없이 찾았으면 `null`), 장소 분류(`home`·`maintenance` 등, 분류 전이면 `null`) |
+| `condition` | 출근: ISO 요일 배열, 현지 출발 시각 `HH:MM`(`confirm`이면 `null`). 장주기: 기록 간격(일, 없으면 `null`), 간격 출처(`history`), 마지막 방문, 다음 예상 시점, 묻기 카드의 선택지(일). 정비: 항목, 지난 정비 시각·주행거리, 그 뒤 달린 거리, 기준(km·개월)과 출처 문구, 다음 예상 시점, 그 시점을 정한 쪽(`months`·`km`). 모두 시간대 `Asia/Seoul` |
+| `checkItems` | 승인 전에 사용자가 확인하거나 정할 항목. 출근 `departure_time`·`weekdays`, 장주기 `interval_days`, 정비 `threshold` |
+| `basis` | 근거 요약. 출근: 등록 여부, 관측·일치 일수, 신뢰 단계. 장주기: 등록 여부, 방문 수(3일 안 연속 방문은 한 번), 방문 간격 목록. 정비: 사용자가 답한 항목. 모두 분석 구간(UTC)과 주·보조 근거 수 |
 | `explanation` | 설명 문장과 출처(`template` 규칙 문장, `ai` 모델 문장) |
 | `includesSynthetic` | 합성 이력을 하나라도 근거로 썼는지. `true`면 화면에 "합성 이력 포함"을 밝힘 |
 | `dataMode` | `test` 시험 자료, `real` 실제 자료 |
@@ -82,7 +90,7 @@
 pnpm contract:check context-routine-proposal
 ```
 
-- 정상 예시 3개(목록, 빈 목록, 확인형 한 건)와 거부 예시 6개를 합성 자료로 작성. `list-with-timed-commute`는 로컬 DB의 합성 시나리오 판정 결과(커밋 `13d9893`)에서 옮김
+- 정상 예시 6개와 거부 예시 11개를 합성 자료로 작성. 출근·장주기·정비 정상 예시는 로컬 DB의 합성 시나리오 S1~S4 판정 결과(2026-11-05)에서 옮김
 - 🚧 생산자 시험: context-api 응답을 같은 예시와 대조(구현 후)
 - 🚧 소비자 검토: 트랙 B 담당자
 - 🚧 프로젝트 책임자 확인 근거

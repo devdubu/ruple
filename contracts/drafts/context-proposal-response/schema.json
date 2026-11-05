@@ -1,11 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruple:contract:context-proposal-response:0.1.0",
+  "$id": "urn:ruple:contract:context-proposal-response:0.2.0",
   "title": "DRAFT context-proposal-response",
   "description": "루틴 후보에 대한 사용자 응답(승인, 고쳐서 승인, 거절, 나중에)의 요청과 결과. 후보 ID는 경로로 받는다. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
   "oneOf": [
-    { "$ref": "#/$defs/responseRequest" },
-    { "$ref": "#/$defs/responseResult" }
+    {
+      "$ref": "#/$defs/responseRequest"
+    },
+    {
+      "$ref": "#/$defs/responseResult"
+    }
   ],
   "$defs": {
     "utcTime": {
@@ -23,29 +27,50 @@
       "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
     },
     "responseKind": {
-      "description": "approved: 후보 그대로 승인. approved_modified: 고쳐서 승인. rejected: 거절. postponed: 나중에(후보 상태를 바꾸지 않음)",
-      "enum": ["approved", "approved_modified", "rejected", "postponed"]
+      "description": "approved: 후보 그대로 승인. approved_modified: 고쳐서 승인. rejected: 다시 보지 않기(거절). postponed: 이번엔 아니요(후보 상태는 그대로, 30일 동안 목록에서 숨김)",
+      "enum": [
+        "approved",
+        "approved_modified",
+        "rejected",
+        "postponed"
+      ]
     },
     "modification": {
-      "description": "고쳐서 승인할 때 사용자가 바꾼 조건. 바꾼 항목만 보낸다",
+      "description": "고쳐서 승인할 때 사용자가 바꾼 조건. 바꾼 항목만 보낸다. 출근 후보는 departureLocalTime·weekdays, 장주기 후보는 intervalDays만 쓸 수 있다. 정비 후보는 고쳐서 승인할 수 없다",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
-        "departureLocalTime": { "$ref": "#/$defs/localTime" },
+        "departureLocalTime": {
+          "$ref": "#/$defs/localTime"
+        },
         "weekdays": {
           "description": "ISO 요일(1=월 … 7=일)",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "type": "integer", "minimum": 1, "maximum": 7 }
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          }
+        },
+        "intervalDays": {
+          "description": "장주기 후보의 방문 간격(일). 묻기 카드에서 고른 값 또는 직접 입력한 값. 14~365",
+          "type": "integer",
+          "minimum": 14,
+          "maximum": 365
         }
       }
     },
     "responseRequest": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["commandId", "version", "response"],
+      "required": [
+        "commandId",
+        "version",
+        "response"
+      ],
       "properties": {
         "commandId": {
           "description": "중복 방지 키. 화면이 응답 한 번마다 새로 만들고, 다시 보낼 때는 같은 값을 쓴다",
@@ -56,35 +81,85 @@
           "type": "integer",
           "minimum": 1
         },
-        "response": { "$ref": "#/$defs/responseKind" },
-        "modification": { "$ref": "#/$defs/modification" }
+        "response": {
+          "$ref": "#/$defs/responseKind"
+        },
+        "modification": {
+          "$ref": "#/$defs/modification"
+        }
       },
-      "if": { "properties": { "response": { "const": "approved_modified" } } },
+      "if": {
+        "properties": {
+          "response": {
+            "const": "approved_modified"
+          }
+        }
+      },
       "then": {
-        "required": ["modification"],
-        "properties": { "modification": { "$ref": "#/$defs/modification" } }
+        "required": [
+          "modification"
+        ],
+        "properties": {
+          "modification": {
+            "$ref": "#/$defs/modification"
+          }
+        }
       },
-      "else": { "properties": { "modification": false } }
+      "else": {
+        "properties": {
+          "modification": false
+        }
+      }
     },
     "responseResult": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "responseId", "proposalId", "version", "response", "modification",
-        "respondedAt", "proposalStatus", "approval"
+        "responseId",
+        "proposalId",
+        "version",
+        "response",
+        "modification",
+        "respondedAt",
+        "proposalStatus",
+        "approval"
       ],
       "properties": {
-        "responseId": { "$ref": "#/$defs/uuid" },
-        "proposalId": { "$ref": "#/$defs/uuid" },
-        "version": { "type": "integer", "minimum": 1 },
-        "response": { "$ref": "#/$defs/responseKind" },
-        "modification": {
-          "oneOf": [{ "$ref": "#/$defs/modification" }, { "type": "null" }]
+        "responseId": {
+          "$ref": "#/$defs/uuid"
         },
-        "respondedAt": { "$ref": "#/$defs/utcTime" },
+        "proposalId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "response": {
+          "$ref": "#/$defs/responseKind"
+        },
+        "modification": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/modification"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "respondedAt": {
+          "$ref": "#/$defs/utcTime"
+        },
         "proposalStatus": {
           "description": "돌려줄 때의 후보 상태. 승인은 루틴 등록이 끝나기 전까지 proposed로 남는다. 같은 키로 다시 보내면 그사이 바뀐 상태(superseded 등)가 나올 수 있다",
-          "enum": ["proposed", "approved", "rejected", "superseded", "withdrawn"]
+          "enum": [
+            "proposed",
+            "approved",
+            "rejected",
+            "superseded",
+            "withdrawn"
+          ]
         },
         "approval": {
           "description": "승인 응답일 때 루틴 등록(트랙 B M3) 처리 상태. 거절·나중에는 null",
@@ -92,26 +167,80 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": ["state", "updatedAt"],
+              "required": [
+                "state",
+                "updatedAt"
+              ],
               "properties": {
-                "state": { "enum": ["pending", "succeeded", "failed", "conflict", "unknown"] },
-                "updatedAt": { "$ref": "#/$defs/utcTime" }
+                "state": {
+                  "enum": [
+                    "pending",
+                    "succeeded",
+                    "failed",
+                    "conflict",
+                    "unknown"
+                  ]
+                },
+                "updatedAt": {
+                  "$ref": "#/$defs/utcTime"
+                }
               }
             },
-            { "type": "null" }
+            {
+              "type": "null"
+            }
           ]
         }
       },
       "allOf": [
         {
-          "if": { "properties": { "response": { "enum": ["approved", "approved_modified"] } } },
-          "then": { "properties": { "approval": { "type": "object" } } },
-          "else": { "properties": { "approval": { "type": "null" } } }
+          "if": {
+            "properties": {
+              "response": {
+                "enum": [
+                  "approved",
+                  "approved_modified"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "approval": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "approval": {
+                "type": "null"
+              }
+            }
+          }
         },
         {
-          "if": { "properties": { "response": { "const": "approved_modified" } } },
-          "then": { "properties": { "modification": { "type": "object" } } },
-          "else": { "properties": { "modification": { "type": "null" } } }
+          "if": {
+            "properties": {
+              "response": {
+                "const": "approved_modified"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "modification": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "modification": {
+                "type": "null"
+              }
+            }
+          }
         }
       ]
     }

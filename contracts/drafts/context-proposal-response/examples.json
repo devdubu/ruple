@@ -14,7 +14,26 @@
         "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
         "version": 1,
         "response": "approved_modified",
-        "modification": { "departureLocalTime": "08:00", "weekdays": [1, 2, 3, 4] }
+        "modification": {
+          "departureLocalTime": "08:00",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "name": "request-approve-with-interval",
+      "value": {
+        "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
+        "version": 1,
+        "response": "approved_modified",
+        "modification": {
+          "intervalDays": 30
+        }
       }
     },
     {
@@ -32,10 +51,21 @@
         "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
         "version": 1,
         "response": "approved_modified",
-        "modification": { "departureLocalTime": "08:00", "weekdays": [1, 2, 3, 4] },
+        "modification": {
+          "departureLocalTime": "08:00",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
         "respondedAt": "2026-11-02T00:10:00.000Z",
         "proposalStatus": "proposed",
-        "approval": { "state": "pending", "updatedAt": "2026-11-02T00:10:00.000Z" }
+        "approval": {
+          "state": "pending",
+          "updatedAt": "2026-11-02T00:10:00.000Z"
+        }
       }
     },
     {
@@ -61,7 +91,10 @@
         "modification": null,
         "respondedAt": "2026-11-02T00:10:00.000Z",
         "proposalStatus": "approved",
-        "approval": { "state": "succeeded", "updatedAt": "2026-11-02T00:10:02.000Z" }
+        "approval": {
+          "state": "succeeded",
+          "updatedAt": "2026-11-02T00:10:02.000Z"
+        }
       }
     }
   ],
@@ -84,7 +117,9 @@
         "commandId": "7d1e2c4a-5b6f-4a8e-9c0d-1e2f3a4b5c6d",
         "version": 1,
         "response": "approved",
-        "modification": { "departureLocalTime": "08:00" }
+        "modification": {
+          "departureLocalTime": "08:00"
+        }
       }
     },
     {
@@ -130,7 +165,32 @@
         "modification": null,
         "respondedAt": "2026-11-02T00:10:00.000Z",
         "proposalStatus": "rejected",
-        "approval": { "state": "pending", "updatedAt": "2026-11-02T00:10:00.000Z" }
+        "approval": {
+          "state": "pending",
+          "updatedAt": "2026-11-02T00:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "interval-shorter-than-14-days",
+      "value": {
+        "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
+        "version": 1,
+        "response": "approved_modified",
+        "modification": {
+          "intervalDays": 7
+        }
+      }
+    },
+    {
+      "name": "interval-not-whole-days",
+      "value": {
+        "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
+        "version": 1,
+        "response": "approved_modified",
+        "modification": {
+          "intervalDays": 30.5
+        }
       }
     }
   ]

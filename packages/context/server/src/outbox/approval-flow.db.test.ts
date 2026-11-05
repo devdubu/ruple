@@ -15,6 +15,7 @@ import {
   singleVisitScenario,
 } from '../synthetic/core-scenarios';
 import { loadScenario } from '../synthetic/load';
+import { clearSubjects } from '../testing/clear-subjects';
 import { runVisitJudgment, visitIdFor } from '../visit/visit-store';
 import { deliverDue, outboxRule } from './deliver-outbox';
 import type { ApprovalRequestPayload, BaselineUpdatedPayload } from './events';
@@ -42,6 +43,7 @@ describe.skipIf(!url)('approval flow on the local database', () => {
   async function withScenarios(work: (tx: Db) => Promise<void>) {
     try {
       await resource.db.transaction(async (tx) => {
+        await clearSubjects(tx, [carWashScenario.subjectRef, singleVisitScenario.subjectRef, s4.subjectRef]);
         for (const { rows } of buildCoreScenarios()) await loadScenario(tx, rows);
         for (const subject of [carWashScenario.subjectRef, singleVisitScenario.subjectRef, s4.subjectRef]) {
           await runVisitJudgment(tx, subject, 'test', judgedAt);

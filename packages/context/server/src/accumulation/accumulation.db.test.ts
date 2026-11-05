@@ -12,7 +12,9 @@ import {
 } from '../synthetic/core-scenarios';
 import { stableId } from '../ids';
 import { loadScenario } from '../synthetic/load';
+import { clearSubjects } from '../testing/clear-subjects';
 import { runVisitJudgment, visitIdFor } from '../visit/visit-store';
+import { expectShape } from '../testing/draft-contracts';
 import { runAccumulationJudgment } from './accumulation-store';
 
 const url = process.env.CONTEXT_DATABASE_URL;
@@ -28,6 +30,7 @@ describe.skipIf(!url)('accumulation judgment on the local database', () => {
   async function inRolledBackTransaction(work: (tx: Db) => Promise<void>) {
     try {
       await resource.db.transaction(async (tx) => {
+        await clearSubjects(tx, subjects);
         for (const { rows } of buildCoreScenarios()) await loadScenario(tx, rows);
         for (const subject of subjects) await runVisitJudgment(tx, subject, 'test', now);
         const s = maintenanceScenario;
@@ -65,10 +68,16 @@ describe.skipIf(!url)('accumulation judgment on the local database', () => {
     });
   });
 
-  it('keeps the commute-only query contract: accumulation cards are not listed yet', async () => {
+  it('lists the new cards in the shape of the query contract draft', async () => {
     await inRolledBackTransaction(async (tx) => {
-      await runAccumulationJudgment(tx, carWashScenario.subjectRef, 'test', now);
-      expect(await listProposals(tx, carWashScenario.subjectRef)).toEqual({ proposals: [] });
+      const listed = [];
+      for (const subject of subjects) {
+        await runAccumulationJudgment(tx, subject, 'test', now);
+        const list = await listProposals(tx, subject, 'proposed', now);
+        expectShape('context-routine-proposal', 'proposalList', list);
+        listed.push(...list.proposals.map((p) => `${p.routineKind}/${p.mode}`));
+      }
+      expect(listed).toEqual(['accumulation/propose', 'accumulation/ask', 'maintenance/propose']);
     });
   });
 });

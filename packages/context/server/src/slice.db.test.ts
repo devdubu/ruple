@@ -1,9 +1,6 @@
 // Runs the commute slice against a real local database: ingest → judgment → proposal query → response.
 // Every test runs inside a transaction that is rolled back, so the database keeps its contents.
 // Skipped when CONTEXT_DATABASE_URL is not set (CI and `pnpm check` have no database).
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import Ajv2020 from 'ajv/dist/2020';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as schema from './db/schema';
@@ -14,6 +11,7 @@ import { ingestEvidence, type BookmarkItem, type BookmarkListRequest, type Geofe
 import { getProposal, listProposals } from './proposal/read-proposals';
 import { respondToProposal, type ResponseRequest } from './proposal/respond-to-proposal';
 import { buildCommuteScenario, commuteScenario, stableId } from './synthetic/commute-scenario';
+import { draftExamples, expectShape } from './testing/draft-contracts';
 import { loadScenario } from './synthetic/load';
 import { type Clock, ContextError, type Db, type Principal } from './runtime-types';
 
@@ -25,18 +23,6 @@ const clock: Clock = { now: () => new Date('2026-11-03T00:00:00.000Z') };
 const judgedAt = new Date('2026-11-02T00:00:00+09:00');
 const homeGeofenceId = stableId(`${s.ref}:geofence:home`);
 const homePlaceId = stableId(`${s.ref}:place:home`);
-
-// Draft contracts, used as producer checks (contracts/drafts/*).
-const ajv = new Ajv2020({ allErrors: true });
-const draft = (id: string) => JSON.parse(readFileSync(resolve(process.cwd(), `contracts/drafts/${id}/schema.json`), 'utf8'));
-const draftExamples = (id: string) =>
-  JSON.parse(readFileSync(resolve(process.cwd(), `contracts/drafts/${id}/examples.json`), 'utf8'));
-for (const id of ['context-evidence-ingest', 'context-routine-proposal', 'context-proposal-response']) ajv.addSchema(draft(id));
-function expectShape(contract: string, def: string, value: unknown) {
-  const check = ajv.getSchema(`urn:ruple:contract:${contract}:0.1.0#/$defs/${def}`);
-  if (!check) throw new Error(`missing schema ${contract}#${def}`);
-  expect(check(value), JSON.stringify(check.errors)).toBe(true);
-}
 
 const item = (category: BookmarkItem['category'], key: 'home' | 'office'): BookmarkItem => ({
   category, name: s[key].name, address: '', latitude: s[key].latitude, longitude: s[key].longitude,

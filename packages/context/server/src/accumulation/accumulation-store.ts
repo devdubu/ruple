@@ -121,12 +121,15 @@ export function proposalIdFor(subjectRef: string, decision: Decision) {
   return stableId(`proposal:${subjectRef}:${decision.routineKind}:${decision.placeId}${item}`);
 }
 
+/** km values are kept to 0.1 km so float noise (7299.800000000003) does not reach the screen or track B. */
+const tenth = (n: number | null) => (n === null ? null : Math.round(n * 10) / 10);
+
 function condition(decision: Decision) {
   if (decision.routineKind === 'maintenance') {
     return {
       kind: 'maintenance', item: decision.item, visitId: decision.visitId, baselineAt: decision.baselineAt.toISOString(),
-      baselineOdometerKm: decision.baselineOdometer?.km ?? null, kmSinceBaseline: decision.kmSinceBaseline,
-      dailyKm: decision.dailyKm, thresholdKm: decision.thresholdKm, thresholdMonths: decision.thresholdMonths,
+      baselineOdometerKm: decision.baselineOdometer?.km ?? null, kmSinceBaseline: tenth(decision.kmSinceBaseline),
+      dailyKm: tenth(decision.dailyKm), thresholdKm: decision.thresholdKm, thresholdMonths: decision.thresholdMonths,
       thresholdSource: decision.thresholdSource, source: decision.source,
       dueByKmAt: decision.dueByKmAt?.toISOString() ?? null, dueByTimeAt: decision.dueByTimeAt.toISOString(),
       nextDueAt: decision.nextDueAt.toISOString(), timeZone: TIME_ZONE,
