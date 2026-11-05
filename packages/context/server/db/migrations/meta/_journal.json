@@ -12,15 +12,8 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1793755093459,
-      "tag": "0001_commute_slice_tables",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1793769818692,
-      "tag": "0002_evidence_ingest_event",
+      "when": 1793867598011,
+      "tag": "0001_track_a_core_tables",
       "breakpoints": true
     }
   ]

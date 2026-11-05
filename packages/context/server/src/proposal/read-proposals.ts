@@ -67,7 +67,6 @@ async function toView(db: Db, row: ProposalRow): Promise<ProposalView> {
     ? await db.select().from(schema.personalPattern).where(eq(schema.personalPattern.id, row.patternId))
     : [];
   const uncertainty = pattern?.uncertainty as PatternUncertainty | undefined;
-  const timed = condition.departure !== null;
   // Without a pattern (registration only) the window is the judgment window ending at creation.
   const windowEnd = pattern?.windowEnd ?? row.createdAt;
   const windowStart = pattern?.windowStart ?? new Date(row.createdAt.getTime() - commuteRule.windowDays * DAY_MS);
@@ -76,7 +75,7 @@ async function toView(db: Db, row: ProposalRow): Promise<ProposalView> {
     proposalId: row.proposalId,
     version: row.version,
     routineKind: 'commute',
-    mode: timed ? 'timed' : 'confirm',
+    mode: row.mode as ProposalView['mode'],
     status: row.status as ProposalStatus,
     place: { placeId, name: place?.name ?? null, registeredCategory: (listed?.category as Category | undefined) ?? null },
     condition: { weekdays: condition.weekdays, departureLocalTime: condition.departure, timeZone: condition.timeZone },
@@ -87,13 +86,13 @@ async function toView(db: Db, row: ProposalRow): Promise<ProposalView> {
       matchedDays: uncertainty?.matchedDays ?? 0,
       windowStart: windowStart.toISOString(),
       windowEnd: windowEnd.toISOString(),
-      confidence: timed ? uncertainty?.confidence ?? null : null,
+      confidence: (row.confidenceLevel as ProposalView['basis']['confidence'] | null) ?? null,
       evidenceCount: {
         primary: links.filter((l) => l.role === 'primary').length,
         supporting: links.filter((l) => l.role === 'supporting').length,
       },
     },
-    explanation: { text: row.explanation ?? '', source: 'template' },
+    explanation: { text: row.explanation ?? '', source: (row.explanationSource as 'template' | 'ai' | null) ?? 'template' },
     includesSynthetic: row.includesSynthetic,
     dataMode: row.dataMode as ProposalView['dataMode'],
     createdAt: row.createdAt.toISOString(),

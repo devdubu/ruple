@@ -108,6 +108,13 @@ function evidenceBase(principal: Principal, dataMode: DataMode, request: IngestR
   };
 }
 
+/** Place category implied by the bookmark slot. DEFAULT bookmarks say nothing about the kind of place. */
+function bookmarkCategory(category: BookmarkItem['category']) {
+  const byBookmark = { HOME: 'home', OFFICE: 'office', EV_CHARGING_STATION: 'fuel_charge' } as const;
+  const placeCategory = category === 'DEFAULT' ? undefined : byBookmark[category];
+  return placeCategory ? { category: placeCategory, categorySource: 'rule' } : { category: null, categorySource: null };
+}
+
 /** Finds the place with the same POI identifier, or creates it (rules.md "장소 묶기" step 1). */
 async function placeFor(tx: Db, principal: Principal, dataMode: DataMode, origin: string, item: BookmarkItem, at: Date) {
   const poiId = orNull(item.poiId);
@@ -124,7 +131,8 @@ async function placeFor(tx: Db, principal: Principal, dataMode: DataMode, origin
   await tx.insert(schema.place).values({
     id: randomUUID(), subjectRef: principal.userId, dataMode, dataOrigin: origin, usageScope: 'allowed',
     name: orNull(item.name), address: orNull(item.address), latitude: item.latitude, longitude: item.longitude,
-    poiId, poiSubId: subId, poiProvider: provider, createdAt: at,
+    poiId, poiSubId: subId, poiProvider: provider, placeSource: 'registered',
+    ...bookmarkCategory(item.category), sensitive: false, createdAt: at,
   }).onConflictDoNothing();
   const [place] = await tx.select({ id: schema.place.id }).from(schema.place).where(sameIdentifier);
   return place.id;

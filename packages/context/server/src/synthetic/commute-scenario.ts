@@ -1,7 +1,5 @@
 import { stableId } from '../ids';
-import type {
-  evidence, geofence, place, placeListItem, visitObservation,
-} from '../db/schema';
+import { emptyRows, type ScenarioRows } from './load';
 
 // Synthetic commute scenario for the track A commute slice (Vault design note C1–C3, 2026-11-04).
 // One synthetic user, registered HOME/OFFICE, 4 weeks of weekdays (2026-10-05 to 2026-10-30).
@@ -12,8 +10,11 @@ export const commuteScenario = {
   subjectRef: 'synthetic-user-01',
   vehicleRef: 'synthetic-vehicle-01',
   deviceRef: 'synthetic-car-app-01',
-  home: { name: '합성 집(서울시청)', latitude: 37.5665, longitude: 126.978, poiId: 'synthetic-poi-home' },
-  office: { name: '합성 회사(42dot 판교)', latitude: 37.4129, longitude: 127.0938, poiId: 'synthetic-poi-office' },
+  // Addresses follow the short SDK form measured on 2026-11-02 (DestinationInfo.address "수정구 시흥동").
+  home: { name: '합성 집(서울시청)', address: '중구 태평로1가', latitude: 37.5665, longitude: 126.978,
+    poiId: 'synthetic-poi-home', category: 'home' },
+  office: { name: '합성 회사(42dot 판교)', address: '수정구 시흥동', latitude: 37.4129, longitude: 127.0938,
+    poiId: 'synthetic-poi-office', category: 'office' },
   geofenceRadiusM: 150,
   firstDay: '2026-10-05',
   lastDay: '2026-10-30',
@@ -31,7 +32,7 @@ export const commuteScenario = {
 export { stableId };
 
 const SEOUL_OFFSET_H = 9;
-const DATA = { dataMode: 'test', dataOrigin: 'synthetic_seed' } as const;
+export const SYNTHETIC = { dataMode: 'test', dataOrigin: 'synthetic_seed' } as const;
 
 /** Seoul local date and HH:MM to a UTC Date. */
 export function seoulTime(date: string, hhmm: string, plusMin = 0): Date {
@@ -54,27 +55,19 @@ export function commuteDays(): string[] {
   return weekdays(commuteScenario.firstDay, commuteScenario.lastDay).filter((day) => !off.has(day));
 }
 
-export interface CommuteScenarioRows {
-  places: (typeof place.$inferInsert)[];
-  geofences: (typeof geofence.$inferInsert)[];
-  evidence: (typeof evidence.$inferInsert)[];
-  placeListItems: (typeof placeListItem.$inferInsert)[];
-  visitObservations: (typeof visitObservation.$inferInsert)[];
-}
-
-export function buildCommuteScenario(): CommuteScenarioRows {
+export function buildCommuteScenario(): ScenarioRows {
   const s = commuteScenario;
-  const common = { subjectRef: s.subjectRef, ...DATA };
+  const common = { subjectRef: s.subjectRef, ...SYNTHETIC };
   const setupAt = seoulTime(s.firstDay, '07:00');
   const homeId = stableId(`${s.ref}:place:home`);
   const officeId = stableId(`${s.ref}:place:office`);
 
-  const places: CommuteScenarioRows['places'] = [
-    { id: homeId, ...common, usageScope: 'allowed', name: s.home.name, latitude: s.home.latitude,
-      longitude: s.home.longitude, poiId: s.home.poiId, poiProvider: 'synthetic', createdAt: setupAt },
-    { id: officeId, ...common, usageScope: 'allowed', name: s.office.name, latitude: s.office.latitude,
-      longitude: s.office.longitude, poiId: s.office.poiId, poiProvider: 'synthetic', createdAt: setupAt },
-  ];
+  const registeredPlace = (id: string, p: typeof s.home | typeof s.office) => ({
+    id, ...common, usageScope: 'allowed', name: p.name, address: p.address, latitude: p.latitude,
+    longitude: p.longitude, poiId: p.poiId, poiProvider: 'synthetic', placeSource: 'registered',
+    category: p.category, categorySource: 'rule', sensitive: false, createdAt: setupAt,
+  });
+  const places: ScenarioRows['places'] = [registeredPlace(homeId, s.home), registeredPlace(officeId, s.office)];
 
   const fence = (key: 'home' | 'office', placeId: string) => ({
     id: stableId(`${s.ref}:geofence:${key}`), ...common, placeId,
@@ -90,18 +83,18 @@ export function buildCommuteScenario(): CommuteScenarioRows {
 
   // Bookmark list received once before the first trip: HOME and OFFICE registered.
   const bookmarkId = stableId(`${s.ref}:evidence:bookmark`);
-  const evidenceRows: CommuteScenarioRows['evidence'] = [{
+  const evidenceRows: ScenarioRows['evidence'] = [{
     id: bookmarkId, ...evidenceBase, kind: 'bookmark_list', source: 'navihelper', basis: 'registered',
     sourceVersion: 'NaviHelper 3.0.5', receivedAt: new Date(setupAt.getTime() + 2_000),
     deviceReceivedAt: setupAt,
   }];
-  const placeListItems: CommuteScenarioRows['placeListItems'] = [
+  const placeListItems: ScenarioRows['placeListItems'] = [
     { evidenceId: bookmarkId, position: 0, category: 'HOME', hasContent: true, placeId: homeId },
     { evidenceId: bookmarkId, position: 1, category: 'OFFICE', hasContent: true, placeId: officeId },
   ];
 
   // Proximity alerts: home exit -> office enter -> office exit -> home enter on each commute day.
-  const visitObservations: CommuteScenarioRows['visitObservations'] = [];
+  const visitObservations: ScenarioRows['visitObservations'] = [];
   const visit = (day: string, seq: number, kind: 'geofence_exit' | 'geofence_enter', key: 'home' | 'office', at: Date) => {
     const id = stableId(`${s.ref}:evidence:visit:${day}:${seq}`);
     evidenceRows.push({
@@ -129,5 +122,5 @@ export function buildCommuteScenario(): CommuteScenarioRows {
     visit(day, 4, 'geofence_enter', 'home', new Date(officeExit.getTime() + travel * 60_000));
   });
 
-  return { places, geofences, evidence: evidenceRows, placeListItems, visitObservations };
+  return { ...emptyRows(), places, geofences, evidence: evidenceRows, placeListItems, visitObservations };
 }

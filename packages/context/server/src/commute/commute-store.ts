@@ -96,10 +96,11 @@ export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: 
     }
 
     const inserted = await tx.insert(schema.routineProposal).values({
-      proposalId, version: 1, subjectRef, dataMode, proposalType: 'movement', placeId, patternId,
+      proposalId, version: 1, subjectRef, dataMode, proposalType: 'movement', routineKind: 'commute',
+      mode: timed ? 'timed' : 'confirm', confidenceLevel: timed ? decision.confidence ?? null : null, placeId, patternId,
       estimatedCondition: { kind: 'commute', weekdays: WEEKDAYS, departure: decision.departure ?? null, timeZone: TIME_ZONE },
       checkItems: timed ? ['departure_time', 'weekdays'] : ['departure_time'],
-      explanation: explanation(decision), status: 'proposed', includesSynthetic: decision.includesSynthetic, createdAt: now,
+      explanation: explanation(decision), explanationSource: 'template', status: 'proposed', includesSynthetic: decision.includesSynthetic, createdAt: now,
     }).onConflictDoNothing().returning({ proposalId: schema.routineProposal.proposalId });
     if (inserted.length) {
       await tx.insert(schema.proposalEvidence).values([

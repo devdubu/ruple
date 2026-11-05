@@ -1,9 +1,304 @@
 {
-  "id": "8e760241-15f7-4e9e-9646-c51a8e15f9ae",
+  "id": "299bc14f-f51a-4630-b2ec-8535f9a420d1",
   "prevId": "3c604975-dad8-4903-a0a3-c7e272a9c6fa",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "app.accumulation_baseline": {
+      "name": "accumulation_baseline",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject_ref": {
+          "name": "subject_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vehicle_ref": {
+          "name": "vehicle_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_mode": {
+          "name": "data_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposal_id": {
+          "name": "proposal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposal_version": {
+          "name": "proposal_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "routine_ref": {
+          "name": "routine_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "routine_version": {
+          "name": "routine_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "place_id": {
+          "name": "place_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "baseline_visit_id": {
+          "name": "baseline_visit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "baseline_at": {
+          "name": "baseline_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "baseline_odometer_km": {
+          "name": "baseline_odometer_km",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "threshold_days": {
+          "name": "threshold_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "threshold_km": {
+          "name": "threshold_km",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "threshold_source": {
+          "name": "threshold_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "next_due_at": {
+          "name": "next_due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "accumulation_baseline_routine_unique": {
+          "name": "accumulation_baseline_routine_unique",
+          "columns": [
+            {
+              "expression": "subject_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "routine_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"routine_ref\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "accumulation_baseline_place_id_place_id_fk": {
+          "name": "accumulation_baseline_place_id_place_id_fk",
+          "tableFrom": "accumulation_baseline",
+          "tableTo": "place",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "place_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "accumulation_baseline_baseline_visit_id_place_visit_id_fk": {
+          "name": "accumulation_baseline_baseline_visit_id_place_visit_id_fk",
+          "tableFrom": "accumulation_baseline",
+          "tableTo": "place_visit",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "baseline_visit_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "accumulation_baseline_proposal_fk": {
+          "name": "accumulation_baseline_proposal_fk",
+          "tableFrom": "accumulation_baseline",
+          "tableTo": "routine_proposal",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "proposal_id",
+            "proposal_version"
+          ],
+          "columnsTo": [
+            "proposal_id",
+            "version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "accumulation_baseline_data_mode_check": {
+          "name": "accumulation_baseline_data_mode_check",
+          "value": "\"data_mode\" IN ('test', 'real')"
+        },
+        "accumulation_baseline_item_check": {
+          "name": "accumulation_baseline_item_check",
+          "value": "\"item\" IN ('visit', 'engine_oil', 'tire', 'other')"
+        },
+        "accumulation_baseline_threshold_source_check": {
+          "name": "accumulation_baseline_threshold_source_check",
+          "value": "\"threshold_source\" IN ('official', 'user', 'history')"
+        },
+        "accumulation_baseline_state_check": {
+          "name": "accumulation_baseline_state_check",
+          "value": "\"state\" IN ('active', 'dormant')"
+        },
+        "accumulation_baseline_threshold_check": {
+          "name": "accumulation_baseline_threshold_check",
+          "value": "\"threshold_days\" IS NOT NULL OR \"threshold_km\" IS NOT NULL"
+        },
+        "accumulation_baseline_routine_check": {
+          "name": "accumulation_baseline_routine_check",
+          "value": "(\"routine_ref\" IS NULL) = (\"routine_version\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.destination_observation": {
+      "name": "destination_observation",
+      "schema": "app",
+      "columns": {
+        "evidence_id": {
+          "name": "evidence_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "intent_event": {
+          "name": "intent_event",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_name": {
+          "name": "destination_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "has_destination": {
+          "name": "has_destination",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "planned_duration_s": {
+          "name": "planned_duration_s",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "planned_distance_m": {
+          "name": "planned_distance_m",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "destination_observation_evidence_id_evidence_id_fk": {
+          "name": "destination_observation_evidence_id_evidence_id_fk",
+          "tableFrom": "destination_observation",
+          "tableTo": "evidence",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "evidence_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "destination_observation_intent_event_check": {
+          "name": "destination_observation_intent_event_check",
+          "value": "\"intent_event\" IN ('route_started', 'route_cancelled', 'destination_read')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "app.development_probe": {
       "name": "development_probe",
       "schema": "app",
@@ -203,7 +498,7 @@
         },
         "evidence_basis_check": {
           "name": "evidence_basis_check",
-          "value": "\"basis\" IN ('observed', 'registered', 'user_confirmed', 'inferred')"
+          "value": "\"basis\" IN ('observed', 'registered', 'user_confirmed', 'inferred', 'intended')"
         },
         "evidence_status_check": {
           "name": "evidence_status_check",
@@ -212,6 +507,93 @@
         "evidence_test_only_origin_check": {
           "name": "evidence_test_only_origin_check",
           "value": "\"data_origin\" NOT IN ('synthetic_seed', 'emulator_live') OR \"data_mode\" = 'test'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.evidence_ingest_event": {
+      "name": "evidence_ingest_event",
+      "schema": "app",
+      "columns": {
+        "subject_ref": {
+          "name": "subject_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_ref": {
+          "name": "event_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_digest": {
+          "name": "request_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_id": {
+          "name": "evidence_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "evidence_ingest_event_evidence_id_evidence_id_fk": {
+          "name": "evidence_ingest_event_evidence_id_evidence_id_fk",
+          "tableFrom": "evidence_ingest_event",
+          "tableTo": "evidence",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "evidence_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "evidence_ingest_event_subject_ref_event_ref_pk": {
+          "name": "evidence_ingest_event_subject_ref_event_ref_pk",
+          "columns": [
+            "subject_ref",
+            "event_ref"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "evidence_ingest_event_kind_check": {
+          "name": "evidence_ingest_event_kind_check",
+          "value": "\"kind\" IN ('bookmark_list', 'recent_destination_list', 'current_destination', 'visit', 'vehicle_state', 'user_declaration', 'user_feedback')"
+        },
+        "evidence_ingest_event_result_check": {
+          "name": "evidence_ingest_event_result_check",
+          "value": "\"result\" IN ('created', 'unchanged')"
         }
       },
       "isRLSEnabled": false
@@ -352,6 +734,158 @@
         "geofence_radius_check": {
           "name": "geofence_radius_check",
           "value": "\"radius_m\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.outbox_event": {
+      "name": "outbox_event",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject_ref": {
+          "name": "subject_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_mode": {
+          "name": "data_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_key": {
+          "name": "event_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aggregate_ref": {
+          "name": "aggregate_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivered_at": {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "outbox_event_due_idx": {
+          "name": "outbox_event_due_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "outbox_event_key_unique": {
+          "name": "outbox_event_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "event_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "outbox_event_data_mode_check": {
+          "name": "outbox_event_data_mode_check",
+          "value": "\"data_mode\" IN ('test', 'real')"
+        },
+        "outbox_event_event_type_check": {
+          "name": "outbox_event_event_type_check",
+          "value": "\"event_type\" IN ('routine_approval_requested', 'baseline_updated')"
+        },
+        "outbox_event_target_check": {
+          "name": "outbox_event_target_check",
+          "value": "\"target\" IN ('automation')"
+        },
+        "outbox_event_status_check": {
+          "name": "outbox_event_status_check",
+          "value": "\"status\" IN ('pending', 'sending', 'delivered', 'failed', 'dead')"
+        },
+        "outbox_event_attempts_check": {
+          "name": "outbox_event_attempts_check",
+          "value": "\"attempts\" >= 0"
+        },
+        "outbox_event_delivered_check": {
+          "name": "outbox_event_delivered_check",
+          "value": "(\"status\" = 'delivered') = (\"delivered_at\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -635,6 +1169,36 @@
           "primaryKey": false,
           "notNull": false
         },
+        "place_source": {
+          "name": "place_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_source": {
+          "name": "category_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sensitive": {
+          "name": "sensitive",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "learning_excluded_at": {
+          "name": "learning_excluded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -700,6 +1264,22 @@
         "place_usage_scope_check": {
           "name": "place_usage_scope_check",
           "value": "\"usage_scope\" IN ('allowed', 'not_allowed')"
+        },
+        "place_place_source_check": {
+          "name": "place_place_source_check",
+          "value": "\"place_source\" IN ('registered', 'intended', 'observed', 'user')"
+        },
+        "place_category_check": {
+          "name": "place_category_check",
+          "value": "\"category\" IN ('home', 'office', 'maintenance', 'fuel_charge', 'mart', 'school', 'family', 'medical', 'religious', 'other')"
+        },
+        "place_category_source_check": {
+          "name": "place_category_source_check",
+          "value": "\"category_source\" IN ('rule', 'ai', 'user')"
+        },
+        "place_category_pair_check": {
+          "name": "place_category_pair_check",
+          "value": "(\"category\" IS NULL) = (\"category_source\" IS NULL)"
         },
         "place_test_only_origin_check": {
           "name": "place_test_only_origin_check",
@@ -789,6 +1369,196 @@
         "place_list_item_category_check": {
           "name": "place_list_item_category_check",
           "value": "\"category\" IN ('HOME', 'OFFICE', 'EV_CHARGING_STATION', 'DEFAULT')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.place_visit": {
+      "name": "place_visit",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject_ref": {
+          "name": "subject_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vehicle_ref": {
+          "name": "vehicle_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_mode": {
+          "name": "data_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "place_id": {
+          "name": "place_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "arrived_at": {
+          "name": "arrived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "departed_at": {
+          "name": "departed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "time_precision": {
+          "name": "time_precision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "strength": {
+          "name": "strength",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method_version": {
+          "name": "method_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "includes_synthetic": {
+          "name": "includes_synthetic",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "place_visit_place_id_place_id_fk": {
+          "name": "place_visit_place_id_place_id_fk",
+          "tableFrom": "place_visit",
+          "tableTo": "place",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "place_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "place_visit_data_mode_check": {
+          "name": "place_visit_data_mode_check",
+          "value": "\"data_mode\" IN ('test', 'real')"
+        },
+        "place_visit_time_precision_check": {
+          "name": "place_visit_time_precision_check",
+          "value": "\"time_precision\" IN ('exact', 'approximate')"
+        },
+        "place_visit_strength_check": {
+          "name": "place_visit_strength_check",
+          "value": "\"strength\" IN ('certain', 'observed')"
+        },
+        "place_visit_order_check": {
+          "name": "place_visit_order_check",
+          "value": "\"departed_at\" IS NULL OR \"arrived_at\" <= \"departed_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.place_visit_evidence": {
+      "name": "place_visit_evidence",
+      "schema": "app",
+      "columns": {
+        "visit_id": {
+          "name": "visit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_id": {
+          "name": "evidence_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "place_visit_evidence_visit_id_place_visit_id_fk": {
+          "name": "place_visit_evidence_visit_id_place_visit_id_fk",
+          "tableFrom": "place_visit_evidence",
+          "tableTo": "place_visit",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "visit_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "place_visit_evidence_evidence_id_evidence_id_fk": {
+          "name": "place_visit_evidence_evidence_id_evidence_id_fk",
+          "tableFrom": "place_visit_evidence",
+          "tableTo": "evidence",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "evidence_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "place_visit_evidence_visit_id_evidence_id_pk": {
+          "name": "place_visit_evidence_visit_id_evidence_id_pk",
+          "columns": [
+            "visit_id",
+            "evidence_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "place_visit_evidence_role_check": {
+          "name": "place_visit_evidence_role_check",
+          "value": "\"role\" IN ('arrival', 'departure', 'intent', 'merged')"
         }
       },
       "isRLSEnabled": false
@@ -956,6 +1726,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "approval_detail": {
+          "name": "approval_detail",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -1045,6 +1821,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "routine_kind": {
+          "name": "routine_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence_level": {
+          "name": "confidence_level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "place_id": {
           "name": "place_id",
           "type": "uuid",
@@ -1093,11 +1887,23 @@
           "primaryKey": false,
           "notNull": false
         },
+        "explanation_source": {
+          "name": "explanation_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "hidden_until": {
+          "name": "hidden_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "approved_routine_ref": {
           "name": "approved_routine_ref",
@@ -1175,6 +1981,22 @@
           "name": "routine_proposal_proposal_type_check",
           "value": "\"proposal_type\" IN ('movement', 'state')"
         },
+        "routine_proposal_routine_kind_check": {
+          "name": "routine_proposal_routine_kind_check",
+          "value": "\"routine_kind\" IN ('commute', 'accumulation', 'maintenance')"
+        },
+        "routine_proposal_mode_check": {
+          "name": "routine_proposal_mode_check",
+          "value": "\"mode\" IN ('timed', 'confirm', 'ask', 'propose', 'adjust', 'continue')"
+        },
+        "routine_proposal_confidence_level_check": {
+          "name": "routine_proposal_confidence_level_check",
+          "value": "\"confidence_level\" IN ('frequent', 'sometimes')"
+        },
+        "routine_proposal_explanation_source_check": {
+          "name": "routine_proposal_explanation_source_check",
+          "value": "\"explanation_source\" IN ('template', 'ai')"
+        },
         "routine_proposal_state_target_check": {
           "name": "routine_proposal_state_target_check",
           "value": "\"state_target\" IN ('engine_oil')"
@@ -1186,6 +2008,302 @@
         "routine_proposal_version_check": {
           "name": "routine_proposal_version_check",
           "value": "\"version\" >= 1"
+        },
+        "routine_proposal_mode_kind_check": {
+          "name": "routine_proposal_mode_kind_check",
+          "value": "(\"routine_kind\" = 'commute') = (\"mode\" IN ('timed', 'confirm'))"
+        },
+        "routine_proposal_explanation_pair_check": {
+          "name": "routine_proposal_explanation_pair_check",
+          "value": "(\"explanation\" IS NULL) = (\"explanation_source\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.user_declaration": {
+      "name": "user_declaration",
+      "schema": "app",
+      "columns": {
+        "evidence_id": {
+          "name": "evidence_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "declaration_key": {
+          "name": "declaration_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_number": {
+          "name": "value_number",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_text": {
+          "name": "value_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_date": {
+          "name": "value_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaces_evidence_id": {
+          "name": "replaces_evidence_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "place_visit_id": {
+          "name": "place_visit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "user_declaration_replaces_unique": {
+          "name": "user_declaration_replaces_unique",
+          "columns": [
+            {
+              "expression": "replaces_evidence_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"replaces_evidence_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "user_declaration_evidence_id_evidence_id_fk": {
+          "name": "user_declaration_evidence_id_evidence_id_fk",
+          "tableFrom": "user_declaration",
+          "tableTo": "evidence",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "evidence_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "user_declaration_replaces_evidence_id_evidence_id_fk": {
+          "name": "user_declaration_replaces_evidence_id_evidence_id_fk",
+          "tableFrom": "user_declaration",
+          "tableTo": "evidence",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "replaces_evidence_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "user_declaration_place_visit_id_place_visit_id_fk": {
+          "name": "user_declaration_place_visit_id_place_visit_id_fk",
+          "tableFrom": "user_declaration",
+          "tableTo": "place_visit",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "place_visit_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "user_declaration_declaration_key_check": {
+          "name": "user_declaration_declaration_key_check",
+          "value": "\"declaration_key\" IN ('engine_kind', 'last_engine_oil_change_date', 'last_engine_oil_change_odometer', 'engine_oil_change_interval_km', 'engine_oil_change_interval_months', 'visit_interval_days', 'maintenance_item_done')"
+        },
+        "user_declaration_date_zone_check": {
+          "name": "user_declaration_date_zone_check",
+          "value": "\"value_date\" IS NULL OR \"time_zone\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.user_feedback": {
+      "name": "user_feedback",
+      "schema": "app",
+      "columns": {
+        "evidence_id": {
+          "name": "evidence_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "feedback_kind": {
+          "name": "feedback_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_kind": {
+          "name": "target_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_ref": {
+          "name": "target_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_version": {
+          "name": "target_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "user_feedback_evidence_id_evidence_id_fk": {
+          "name": "user_feedback_evidence_id_evidence_id_fk",
+          "tableFrom": "user_feedback",
+          "tableTo": "evidence",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "evidence_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "user_feedback_feedback_kind_check": {
+          "name": "user_feedback_feedback_kind_check",
+          "value": "\"feedback_kind\" IN ('viewed', 'completed', 'visit_confirmed', 'resolved_observed')"
+        },
+        "user_feedback_target_kind_check": {
+          "name": "user_feedback_target_kind_check",
+          "value": "\"target_kind\" IN ('proposal', 'routine', 'execution', 'place', 'place_visit')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.vehicle_state_reading": {
+      "name": "vehicle_state_reading",
+      "schema": "app",
+      "columns": {
+        "evidence_id": {
+          "name": "evidence_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "metric": {
+          "name": "metric",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "area": {
+          "name": "area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_number": {
+          "name": "value_number",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_text": {
+          "name": "value_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "range_min": {
+          "name": "range_min",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "range_max": {
+          "name": "range_max",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "vehicle_state_reading_evidence_id_evidence_id_fk": {
+          "name": "vehicle_state_reading_evidence_id_evidence_id_fk",
+          "tableFrom": "vehicle_state_reading",
+          "tableTo": "evidence",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "evidence_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "vehicle_state_reading_metric_check": {
+          "name": "vehicle_state_reading_metric_check",
+          "value": "\"metric\" IN ('odometer_km', 'range_remaining_m', 'ev_soc_percent', 'gear', 'brake_pedal', 'door_lock', 'window_position', 'hvac_power', 'cabin_temperature_c', 'fuel_percent', 'engine_oil_level', 'washer_fluid_low')"
+        },
+        "vehicle_state_reading_one_value_check": {
+          "name": "vehicle_state_reading_one_value_check",
+          "value": "num_nonnulls(\"value_number\", \"value_text\") <= 1"
         }
       },
       "isRLSEnabled": false
