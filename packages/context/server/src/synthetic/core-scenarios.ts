@@ -256,6 +256,27 @@ export function buildCancelledRouteScenario(): ScenarioRows {
   return b.rows;
 }
 
+/**
+ * S4's answer after the shop visit: "engine oil" was serviced. It points at the judged visit, so it is built from
+ * the visit ID once visit judgment has run (see load-scenario-answers.ts).
+ */
+export function buildMaintenanceAnswer(visitId: string): ScenarioRows {
+  const s = maintenanceScenario;
+  const b = new Scenario(s.ref, s.subjectRef);
+  const id = b.id('evidence:answer:maintenance-item');
+  const at = seoulTime(s.visit.date, s.visit.exit, 15);
+  b.rows.evidence.push({
+    id, subjectRef: s.subjectRef, ...SYNTHETIC, vehicleRef: `${s.subjectRef}-vehicle`, usageScope: 'allowed',
+    scenarioRef: s.ref, deviceRef: `${s.subjectRef}-car-app`, kind: 'user_declaration', source: 'user',
+    basis: 'user_confirmed', status: 'present', placeId: b.id(`place:${s.place.key}`), deviceReceivedAt: at,
+    receivedAt: new Date(at.getTime() + 2_000),
+  });
+  b.rows.userDeclarations.push({
+    evidenceId: id, declarationKey: 'maintenance_item_done', valueText: s.maintenanceAnswer, placeVisitId: visitId,
+  });
+  return b.rows;
+}
+
 /** S2, S3, S4, S6 in load order. S1 is the commute scenario. */
 export function buildCoreScenarios(): { ref: string; rows: ScenarioRows }[] {
   return [

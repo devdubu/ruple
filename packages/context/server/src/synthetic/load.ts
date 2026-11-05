@@ -10,12 +10,13 @@ export interface ScenarioRows {
   visitObservations: (typeof schema.visitObservation.$inferInsert)[];
   destinationObservations: (typeof schema.destinationObservation.$inferInsert)[];
   vehicleStateReadings: (typeof schema.vehicleStateReading.$inferInsert)[];
+  userDeclarations: (typeof schema.userDeclaration.$inferInsert)[];
 }
 
 export function emptyRows(): ScenarioRows {
   return {
     places: [], geofences: [], evidence: [], placeListItems: [], visitObservations: [],
-    destinationObservations: [], vehicleStateReadings: [],
+    destinationObservations: [], vehicleStateReadings: [], userDeclarations: [],
   };
 }
 
@@ -34,6 +35,9 @@ export async function loadScenario(db: Db, rows: ScenarioRows) {
     }
     if (rows.vehicleStateReadings.length) {
       await tx.insert(schema.vehicleStateReading).values(rows.vehicleStateReadings).onConflictDoNothing();
+    }
+    if (rows.userDeclarations.length) {
+      await tx.insert(schema.userDeclaration).values(rows.userDeclarations).onConflictDoNothing();
     }
   });
 }
