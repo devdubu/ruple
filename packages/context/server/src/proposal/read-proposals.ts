@@ -40,7 +40,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Latest version of each of the subject's proposals. */
 async function latestRows(db: Db, subjectRef: string, proposalId?: string): Promise<ProposalRow[]> {
   const rows = await db.select().from(schema.routineProposal)
-    .where(and(eq(schema.routineProposal.subjectRef, subjectRef),
+    // 🚧 The query contract draft covers commute only; accumulation and maintenance join it in step 6.
+    .where(and(eq(schema.routineProposal.subjectRef, subjectRef), eq(schema.routineProposal.routineKind, 'commute'),
       proposalId ? eq(schema.routineProposal.proposalId, proposalId) : undefined))
     .orderBy(desc(schema.routineProposal.version));
   const latest = new Map<string, ProposalRow>();
