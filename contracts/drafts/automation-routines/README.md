@@ -3,9 +3,9 @@
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
 - 검토 버전: `0.1.0`. 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: automation-api (M3 루틴 관리, 트랙 B)
-- 소비 서비스·화면: 트랙 B 화면(automation-ui, 폰·차량 프로필). 트랙 A는 제안 승인 결과를 이 응답의 `id`·`version`으로 돌려받음(그 경계는 별도 계약)
+- 소비 서비스·화면: 트랙 B 화면(automation-ui, 폰·차량 프로필). 트랙 A(context-api)는 제안 승인을 기록한 뒤 `POST /routines`로 루틴 등록을 요청하고 그 결과를 `approval.state`에 반영함(아래 "트랙 A 승인 등록")
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 B 담당자 작성(2026-11-04) / 🚧 트랙 A 검토 전 / 🚧 프로젝트 책임자 확인 전
-- 관련 흐름·요구사항: `contracts/flows/commute-routine.md` 4단계(M3 루틴 저장), 트랙 B DB 설계(`Share/track-b-db.md`)
+- 관련 흐름·요구사항: `contracts/flows/commute-routine.md` 4단계(M3 루틴 저장), `docs/architecture/functional-modules.md`의 `ApproveOrCreateRoutine`·`RoutineApprovalResult`, 트랙 A 초안 `context-proposal-response`, 트랙 B DB 설계(`Share/track-b-db.md`)
 
 ## 목적과 경계
 
@@ -29,21 +29,48 @@
 스키마 `$defs` 참조. 요점만 적습니다.
 
 - `commandRef`: 명령 중복 방지 키. 사용자 범위에서 고유. 같은 키·같은 내용은 처음 응답 재생, 같은 키·다른 내용은 409.
-- `seenVersion`: 사용자가 보고 있던 판 번호. 수정·켜기끄기·삭제에 필수. 현재 판과 다르면 409이고 클라이언트는 재조회합니다.
+- `seenVersion`: 사용자가 보고 있던 버전 번호. 수정·켜기끄기·삭제에 필수. 현재 버전과 다르면 409이고 클라이언트는 재조회합니다.
 - `target`: 이동형은 장소(`poiId`·`name`·`address`, 선택 `category`·좌표), 상태형은 `{ subject }`. 승인 시 복사해 저장하므로 트랙 A 장소가 바뀌어도 루틴은 승인한 그대로입니다. 🚧 좌표는 내비가 주면 채움.
-- `schedule`: `weekly`(요일 0~6·시각·시간대), `interval`(`every.months|days`·기준 날짜·시각·시간대), `once`(시각), `state`(차량 상태 조건 🚧). 시각은 `tz`의 벽시계이고 서버가 UTC로 바꿉니다.
+- `schedule`: `weekly`(ISO 요일 1=월~7=일·시각·시간대. 트랙 A 제안 계약과 같은 표기), `interval`(`every.months|days`·기준 날짜·시각·시간대), `once`(시각), `state`(차량 상태 조건 🚧). 시각은 `tz`의 벽시계이고 서버가 UTC로 바꿉니다.
 - `action`: `navigate`(길안내, 이동형만) 또는 `notify`(알림, 선택 `message`).
 - `name`: 1~60자. 비우면 서버가 "{장소명}까지 길안내"를 만듭니다. 🚧 이름 규칙은 미정.
 - `nextRunAt`: 다음 예정 시각(UTC). 꺼져 있거나 남은 회차가 없으면 null. 예정이지 실행 보장이 아닙니다.
 - 응답 시각은 모두 UTC RFC 3339(`Z`). 현지 오프셋 표기는 거부(예시 `routine-with-local-offset-time`).
 
+## 트랙 A 승인 등록
+
+트랙 A가 `context-proposal-response`로 승인(`approved`·`approved_modified`)을 기록한 뒤, 같은 `POST /routines`로 루틴 등록을 요청합니다. 별도 요청 모양을 두지 않습니다. 트랙 A 쪽 상태 이름은 그 초안의 `approval.state`입니다.
+
+요청에 트랙 A가 채우는 것:
+
+| 필드 | 값 |
+| --- | --- |
+| `commandRef` | 응답 기록의 `commandId`를 그대로. 결과를 못 받아 다시 보내면 같은 값이라 처음 결과를 재생 |
+| `source`, `proposalRef`, `proposalVersion` | `proposal`, 제안 ID, 사용자가 본 제안 버전 |
+| `kind`, `target` | `movement`와 장소. 제안 조회 응답에는 좌표·주소가 없으므로 트랙 A가 자기 `place` 표에서 `poiId`·`name`·`address`·좌표를 채움 |
+| `schedule` | `weekly`. 요일은 제안의 `condition.weekdays`(ISO 1~7) 그대로, 시각은 `departureLocalTime`, `tz`는 `condition.timeZone`. 고쳐서 승인했으면 `modification` 값으로 바꿔서 |
+| `action` | `{ "type": "navigate" }` |
+| `approvedFrom` | `phone` 또는 `car`. 응답한 기기의 종류(신원의 deviceKind) |
+| `userEdited` | `approved_modified`이면 `true` |
+
+결과 매핑(`RoutineApprovalResult`):
+
+| 이 API 응답 | `approval.state` | 트랙 A가 기록하는 것 |
+| --- | --- | --- |
+| 201 `routine` | `succeeded` | `approved_routine_ref` = `id`, `approved_routine_version` = `version`(정수). 제안 상태 `approved` |
+| 409 `CONFLICT`(같은 제안 재승인) | `conflict` | 제안을 다시 조회해 상태 확인. 이미 등록된 루틴이 있으면 `GET /routines`에서 `proposalRef`로 찾음 |
+| 400 `INVALID_REQUEST` | `failed` | 요청 수정 뒤 새 `commandRef`로 |
+| 응답 없음·5xx·503 | `unknown` | 같은 `commandRef`로 재시도 |
+
+🚧 호출 신원: 트랙 A 서버가 이 API를 부를 때 사용자 토큰을 그대로 전달할지, 서비스 신원과 본문 `subjectRef`를 쓸지 미정. 지금 구현은 토큰의 `principal.userId`만 소유자로 쓰므로 전자만 동작합니다. 공통 검증기(platform-server) 쪽과 함께 정합니다.
+
 ## 변경·동시성·시간
 
 | 항목 | 결정 내용 |
 | --- | --- |
-| 식별·연관 관계 | 루틴 `id`(서버 UUID)와 판 `version`. `x-request-id`는 추적용이고 `commandRef`와 다릅니다 |
-| 상태 소유권·전이 | automation만 바꿉니다. `active` ↔ `inactive`, 삭제는 `deleted` 표시. 판은 불변이고 수정은 새 판 |
-| 버전·충돌 | `seenVersion` ≠ 현재 판이면 409(`CONFLICT`). 이름만 바꾸면 판은 그대로 |
+| 식별·연관 관계 | 루틴 `id`(서버 UUID)와 버전 `version`. `x-request-id`는 추적용이고 `commandRef`와 다릅니다 |
+| 상태 소유권·전이 | automation만 바꿉니다. `active` ↔ `inactive`, 삭제는 `deleted` 표시. 버전은 불변이고 수정은 새 버전 |
+| 버전·충돌 | `seenVersion` ≠ 현재 버전이면 409(`CONFLICT`). 이름만 바꾸면 버전은 그대로 |
 | 중복 요청·재전달 | `commandRef`로 사용자 범위 중복 방지. 영수증은 상태 변경과 같은 트랜잭션에 저장. 재생 응답은 처음과 같은 상태 코드·본문 |
 | 시각·유효기간 | 예정 시각은 주입한 시계로 계산. 서머타임으로 없는 시각은 뒤 순간. 실행 건 만료(예정 +3시간 또는 다음 예정) 등 실행 정책은 트랙 B DB 설계 참조 |
 | 취소·응답 불명 | 응답 유실 시 같은 `commandRef`로 재요청하면 처음 결과를 받습니다. 이미 차량에 요청한 실행 건은 수정·끄기·삭제가 바로 취소하지 않고 취소 요청만 남깁니다 |
@@ -75,9 +102,9 @@ pnpm contract:check automation-routines
 pnpm exec vitest run packages/automation/server apps/automation-api
 ```
 
-- 정상·거부 예시 작성 완료. 생산자 시험은 `apps/automation-api/src/app.test.ts`(모양·상태 코드·중복 재생), 의미 시험은 `packages/automation/server/src/routines/service.test.ts`(판·충돌·중복·건너뛰기·삭제)
+- 정상·거부 예시 작성 완료. 생산자 시험은 `apps/automation-api/src/app.test.ts`(모양·상태 코드·중복 재생), 의미 시험은 `packages/automation/server/src/routines/service.test.ts`(버전·충돌·중복·건너뛰기·삭제)
 - 🚧 소비자(automation-ui) 연결 전. 목업의 mock store를 이 API로 바꿀 때 같은 예시를 씀
-- 🚧 트랙 A 검토(제안 승인 결과로 `id`·`version`을 돌려받는 경계)와 프로젝트 책임자 확인 뒤 `contracts/automation/`으로 옮기고 `catalog.json` 등록
-- 미정: ID 형식(공통), 루틴 이름 규칙, 상태형 조건 종류, 좌표 제공 여부
+- 🚧 트랙 A 검토(승인 등록 요청의 필드와 결과 매핑)와 프로젝트 책임자 확인 뒤 `contracts/automation/`으로 옮기고 `catalog.json` 등록
+- 미정: ID 형식(공통), 루틴 이름 규칙, 상태형 조건 종류, 좌표 제공 여부, 서버 간 호출 신원(아래)
 
 스키마 검증 통과는 계약 승인이나 업무 상태 전이의 검증을 뜻하지 않습니다. 세부 절차는 `docs/development/contract-authoring.md`를 따릅니다.

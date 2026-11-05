@@ -46,7 +46,7 @@ const auditColumns = {
   updatedAt: timestamptz('updated_at').notNull(),
 };
 
-// 루틴 머리. 정의는 routine_version에, 여기에는 현재 판 번호와 상태만 둡니다.
+// 루틴 머리. 정의는 routine_version에, 여기에는 현재 버전 번호와 상태만 둡니다.
 export const routine = app.table('routine', {
   id: uuid('id').primaryKey(),
   ...subjectColumns,
@@ -71,7 +71,7 @@ export const routine = app.table('routine', {
   index('routine_subject_status').on(t.subjectRef, t.status),
 ]);
 
-// 승인된 정의의 판. 불변이며 수정은 새 판을 넣고 routine.current_version을 올립니다.
+// 승인된 정의의 버전. 불변이며 수정은 새 버전을 넣고 routine.current_version을 올립니다.
 export const routineVersion = app.table('routine_version', {
   routineId: uuid('routine_id').notNull().references(() => routine.id),
   version: integer('version').notNull(),
@@ -106,7 +106,7 @@ export const notificationPolicy = app.table('notification_policy', {
   unique('notification_policy_subject_routine').on(t.subjectRef, t.routineId).nullsNotDistinct(),
 ]);
 
-// 실행 건. 루틴 판과 예정 시각마다 하나이며, 상태는 M4만 바꿉니다.
+// 실행 건. 루틴 버전과 예정 시각마다 하나이며, 상태는 M4만 바꿉니다.
 export const execution = app.table('execution', {
   id: uuid('id').primaryKey(),
   ...subjectColumns,
@@ -127,7 +127,7 @@ export const execution = app.table('execution', {
   ...auditColumns,
 }, (t) => [
   foreignKey({ columns: [t.routineId, t.routineVersion], foreignColumns: [routineVersion.routineId, routineVersion.version], name: 'execution_routine_version_fk' }),
-  // 같은 판·같은 예정 시각의 열린 실행 건은 하나뿐입니다. 취소·종료된 건은 남아 있어도 다시 잡을 수 있습니다(끄고 다시 켜기).
+  // 같은 버전·같은 예정 시각의 열린 실행 건은 하나뿐입니다. 취소·종료된 건은 남아 있어도 다시 잡을 수 있습니다(끄고 다시 켜기).
   uniqueIndex('execution_open_routine_version_due').on(t.routineId, t.routineVersion, t.dueAt)
     .where(sql.raw(`"status" in (${OPEN_EXECUTION_STATUSES.map((s) => `'${s}'`).join(', ')})`)),
   check('execution_data_mode', oneOf('data_mode', DATA_MODES)),

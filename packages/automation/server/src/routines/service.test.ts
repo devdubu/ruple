@@ -54,7 +54,7 @@ describe('RoutineService', () => {
   });
 
   it('rejects malformed schedules, targets and actions before saving anything', async () => {
-    expect(await failure(service.create(actor, commute('cmd-1', { schedule: { type: 'weekly', days: [7], time: '07:30', tz: KST } })))).toBe('invalid');
+    expect(await failure(service.create(actor, commute('cmd-1', { schedule: { type: 'weekly', days: [0], time: '07:30', tz: KST } })))).toBe('invalid');
     expect(await failure(service.create(actor, commute('cmd-2', { target: { name: '회사' } })))).toBe('invalid');
     expect(await failure(service.create(actor, commute('cmd-3', { kind: 'state', target: { subject: 'engine_oil' }, action: { type: 'navigate' } })))).toBe('invalid');
     expect(store.snapshot().routines).toHaveLength(0);

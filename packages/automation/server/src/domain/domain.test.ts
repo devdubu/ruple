@@ -38,6 +38,8 @@ describe('schedule', () => {
     expect(nextDueAt(weekdays, at('2026-11-05T22:30:00Z'))?.toISOString()).toBe('2026-11-08T22:30:00.000Z');
     // 토요일 → 월요일
     expect(nextDueAt({ ...weekdays, days: [1] }, at('2026-11-07T03:00:00Z'))?.toISOString()).toBe('2026-11-08T22:30:00.000Z');
+    // ISO 7은 일요일: 토요일 12:00 KST → 일요일 07:30 KST
+    expect(nextDueAt({ ...weekdays, days: [7] }, at('2026-11-07T03:00:00Z'))?.toISOString()).toBe('2026-11-07T22:30:00.000Z');
   });
 
   it('matches the mockup store for the same inputs', () => {
@@ -63,7 +65,8 @@ describe('schedule', () => {
   });
 
   it('rejects malformed schedules', () => {
-    expect(() => validateSchedule({ type: 'weekly', days: [7], time: '07:30', tz: KST })).toThrow();
+    expect(() => validateSchedule({ type: 'weekly', days: [0], time: '07:30', tz: KST })).toThrow();
+    expect(() => validateSchedule({ type: 'weekly', days: [8], time: '07:30', tz: KST })).toThrow();
     expect(() => validateSchedule({ type: 'weekly', days: [1], time: '7:30', tz: KST })).toThrow();
     expect(() => validateSchedule({ type: 'weekly', days: [1], time: '07:30', tz: 'Mars/Olympus' })).toThrow();
     expect(() => validateSchedule({ type: 'interval', every: {}, anchor: '2026-08-01', time: '10:00', tz: KST })).toThrow();

@@ -250,7 +250,7 @@
         "schedule": {
           "type": "weekly",
           "days": [
-            7
+            0
           ],
           "time": "07:30",
           "tz": "Asia/Seoul"

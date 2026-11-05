@@ -56,7 +56,7 @@
           "additionalProperties": false,
           "properties": {
             "type": { "const": "weekly" },
-            "days": { "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": { "type": "integer", "minimum": 0, "maximum": 6 } },
+            "days": { "description": "ISO 요일(1=월 … 7=일). 트랙 A 제안 계약과 같은 표기", "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": { "type": "integer", "minimum": 1, "maximum": 7 } },
             "time": { "$ref": "#/$defs/clockTime" },
             "tz": { "$ref": "#/$defs/timeZone" }
           }
@@ -97,7 +97,7 @@
       ]
     },
     "routine": {
-      "description": "저장된 루틴의 현재 판. GET·POST·PATCH·toggle·skip-next 응답.",
+      "description": "저장된 루틴의 현재 버전. GET·POST·PATCH·toggle·skip-next 응답.",
       "type": "object",
       "required": ["id", "name", "kind", "status", "source", "version", "target", "schedule", "action", "nextRunAt", "createdAt", "updatedAt"],
       "additionalProperties": false,
@@ -146,7 +146,7 @@
       "else": { "not": { "properties": { "proposalRef": { "type": "string" } }, "required": ["proposalRef"] } }
     },
     "updateRoutine": {
-      "description": "PATCH /routines/{id}. target·schedule이 바뀌면 새 판. seenVersion이 현재 판과 다르면 409.",
+      "description": "PATCH /routines/{id}. target·schedule이 바뀌면 새 버전. seenVersion이 현재 버전과 다르면 409.",
       "type": "object",
       "required": ["commandRef", "seenVersion"],
       "additionalProperties": false,
@@ -165,7 +165,7 @@
       }
     },
     "toggleRoutine": {
-      "description": "POST /routines/{id}/toggle. 판은 그대로이고 끄면 예정 실행 건을 취소합니다.",
+      "description": "POST /routines/{id}/toggle. 버전은 그대로이고 끄면 예정 실행 건을 취소합니다.",
       "type": "object",
       "required": ["commandRef", "seenVersion", "active"],
       "additionalProperties": false,

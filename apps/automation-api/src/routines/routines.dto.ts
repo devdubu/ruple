@@ -45,7 +45,7 @@ export class UpdateRoutineDto {
   @ApiProperty({ pattern: COMMAND_REF_PATTERN.source })
   @IsString() @Matches(COMMAND_REF_PATTERN) commandRef!: string;
 
-  @ApiProperty({ minimum: 1, description: '사용자가 보고 있던 판. 현재 판과 다르면 409' })
+  @ApiProperty({ minimum: 1, description: '사용자가 보고 있던 버전. 현재 버전과 다르면 409' })
   @IsInt() @Min(1) seenVersion!: number;
 
   @ApiPropertyOptional({ maxLength: 60 })

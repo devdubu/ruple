@@ -94,7 +94,7 @@ export class RoutineService {
     });
   }
 
-  /** 제안 승인 또는 직접 등록. 새 루틴은 판 1로 켜진 상태이고 다음 실행 건이 바로 잡힙니다. */
+  /** 제안 승인 또는 직접 등록. 새 루틴은 버전 1로 켜진 상태이고 다음 실행 건이 바로 잡힙니다. */
   create(actor: Actor, input: CreateRoutineInput): Promise<ReceiptResult> {
     return this.command(actor, input.commandRef, 'approve_or_create_routine', input, null, async (uow, now) => {
       const target = validateTarget(input.kind, input.target);
@@ -124,7 +124,7 @@ export class RoutineService {
     });
   }
 
-  /** 이름·목적지·일정 수정. 새 판을 만들고 이전 판의 예정 실행 건은 취소합니다. */
+  /** 이름·목적지·일정 수정. 새 버전을 만들고 이전 버전의 예정 실행 건은 취소합니다. */
   update(actor: Actor, routineId: string, input: UpdateRoutineInput): Promise<ReceiptResult> {
     return this.command(actor, input.commandRef, 'update_routine', input, routineId, async (uow, now) => {
       const { routine, version: current } = await this.load(uow, actor, routineId);
@@ -197,7 +197,7 @@ export class RoutineService {
     });
   }
 
-  /** 다음 예정 실행 건 하나를 건너뛰고 그다음 회차를 잡습니다. 루틴 판은 그대로입니다. */
+  /** 다음 예정 실행 건 하나를 건너뛰고 그다음 회차를 잡습니다. 루틴 버전은 그대로입니다. */
   skipNext(actor: Actor, routineId: string, input: SkipNextInput): Promise<ReceiptResult> {
     return this.command(actor, input.commandRef, 'execution_command', input, routineId, async (uow, now) => {
       const { routine, version } = await this.load(uow, actor, routineId);

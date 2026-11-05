@@ -2,6 +2,7 @@ import { addDays, addMonths, instantOf, isValidTimeZone, parseCalendarDate, pars
 
 // routine_version.schedule의 모양과 다음 예정 시각 계산. 저장 규칙 문서의 "schedule 표현"을 따릅니다.
 
+/** days는 ISO 요일(1=월 … 7=일). 트랙 A 제안 계약과 같은 표기입니다. */
 export interface WeeklySchedule { type: 'weekly'; days: number[]; time: string; tz: string }
 export interface IntervalSchedule {
   type: 'interval';
@@ -16,14 +17,17 @@ export interface OnceSchedule { type: 'once'; at: string }
 export interface StateSchedule { type: 'state'; when: Record<string, unknown> }
 export type Schedule = WeeklySchedule | IntervalSchedule | OnceSchedule | StateSchedule;
 
+/** wallClock의 요일(0=일 … 6=토)을 ISO 요일(1=월 … 7=일)로 바꿉니다. */
+const isoWeekday = (sundayFirst: number) => (sundayFirst === 0 ? 7 : sundayFirst);
+
 export function validateSchedule(value: unknown): Schedule {
   if (!value || typeof value !== 'object') throw new Error('Schedule must be an object');
   const schedule = value as Partial<Schedule> & { type?: unknown };
   switch (schedule.type) {
     case 'weekly': {
       const s = schedule as Partial<WeeklySchedule>;
-      if (!Array.isArray(s.days) || s.days.length === 0 || s.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) {
-        throw new Error('Weekly schedule needs days between 0 and 6');
+      if (!Array.isArray(s.days) || s.days.length === 0 || s.days.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) {
+        throw new Error('Weekly schedule needs ISO weekdays between 1 and 7');
       }
       if (typeof s.time !== 'string' || typeof s.tz !== 'string' || !isValidTimeZone(s.tz)) throw new Error('Weekly schedule needs time and tz');
       parseClockTime(s.time);
@@ -68,7 +72,7 @@ export function nextDueAt(schedule: Schedule, after: Date): Date | null {
       const today = wallClock(after, schedule.tz);
       for (let offset = 0; offset <= 7; offset += 1) {
         const date = addDays(today, offset);
-        if (!schedule.days.includes((today.weekday + offset) % 7)) continue;
+        if (!schedule.days.includes(isoWeekday((today.weekday + offset) % 7))) continue;
         const candidate = instantOf({ ...date, hour, minute }, schedule.tz);
         if (candidate.getTime() > after.getTime()) return candidate;
       }

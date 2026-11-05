@@ -76,7 +76,7 @@ describe('automation-api standalone HTTP application', () => {
     const unknownField = await app!.inject({ method: 'POST', url: '/api/v1/routines', payload: { ...commute('cmd-1'), extra: true } });
     expect(unknownField.statusCode).toBe(400);
     expect(unknownField.json()).toEqual({ error: { code: 'INVALID_REQUEST', message: 'Request validation failed.', requestId: unknownField.headers['x-request-id'] } });
-    const badSchedule = await app!.inject({ method: 'POST', url: '/api/v1/routines', payload: { ...commute('cmd-2'), schedule: { type: 'weekly', days: [7], time: '07:30', tz: 'Asia/Seoul' } } });
+    const badSchedule = await app!.inject({ method: 'POST', url: '/api/v1/routines', payload: { ...commute('cmd-2'), schedule: { type: 'weekly', days: [0], time: '07:30', tz: 'Asia/Seoul' } } });
     expect(badSchedule.statusCode).toBe(400);
     const badId = await app!.inject({ method: 'GET', url: '/api/v1/routines/not-a-uuid' });
     expect(badId.statusCode).toBe(400);
