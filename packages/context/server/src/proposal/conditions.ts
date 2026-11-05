@@ -52,6 +52,12 @@ export function approvedCondition(condition: ProposalCondition, change: Modifica
     return { ...condition, departure: change?.departureLocalTime ?? condition.departure,
       weekdays: change?.weekdays ?? condition.weekdays };
   }
+  // An ask card prefilled with the recorded interval and approved as is follows the user's record (review #5).
+  if (condition.kind === 'accumulation' && change?.intervalDays === undefined && condition.intervalDays !== null
+    && condition.thresholdSource === null) {
+    return { ...condition, thresholdSource: 'history',
+      nextDueAt: new Date(new Date(condition.lastVisitAt).getTime() + condition.intervalDays * DAY).toISOString() };
+  }
   if (condition.kind === 'accumulation' && change?.intervalDays !== undefined) {
     const nextDueAt = new Date(new Date(condition.lastVisitAt).getTime() + change.intervalDays * DAY).toISOString();
     return { ...condition, intervalDays: change.intervalDays, thresholdSource: 'user', nextDueAt };

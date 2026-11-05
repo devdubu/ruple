@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, notExists } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
@@ -63,7 +63,7 @@ export async function readAccumulationInput(db: Db, subjectRef: string, dataMode
       visitId: v.id, placeId: v.placeId, arrivedAt: v.arrivedAt, departedAt: v.departedAt, synthetic: v.includesSynthetic,
     })),
     answers: answerRows.filter((r) => r.answer.placeVisitId).map((r) => ({
-      evidenceId: r.evidence.id, visitId: r.answer.placeVisitId as string,
+      evidenceId: r.evidence.id, visitId: r.answer.placeVisitId as string, at: timeOf(r.evidence),
       item: r.answer.valueText as MaintenanceAnswerInput['item'], synthetic: r.evidence.dataOrigin === 'synthetic_seed',
     })),
     odometer: odometerRows.filter((r) => r.reading.valueNumber !== null).map((r) => ({
@@ -160,6 +160,8 @@ export async function saveAccumulationDecision(db: Db, subjectRef: string, dataM
   now: Date, bookmarkEvidenceId: string | null) {
   const proposalId = proposalIdFor(subjectRef, decision);
   return db.transaction(async (tx) => {
+    // Two judgments of the same subject at once take turns here, so the second sees the first proposal (review #8).
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accumulation-proposal:${proposalId}`}, 0))`);
     const [existing] = await tx.select({ id: schema.routineProposal.proposalId }).from(schema.routineProposal)
       .where(eq(schema.routineProposal.proposalId, proposalId));
     if (existing) return { proposalId, proposalCreated: false };
@@ -182,10 +184,11 @@ export async function saveAccumulationDecision(db: Db, subjectRef: string, dataM
       });
     }
     if (decision.routineKind === 'maintenance' && decision.dailyKm !== null) {
-      patternId = stableId(`pattern:${subjectRef}:daily_distance:${now.toISOString()}:${ACCUMULATION_METHOD_VERSION}`);
+      // One pattern per place: each shop's estimate starts from its own visit (review #6).
+      patternId = stableId(`pattern:${subjectRef}:daily_distance:${decision.placeId}:${now.toISOString()}:${ACCUMULATION_METHOD_VERSION}`);
       patternEvidence = decision.dailyKmEvidenceIds;
       await tx.insert(schema.personalPattern).values({
-        id: patternId, subjectRef, dataMode, patternKind: 'daily_distance',
+        id: patternId, subjectRef, dataMode, patternKind: 'daily_distance', placeId: decision.placeId,
         windowStart: (await odometerTimes(tx, decision.dailyKmEvidenceIds))[0] ?? now, windowEnd: now,
         evidenceCount: decision.dailyKmEvidenceIds.length, estimate: { kmPerDay: decision.dailyKm },
         uncertainty: null, methodVersion: ACCUMULATION_METHOD_VERSION, includesSynthetic: decision.includesSynthetic,

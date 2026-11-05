@@ -1,0 +1,491 @@
+{
+  "valid": [
+    {
+      "name": "commute-timed-approved",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:a624eb6b-f882-4c27-a477-f93afad87d42",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-01",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "timed",
+          "version": 1,
+          "response": "approved",
+          "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+          "responseId": "a624eb6b-f882-4c27-a477-f93afad87d42",
+          "routineKind": "commute"
+        },
+        "place": {
+          "name": "합성 회사(42dot 판교)",
+          "poiId": "synthetic-poi-office",
+          "address": "수정구 시흥동",
+          "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+          "latitude": 37.4129,
+          "poiSubId": null,
+          "longitude": 127.0938,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "commute",
+          "timeZone": "Asia/Seoul",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "departureLocalTime": "08:05"
+        },
+        "explanation": "최근 4주 평일 17일 중 16일, 08:05 전후(±30분)에 출발했습니다.",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "accumulation-history-approved",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-02",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "propose",
+          "version": 1,
+          "response": "approved",
+          "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+          "responseId": "1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+          "routineKind": "accumulation"
+        },
+        "place": {
+          "name": "합성 세차장",
+          "poiId": "synthetic-poi-carwash",
+          "address": "분당구 정자동",
+          "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+          "latitude": 37.367,
+          "poiSubId": null,
+          "longitude": 127.108,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "accumulation",
+          "timeZone": "Asia/Seoul",
+          "nextDueAt": "2026-09-05T05:10:00.000Z",
+          "lastVisitAt": "2026-08-01T05:10:00.000Z",
+          "intervalDays": 35,
+          "thresholdSource": "history"
+        },
+        "explanation": "합성 세차장에 보통 5주쯤마다 오셨어요(내 기록 기준 4회). 마지막 방문은 8월 1일이에요. 이 간격으로 챙겨 드릴까요?",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "accumulation-user-interval",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:62c7ff9b-a1d5-4cbf-9973-8f4d56d9e50e",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-03",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "ask",
+          "version": 1,
+          "response": "approved_modified",
+          "proposalId": "5e7e4444-cfd0-576b-ac48-17de6b0e5737",
+          "responseId": "62c7ff9b-a1d5-4cbf-9973-8f4d56d9e50e",
+          "routineKind": "accumulation"
+        },
+        "place": {
+          "name": "합성 단골 마트",
+          "poiId": "synthetic-poi-mart",
+          "address": "송파구 잠실동",
+          "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+          "latitude": 37.511,
+          "poiSubId": null,
+          "longitude": 127.098,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "accumulation",
+          "timeZone": "Asia/Seoul",
+          "nextDueAt": "2026-11-16T02:00:00.000Z",
+          "lastVisitAt": "2026-10-17T02:00:00.000Z",
+          "intervalDays": 30,
+          "thresholdSource": "user"
+        },
+        "explanation": "합성 단골 마트, 마지막 방문은 10월 17일이에요. 챙겨 드릴까요? 얼마마다 가시는지 골라 주세요.",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "maintenance-engine-oil-approved",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:39ec55df-e297-4d23-960b-b62047071374",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "proposalId": "288ee5d8-8a46-5cb3-bc0e-aeb2f1e5ce36",
+          "version": 1,
+          "routineKind": "maintenance",
+          "mode": "propose",
+          "responseId": "39ec55df-e297-4d23-960b-b62047071374",
+          "response": "approved"
+        },
+        "place": {
+          "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+          "name": "합성 정비소",
+          "address": "강남구 대치동",
+          "latitude": 37.494,
+          "longitude": 127.063,
+          "poiId": "synthetic-poi-shop",
+          "poiSubId": null,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "maintenance",
+          "item": "engine_oil",
+          "baselineAt": "2026-05-09T01:20:00.000Z",
+          "baselineOdometerKm": 31840.5,
+          "thresholdKm": 15000,
+          "thresholdMonths": 12,
+          "thresholdSource": "official",
+          "source": "현대자동차 취급설명서 일반 조건",
+          "nextDueAt": "2027-05-09T01:20:00.000Z",
+          "timeZone": "Asia/Seoul"
+        },
+        "explanation": "지난 정비(5월 9일, 31,840km) 뒤 7,300km를 달렸어요. 기준(15,000km/12개월 중 먼저 오는 쪽)으로 보면 다음 엔진오일 교체는 2027년 5월쯤이에요. 챙겨 드릴까요? 출처: 현대자동차 취급설명서 일반 조건",
+        "includesSynthetic": true
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "internal-subject-field",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "propose",
+          "version": 1,
+          "response": "approved",
+          "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+          "responseId": "1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+          "routineKind": "accumulation"
+        },
+        "place": {
+          "name": "합성 세차장",
+          "poiId": "synthetic-poi-carwash",
+          "address": "분당구 정자동",
+          "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+          "latitude": 37.367,
+          "poiSubId": null,
+          "longitude": 127.108,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "accumulation",
+          "timeZone": "Asia/Seoul",
+          "nextDueAt": "2026-09-05T05:10:00.000Z",
+          "lastVisitAt": "2026-08-01T05:10:00.000Z",
+          "intervalDays": 35,
+          "thresholdSource": "history"
+        },
+        "explanation": "합성 세차장에 보통 5주쯤마다 오셨어요(내 기록 기준 4회). 마지막 방문은 8월 1일이에요. 이 간격으로 챙겨 드릴까요?",
+        "includesSynthetic": true,
+        "subjectRef": "synthetic-user-02"
+      }
+    },
+    {
+      "name": "internal-judgment-detail",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:39ec55df-e297-4d23-960b-b62047071374",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "proposalId": "288ee5d8-8a46-5cb3-bc0e-aeb2f1e5ce36",
+          "version": 1,
+          "routineKind": "maintenance",
+          "mode": "propose",
+          "responseId": "39ec55df-e297-4d23-960b-b62047071374",
+          "response": "approved"
+        },
+        "place": {
+          "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+          "name": "합성 정비소",
+          "address": "강남구 대치동",
+          "latitude": 37.494,
+          "longitude": 127.063,
+          "poiId": "synthetic-poi-shop",
+          "poiSubId": null,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "maintenance",
+          "item": "engine_oil",
+          "baselineAt": "2026-05-09T01:20:00.000Z",
+          "baselineOdometerKm": 31840.5,
+          "thresholdKm": 15000,
+          "thresholdMonths": 12,
+          "thresholdSource": "official",
+          "source": "현대자동차 취급설명서 일반 조건",
+          "nextDueAt": "2027-05-09T01:20:00.000Z",
+          "timeZone": "Asia/Seoul",
+          "dailyKm": 39.6
+        },
+        "explanation": "지난 정비(5월 9일, 31,840km) 뒤 7,300km를 달렸어요. 기준(15,000km/12개월 중 먼저 오는 쪽)으로 보면 다음 엔진오일 교체는 2027년 5월쯤이에요. 챙겨 드릴까요? 출처: 현대자동차 취급설명서 일반 조건",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "rejected-response",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-02",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "propose",
+          "version": 1,
+          "response": "rejected",
+          "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+          "responseId": "1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+          "routineKind": "accumulation"
+        },
+        "place": {
+          "name": "합성 세차장",
+          "poiId": "synthetic-poi-carwash",
+          "address": "분당구 정자동",
+          "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+          "latitude": 37.367,
+          "poiSubId": null,
+          "longitude": 127.108,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "accumulation",
+          "timeZone": "Asia/Seoul",
+          "nextDueAt": "2026-09-05T05:10:00.000Z",
+          "lastVisitAt": "2026-08-01T05:10:00.000Z",
+          "intervalDays": 35,
+          "thresholdSource": "history"
+        },
+        "explanation": "합성 세차장에 보통 5주쯤마다 오셨어요(내 기록 기준 4회). 마지막 방문은 8월 1일이에요. 이 간격으로 챙겨 드릴까요?",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "ask-without-interval-source",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:62c7ff9b-a1d5-4cbf-9973-8f4d56d9e50e",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-03",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "ask",
+          "version": 1,
+          "response": "approved_modified",
+          "proposalId": "5e7e4444-cfd0-576b-ac48-17de6b0e5737",
+          "responseId": "62c7ff9b-a1d5-4cbf-9973-8f4d56d9e50e",
+          "routineKind": "accumulation"
+        },
+        "place": {
+          "name": "합성 단골 마트",
+          "poiId": "synthetic-poi-mart",
+          "address": "송파구 잠실동",
+          "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+          "latitude": 37.511,
+          "poiSubId": null,
+          "longitude": 127.098,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "accumulation",
+          "timeZone": "Asia/Seoul",
+          "nextDueAt": "2026-11-16T02:00:00.000Z",
+          "lastVisitAt": "2026-10-17T02:00:00.000Z",
+          "intervalDays": 30,
+          "thresholdSource": null
+        },
+        "explanation": "합성 단골 마트, 마지막 방문은 10월 17일이에요. 챙겨 드릴까요? 얼마마다 가시는지 골라 주세요.",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "interval-too-short",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:62c7ff9b-a1d5-4cbf-9973-8f4d56d9e50e",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-03",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "ask",
+          "version": 1,
+          "response": "approved_modified",
+          "proposalId": "5e7e4444-cfd0-576b-ac48-17de6b0e5737",
+          "responseId": "62c7ff9b-a1d5-4cbf-9973-8f4d56d9e50e",
+          "routineKind": "accumulation"
+        },
+        "place": {
+          "name": "합성 단골 마트",
+          "poiId": "synthetic-poi-mart",
+          "address": "송파구 잠실동",
+          "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+          "latitude": 37.511,
+          "poiSubId": null,
+          "longitude": 127.098,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "accumulation",
+          "timeZone": "Asia/Seoul",
+          "nextDueAt": "2026-11-16T02:00:00.000Z",
+          "lastVisitAt": "2026-10-17T02:00:00.000Z",
+          "intervalDays": 7,
+          "thresholdSource": "user"
+        },
+        "explanation": "합성 단골 마트, 마지막 방문은 10월 17일이에요. 챙겨 드릴까요? 얼마마다 가시는지 골라 주세요.",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "commute-without-departure",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:a624eb6b-f882-4c27-a477-f93afad87d42",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-01",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "timed",
+          "version": 1,
+          "response": "approved",
+          "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+          "responseId": "a624eb6b-f882-4c27-a477-f93afad87d42",
+          "routineKind": "commute"
+        },
+        "place": {
+          "name": "합성 회사(42dot 판교)",
+          "poiId": "synthetic-poi-office",
+          "address": "수정구 시흥동",
+          "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+          "latitude": 37.4129,
+          "poiSubId": null,
+          "longitude": 127.0938,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "commute",
+          "timeZone": "Asia/Seoul",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "departureLocalTime": null
+        },
+        "explanation": "최근 4주 평일 17일 중 16일, 08:05 전후(±30분)에 출발했습니다.",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "command-ref-not-approval",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "baseline:1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-02",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "propose",
+          "version": 1,
+          "response": "approved",
+          "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+          "responseId": "1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+          "routineKind": "accumulation"
+        },
+        "place": {
+          "name": "합성 세차장",
+          "poiId": "synthetic-poi-carwash",
+          "address": "분당구 정자동",
+          "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+          "latitude": 37.367,
+          "poiSubId": null,
+          "longitude": 127.108,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "accumulation",
+          "timeZone": "Asia/Seoul",
+          "nextDueAt": "2026-09-05T05:10:00.000Z",
+          "lastVisitAt": "2026-08-01T05:10:00.000Z",
+          "intervalDays": 35,
+          "thresholdSource": "history"
+        },
+        "explanation": "합성 세차장에 보통 5주쯤마다 오셨어요(내 기록 기준 4회). 마지막 방문은 8월 1일이에요. 이 간격으로 챙겨 드릴까요?",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "local-time-requested-at",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+        "requestedAt": "2026-11-02T09:00:00+09:00",
+        "userId": "synthetic-user-02",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "propose",
+          "version": 1,
+          "response": "approved",
+          "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+          "responseId": "1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+          "routineKind": "accumulation"
+        },
+        "place": {
+          "name": "합성 세차장",
+          "poiId": "synthetic-poi-carwash",
+          "address": "분당구 정자동",
+          "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+          "latitude": 37.367,
+          "poiSubId": null,
+          "longitude": 127.108,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "accumulation",
+          "timeZone": "Asia/Seoul",
+          "nextDueAt": "2026-09-05T05:10:00.000Z",
+          "lastVisitAt": "2026-08-01T05:10:00.000Z",
+          "intervalDays": 35,
+          "thresholdSource": "history"
+        },
+        "explanation": "합성 세차장에 보통 5주쯤마다 오셨어요(내 기록 기준 4회). 마지막 방문은 8월 1일이에요. 이 간격으로 챙겨 드릴까요?",
+        "includesSynthetic": true
+      }
+    }
+  ]
+}

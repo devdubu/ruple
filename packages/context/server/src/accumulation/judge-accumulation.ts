@@ -62,6 +62,8 @@ export interface VisitInput {
 export interface MaintenanceAnswerInput {
   evidenceId: string;
   visitId: string;
+  /** When the answer was given; answers after the judgment time are not used. */
+  at?: Date;
   item: 'engine_oil' | 'tire' | 'other' | 'unknown';
   synthetic: boolean;
 }
@@ -210,20 +212,23 @@ export function dailyDistance(odometer: OdometerInput[], now: Date) {
 
 export function judgeMaintenance(input: AccumulationInput, place: PlaceInput): MaintenanceDecision | null {
   if (place.category !== 'maintenance' || place.sensitive || place.learningExcluded) return null;
-  const visits = input.visits.filter((v) => v.placeId === place.placeId)
+  // Only what happened before the judgment time counts (review #4).
+  const answers = input.answers.filter((a) => !a.at || a.at <= input.now);
+  const odometer = input.odometer.filter((r) => r.at <= input.now);
+  const visits = input.visits.filter((v) => v.placeId === place.placeId && v.arrivedAt <= input.now)
     .sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime());
   // The latest answered visit decides; answers other than engine oil give no proposal in the 1st prototype.
-  const answered = visits.map((v) => ({ v, a: input.answers.find((a) => a.visitId === v.visitId) })).find((x) => x.a);
+  const answered = visits.map((v) => ({ v, a: answers.find((a) => a.visitId === v.visitId) })).find((x) => x.a);
   if (!answered?.a || answered.a.item !== 'engine_oil') return null;
   const { v: visit, a: answer } = answered;
   const rule = maintenanceThresholds.engine_oil;
 
   // Odometer at the visit: the last reading from the day before arrival up to departure (or 6 hours after arrival).
   const until = visit.departedAt ?? new Date(visit.arrivedAt.getTime() + 6 * 3_600_000);
-  const baselineOdometer = [...input.odometer]
+  const baselineOdometer = [...odometer]
     .filter((r) => r.at >= addDays(visit.arrivedAt, -1) && r.at <= until)
     .sort((a, b) => b.at.getTime() - a.at.getTime())[0] ?? null;
-  const daily = dailyDistance(input.odometer.filter((r) => r.at >= visit.arrivedAt || r === baselineOdometer), input.now);
+  const daily = dailyDistance(odometer.filter((r) => r.at >= visit.arrivedAt || r === baselineOdometer), input.now);
   const latestOdometer = daily?.latest ?? baselineOdometer;
   const kmSinceBaseline = baselineOdometer && latestOdometer ? latestOdometer.km - baselineOdometer.km : null;
 

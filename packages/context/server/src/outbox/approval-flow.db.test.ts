@@ -85,6 +85,7 @@ describe.skipIf(!url)('approval flow on the local database', () => {
       expect(payload.commandRef).toBe(event.eventKey);
       expect(payload.place).toMatchObject({ name: s4.place.name, address: s4.place.address, latitude: s4.place.latitude });
       expect(payload.condition).toMatchObject({ kind: 'maintenance', thresholdKm: 15_000, thresholdMonths: 12 });
+      expectShape('context-routine-approval-request', null, payload);
 
       const b = new FakeAutomation('succeed');
       expect((await deliverDue(tx, b, clock)).map((r) => r.outcome)).toEqual(['succeeded']);
@@ -214,6 +215,7 @@ describe.skipIf(!url)('approval flow on the local database', () => {
         approve('cmd-4', { response: 'approved_modified', modification: { intervalDays: 30 } }), clock);
       const [event] = await outboxOf(tx, subject);
       expect((event.payload as ApprovalRequestPayload).condition).toMatchObject({ intervalDays: 30, thresholdSource: 'user' });
+      expectShape('context-routine-approval-request', null, event.payload);
       await deliverDue(tx, new FakeAutomation('succeed'), clock);
       const [baseline] = await tx.select().from(schema.accumulationBaseline)
         .where(eq(schema.accumulationBaseline.subjectRef, subject));

@@ -44,56 +44,72 @@ async function claim(db: Db, now: Date, limit: number): Promise<OutboxRow[]> {
   });
 }
 
-/** Applies track B's answer to an approval request: response state, proposal status, and the baseline. */
-async function applyApproval(tx: Db, event: OutboxRow, result: DeliveryOutcome | null, now: Date) {
-  const [response] = await tx.select().from(schema.proposalResponse)
-    .where(eq(schema.proposalResponse.id, event.aggregateRef)).for('update');
-  // Only an approval still in flight takes a new state; a later answer does not overwrite a final one.
-  if (!response || !['pending', 'unknown'].includes(response.approvalState ?? '')) return;
+/**
+ * Applies track B's answer to an approval request. Every response still waiting on this request takes the new state:
+ * after six silent tries the user may approve again, which waits on the same request (R1).
+ */
+async function applyApproval(tx: Db, event: OutboxRow, result: DeliveryOutcome | null, dead: boolean, now: Date) {
+  const waiting = (await tx.select().from(schema.proposalResponse)
+    .where(eq(schema.proposalResponse.approvalRequestRef, event.id)).for('update'))
+    .filter((r) => r.approvalState === 'pending' || r.approvalState === 'unknown');
+  // A later answer does not overwrite a final one.
+  if (!waiting.length) return;
+  const setAll = (values: Partial<typeof schema.proposalResponse.$inferInsert>) => tx.update(schema.proposalResponse)
+    .set({ approvalStateAt: now, ...values })
+    .where(inArray(schema.proposalResponse.id, waiting.map((r) => r.id)));
+
   if (!result) {
-    await tx.update(schema.proposalResponse).set({ approvalState: 'unknown', approvalStateAt: now })
-      .where(eq(schema.proposalResponse.id, response.id));
+    await setAll({ approvalState: 'unknown',
+      approvalDetail: dead ? { reason: `no answer after ${MAX_ATTEMPTS} tries; approving again resends this request` } : null });
     return;
   }
   if (result.outcome !== 'succeeded') {
     // B3: keep the reason; the proposal stays `proposed` so the user can approve again.
-    await tx.update(schema.proposalResponse)
-      .set({ approvalState: result.outcome, approvalStateAt: now, approvalDetail: { reason: result.reason } })
-      .where(eq(schema.proposalResponse.id, response.id));
+    await setAll({ approvalState: result.outcome, approvalDetail: { reason: result.reason } });
     return;
   }
   const routine = { routineRef: result.routineRef ?? '', routineVersion: result.routineVersion ?? '' };
   if (!routine.routineRef || !routine.routineVersion) {
-    await tx.update(schema.proposalResponse).set({ approvalState: 'unknown', approvalStateAt: now,
-      approvalDetail: { reason: 'success without routine ID and version' } }).where(eq(schema.proposalResponse.id, response.id));
+    await setAll({ approvalState: 'unknown', approvalDetail: { reason: 'success without routine ID and version' } });
     return;
   }
-  await tx.update(schema.proposalResponse)
-    .set({ approvalState: 'succeeded', approvalStateAt: now, approvalDetail: routine })
-    .where(eq(schema.proposalResponse.id, response.id));
+  const first = waiting.find((r) => r.id === event.aggregateRef) ?? waiting[0];
+  // Only a proposal still waiting for its answer becomes approved (review #7).
   const [proposal] = await tx.update(schema.routineProposal)
     .set({ status: 'approved', approvedRoutineRef: routine.routineRef, approvedRoutineVersion: routine.routineVersion })
-    .where(and(eq(schema.routineProposal.proposalId, response.proposalId),
-      eq(schema.routineProposal.version, response.version)))
+    .where(and(eq(schema.routineProposal.proposalId, first.proposalId),
+      eq(schema.routineProposal.version, first.version), eq(schema.routineProposal.status, 'proposed')))
     .returning();
-  if (proposal) await createBaseline(tx, proposal, response, routine, now);
+  if (!proposal) {
+    // 🚧 Track B registered a routine for a proposal that changed meanwhile; the routine IDs are kept for follow-up.
+    await setAll({ approvalState: 'conflict',
+      approvalDetail: { reason: 'proposal changed while waiting for track B', ...routine } });
+    return;
+  }
+  await setAll({ approvalState: 'succeeded', approvalDetail: routine });
+  await createBaseline(tx, proposal, first, routine, now);
 }
 
+/**
+ * Records the result, but only while this worker still holds the event (same attempt, still `sending`): after the
+ * lease another worker may have taken it and finished first (review #1). Returns false when the result was dropped.
+ */
 async function finish(db: Db, event: OutboxRow, result: DeliveryOutcome | null, error: string | null, now: Date) {
-  await db.transaction(async (tx) => {
-    if (result) {
+  return db.transaction(async (tx) => {
+    const held = and(eq(schema.outboxEvent.id, event.id), eq(schema.outboxEvent.status, 'sending'),
+      eq(schema.outboxEvent.attempts, event.attempts));
+    const dead = !result && event.attempts >= MAX_ATTEMPTS;
+    const updated = result
       // Track B answered, so delivery is over even when it said failed or conflict.
-      await tx.update(schema.outboxEvent).set({ status: 'delivered', deliveredAt: now, nextAttemptAt: null,
-        lastError: result.outcome === 'succeeded' ? null : `${result.outcome}: ${result.reason}` })
-        .where(eq(schema.outboxEvent.id, event.id));
-    } else {
-      const dead = event.attempts >= MAX_ATTEMPTS;
-      await tx.update(schema.outboxEvent).set({
+      ? await tx.update(schema.outboxEvent).set({ status: 'delivered', deliveredAt: now, nextAttemptAt: null,
+        lastError: result.outcome === 'succeeded' ? null : `${result.outcome}: ${result.reason}` }).where(held).returning()
+      : await tx.update(schema.outboxEvent).set({
         status: dead ? 'dead' : 'failed', lastError: error,
         nextAttemptAt: dead ? null : new Date(now.getTime() + outboxRule.retryDelaysMin[event.attempts - 1] * MIN),
-      }).where(eq(schema.outboxEvent.id, event.id));
-    }
-    if (event.eventType === 'routine_approval_requested') await applyApproval(tx, event, result, now);
+      }).where(held).returning();
+    if (!updated.length) return false;
+    if (event.eventType === 'routine_approval_requested') await applyApproval(tx, event, result, dead, now);
+    return true;
   });
 }
 
@@ -110,9 +126,16 @@ export async function deliverDue(db: Db, client: AutomationClient, clock: Clock,
     } catch (e) {
       error = e instanceof Error ? e.message : 'no answer from track B';
     }
-    await finish(db, event, result, error, clock.now());
+    // One event that cannot be recorded does not stop the rest of the batch (review #1).
+    let recorded: boolean | 'error' = false;
+    try {
+      recorded = await finish(db, event, result, error, clock.now());
+    } catch (e) {
+      recorded = 'error';
+      error = e instanceof Error ? e.message : 'could not record the result';
+    }
     results.push({ eventId: event.id, eventType: event.eventType, attempts: event.attempts,
-      outcome: result?.outcome ?? 'no_answer', error });
+      outcome: recorded === 'error' ? 'record_failed' : recorded ? result?.outcome ?? 'no_answer' : 'taken_over', error });
   }
   return results;
 }

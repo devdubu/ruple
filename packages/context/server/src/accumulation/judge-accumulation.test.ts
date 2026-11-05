@@ -105,3 +105,24 @@ describe('maintenance (D12)', () => {
     expect(sparse.evidenceIds).toEqual(['o0', 'o4']);
   });
 });
+
+describe('review fixes: judgment uses only what happened before now', () => {
+  it('maintenance ignores a later visit, answer and odometer reading (review #4)', () => {
+    const shop: PlaceInput = { placeId: 'shop', name: '합성 정비소', category: 'maintenance', sensitive: false,
+      learningExcluded: false, registered: false, registeredSlot: null };
+    const first: VisitInput = { visitId: 'v-first', placeId: 'shop', arrivedAt: at('2026-05-09', '10:20'),
+      departedAt: at('2026-05-09', '11:30'), synthetic: true };
+    const later: VisitInput = { visitId: 'v-later', placeId: 'shop', arrivedAt: at('2026-11-10', '10:00'),
+      departedAt: at('2026-11-10', '11:00'), synthetic: true };
+    const [d] = judgeAccumulation({
+      now, places: [shop], visits: [first, later],
+      answers: [{ evidenceId: 'a1', visitId: 'v-first', item: 'engine_oil', synthetic: true },
+        { evidenceId: 'a2', visitId: 'v-later', item: 'engine_oil', synthetic: true }],
+      odometer: [{ evidenceId: 'o1', at: at('2026-05-09', '10:20'), km: 31_840.5, synthetic: true },
+        { evidenceId: 'o2', at: at('2026-10-31', '18:40'), km: 39_140.3, synthetic: true },
+        { evidenceId: 'o3', at: at('2026-11-10', '10:00'), km: 39_520, synthetic: true }],
+    }) as MaintenanceDecision[];
+    expect(d.visitId).toBe('v-first');
+    expect(d.latestOdometer?.evidenceId).toBe('o2');
+  });
+});

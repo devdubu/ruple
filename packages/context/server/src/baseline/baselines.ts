@@ -1,10 +1,10 @@
 // Baselines of approved accumulation and maintenance routines (accumulation_baseline, design D6 and decision B4).
 // Track A keeps them and tells track B on every change; track B uses next_due_at as is.
-import { and, desc, eq, gt, isNotNull, lte } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, lte } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
 import { readAccumulationInput } from '../accumulation/accumulation-store';
-import { accumulationRule, judgeMaintenance } from '../accumulation/judge-accumulation';
+import { bundleVisits, judgeMaintenance, type VisitInput } from '../accumulation/judge-accumulation';
 import { enqueue, payloadSchemas } from '../outbox/events';
 import { approvedCondition, type Modification, type ProposalCondition } from '../proposal/conditions';
 import type { DataMode, Db } from '../runtime-types';
@@ -47,18 +47,33 @@ export async function createBaseline(tx: Db, proposal: ProposalRow, response: Re
   return row.id;
 }
 
+/**
+ * Visit bundles at the baseline's place from the baseline visit up to now, with the same 3-day chaining as the
+ * judgment (bundleVisits). Returns the bundle holding the baseline and the latest bundle (review #3).
+ */
+async function bundlesSinceBaseline(db: Db, baseline: BaselineRow, now: Date) {
+  const rows = await db.select().from(schema.placeVisit)
+    .where(and(eq(schema.placeVisit.subjectRef, baseline.subjectRef), eq(schema.placeVisit.dataMode, baseline.dataMode),
+      eq(schema.placeVisit.placeId, baseline.placeId), gte(schema.placeVisit.arrivedAt, baseline.baselineAt),
+      lte(schema.placeVisit.arrivedAt, now)));
+  const baselineKey = baseline.baselineVisitId ?? 'baseline';
+  const visits: VisitInput[] = [
+    { visitId: baselineKey, placeId: baseline.placeId, arrivedAt: baseline.baselineAt, departedAt: null, synthetic: false },
+    ...rows.filter((v) => v.id !== baselineKey).map((v) => ({ visitId: v.id, placeId: v.placeId, arrivedAt: v.arrivedAt,
+      departedAt: v.departedAt, synthetic: v.includesSynthetic })),
+  ];
+  const bundles = bundleVisits(visits);
+  return { inBaselineBundle: new Set(bundles[0].map((v) => v.visitId)), latest: bundles[bundles.length - 1] };
+}
+
 /** New baseline visit for one baseline, or null when nothing newer counts (B4). */
 async function newerBaseline(db: Db, baseline: BaselineRow, now: Date) {
-  // Visits within 3 days of the baseline visit belong to the same bundle (overnight stays).
-  const after = new Date(baseline.baselineAt.getTime() + accumulationRule.sameVisitDays * DAY);
+  const { inBaselineBundle, latest } = await bundlesSinceBaseline(db, baseline, now);
   if (baseline.item === 'visit') {
-    const [visit] = await db.select().from(schema.placeVisit)
-      .where(and(eq(schema.placeVisit.subjectRef, baseline.subjectRef), eq(schema.placeVisit.dataMode, baseline.dataMode),
-        eq(schema.placeVisit.placeId, baseline.placeId), gt(schema.placeVisit.arrivedAt, after),
-        lte(schema.placeVisit.arrivedAt, now)))
-      .orderBy(desc(schema.placeVisit.arrivedAt)).limit(1);
-    if (!visit) return null;
-    return { visitId: visit.id, baselineAt: visit.arrivedAt, baselineOdometerKm: null,
+    // The first visit of the latest bundle, as in the judgment's lastVisitId.
+    const visit = latest[0];
+    if (inBaselineBundle.has(visit.visitId)) return null;
+    return { visitId: visit.visitId, baselineAt: visit.arrivedAt, baselineOdometerKm: null,
       nextDueAt: baseline.thresholdDays ? new Date(visit.arrivedAt.getTime() + baseline.thresholdDays * DAY) : null };
   }
   // Maintenance resets only with a newer visit that has an answer for the same item (D12: a shop visit alone does
@@ -66,8 +81,8 @@ async function newerBaseline(db: Db, baseline: BaselineRow, now: Date) {
   const input = await readAccumulationInput(db, baseline.subjectRef, baseline.dataMode as DataMode, now);
   const place = input.places.find((p) => p.placeId === baseline.placeId);
   const decision = place ? judgeMaintenance(input, place) : null;
-  if (!decision || decision.item !== baseline.item || decision.visitId === baseline.baselineVisitId
-    || decision.baselineAt <= after) return null;
+  if (!decision || decision.item !== baseline.item || inBaselineBundle.has(decision.visitId)
+    || decision.baselineAt <= baseline.baselineAt) return null;
   return { visitId: decision.visitId, baselineAt: decision.baselineAt,
     baselineOdometerKm: decision.baselineOdometer?.km ?? null, nextDueAt: decision.nextDueAt };
 }

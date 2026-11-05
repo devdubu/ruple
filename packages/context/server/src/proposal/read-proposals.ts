@@ -1,5 +1,5 @@
 // Follows contracts/drafts/context-routine-proposal 0.2.0 (unreviewed draft).
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { commuteRule } from '../commute/judge-commute';
 import { ContextError, type Db } from '../runtime-types';
@@ -149,14 +149,18 @@ async function toView(db: Db, row: ProposalRow): Promise<ProposalView> {
 /**
  * Lists the subject's proposals (latest version each), by default only those still waiting for an answer.
  * A proposal whose approval is being registered (pending, unknown) stays `proposed` but cannot be answered again,
- * so it is left out of the `proposed` list. With `now`, proposals hidden by "not this time" (M7) are left out too.
+ * so it is left out of the `proposed` list, unless that request got no answer after every retry. With `now`, proposals hidden by "not this time" (M7) are left out too.
  */
 export async function listProposals(db: Db, subjectRef: string, status: ProposalStatus = 'proposed', now?: Date) {
-  const inFlight = await db.select({ proposalId: schema.proposalResponse.proposalId, version: schema.proposalResponse.version })
+  const inFlight = await db.select({ proposalId: schema.proposalResponse.proposalId, version: schema.proposalResponse.version,
+    eventStatus: schema.outboxEvent.status })
     .from(schema.proposalResponse)
+    // approval_request_ref is text; compare the event's uuid as text.
+      .leftJoin(schema.outboxEvent, eq(sql`${schema.outboxEvent.id}::text`, schema.proposalResponse.approvalRequestRef))
     .where(and(eq(schema.proposalResponse.subjectRef, subjectRef),
       inArray(schema.proposalResponse.approvalState, ['pending', 'unknown'])));
-  const busy = new Set(inFlight.map((r) => `${r.proposalId}:${r.version}`));
+  // A request that got no answer after every retry no longer blocks the card: the user may approve again (R1).
+  const busy = new Set(inFlight.filter((r) => r.eventStatus !== 'dead').map((r) => `${r.proposalId}:${r.version}`));
   const waiting = status === 'proposed';
   const rows = (await latestRows(db, subjectRef))
     .filter((r) => r.status === status)

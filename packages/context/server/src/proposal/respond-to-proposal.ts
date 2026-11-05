@@ -1,6 +1,6 @@
 // Follows contracts/drafts/context-proposal-response (unreviewed draft).
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { conditionForB, enqueue, payloadSchemas, placeCopy } from '../outbox/events';
 import { type Clock, ContextError, type DataMode, type Db, type Principal, requestDigest } from '../runtime-types';
@@ -119,10 +119,18 @@ export async function respondToProposal(
     if (!latest) throw new ContextError('NOT_FOUND', 'proposal not found');
     if (request.version !== latest.version) throw new ContextError('CONFLICT', 'proposal has a newer version');
     if (latest.status !== 'proposed') throw new ContextError('CONFLICT', 'proposal is no longer waiting for an answer');
-    const [inFlight] = await tx.select({ id: schema.proposalResponse.id }).from(schema.proposalResponse)
+    const inFlight = await tx.select({ response: schema.proposalResponse, event: schema.outboxEvent })
+      .from(schema.proposalResponse)
+      // approval_request_ref is text; compare the event's uuid as text.
+      .leftJoin(schema.outboxEvent, eq(sql`${schema.outboxEvent.id}::text`, schema.proposalResponse.approvalRequestRef))
       .where(and(eq(schema.proposalResponse.proposalId, proposalId), eq(schema.proposalResponse.version, latest.version),
         inArray(schema.proposalResponse.approvalState, ['pending', 'unknown'])));
-    if (inFlight) throw new ContextError('CONFLICT', 'an approval for this proposal is still being processed');
+    // R1: a request that got no answer after every retry may be approved again. The same request (same commandRef)
+    // is sent again, so a routine track B may already have registered is not created twice.
+    const stuck = inFlight.find((r) => r.event?.status === 'dead');
+    if (inFlight.length && !stuck) {
+      throw new ContextError('CONFLICT', 'an approval for this proposal is still being processed');
+    }
 
     const condition = latest.estimatedCondition as ProposalCondition;
     const modified = request.response === 'approved_modified';
@@ -136,6 +144,23 @@ export async function respondToProposal(
     const respondedAt = clock.now();
     const approval = isApproval(request.response);
     const responseId = randomUUID();
+    if (stuck) {
+      const sameContent = request.response === stuck.response.response
+        && JSON.stringify(change ?? null) === JSON.stringify(stuck.response.modification ?? null);
+      if (!sameContent) {
+        throw new ContextError('CONFLICT', 'the earlier approval is unresolved; approve again with the same content');
+      }
+      const event = stuck.event as typeof schema.outboxEvent.$inferSelect;
+      await tx.update(schema.outboxEvent).set({ status: 'pending', attempts: 0, nextAttemptAt: respondedAt })
+        .where(eq(schema.outboxEvent.id, event.id));
+      const [row] = await tx.insert(schema.proposalResponse).values({
+        id: responseId, subjectRef, proposalId, version: latest.version, response: request.response,
+        modification: change ?? null, commandRef: request.commandId, requestDigest: digest,
+        deviceRef: principal.deviceId ?? null, respondedAt, approvalRequestRef: event.id,
+        approvalState: 'pending', approvalStateAt: respondedAt,
+      }).returning();
+      return toResult(row, latest.status);
+    }
     // Approval asks track B to register the routine through the outbox, in this same transaction (M3).
     const approvalRequestRef = approval ? await enqueue(tx, {
       subjectRef, dataMode: latest.dataMode as DataMode, eventType: 'routine_approval_requested',
