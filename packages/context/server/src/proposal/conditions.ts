@@ -1,0 +1,60 @@
+// Shapes of routine_proposal.estimated_condition by routine kind, and the condition after the user's changes.
+
+export interface CommuteCondition {
+  kind: 'commute';
+  weekdays: number[];
+  departure: string | null;
+  timeZone: 'Asia/Seoul';
+}
+
+export interface AccumulationCondition {
+  kind: 'accumulation';
+  /** Recorded interval; null on a registered place's ask card until the user picks one. */
+  intervalDays: number | null;
+  thresholdSource: 'history' | 'user' | null;
+  lastVisitId: string;
+  lastVisitAt: string;
+  nextDueAt: string | null;
+  visitCount: number;
+  intervalsDays: number[];
+  choicesDays: number[] | null;
+  timeZone: 'Asia/Seoul';
+}
+
+export interface MaintenanceCondition {
+  kind: 'maintenance';
+  item: 'engine_oil';
+  visitId: string;
+  baselineAt: string;
+  baselineOdometerKm: number | null;
+  kmSinceBaseline: number | null;
+  dailyKm: number | null;
+  thresholdKm: number;
+  thresholdMonths: number;
+  thresholdSource: 'official';
+  source: string;
+  dueByKmAt: string | null;
+  dueByTimeAt: string;
+  nextDueAt: string;
+  timeZone: 'Asia/Seoul';
+}
+
+export type ProposalCondition = CommuteCondition | AccumulationCondition | MaintenanceCondition;
+
+/** What the user may change when approving with changes. */
+export interface Modification { departureLocalTime?: string; weekdays?: number[]; intervalDays?: number }
+
+const DAY = 86_400_000;
+
+/** Condition as approved: the proposal's condition with the user's changes applied. */
+export function approvedCondition(condition: ProposalCondition, change: Modification | null): ProposalCondition {
+  if (condition.kind === 'commute') {
+    return { ...condition, departure: change?.departureLocalTime ?? condition.departure,
+      weekdays: change?.weekdays ?? condition.weekdays };
+  }
+  if (condition.kind === 'accumulation' && change?.intervalDays !== undefined) {
+    const nextDueAt = new Date(new Date(condition.lastVisitAt).getTime() + change.intervalDays * DAY).toISOString();
+    return { ...condition, intervalDays: change.intervalDays, thresholdSource: 'user', nextDueAt };
+  }
+  return condition;
+}

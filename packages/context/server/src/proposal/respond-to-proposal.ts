@@ -2,12 +2,14 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import * as schema from '../db/schema';
-import { type Clock, ContextError, type Db, type Principal, requestDigest } from '../runtime-types';
+import { enqueue, payloadSchemas, placeCopy } from '../outbox/events';
+import { type Clock, ContextError, type DataMode, type Db, type Principal, requestDigest } from '../runtime-types';
+import { approvedCondition, type Modification, type ProposalCondition } from './conditions';
+
+export type { Modification };
 
 type ResponseKind = 'approved' | 'approved_modified' | 'rejected' | 'postponed';
 type ApprovalState = 'pending' | 'succeeded' | 'failed' | 'conflict' | 'unknown';
-
-export interface Modification { departureLocalTime?: string; weekdays?: number[] }
 
 export interface ResponseRequest {
   commandId: string;
@@ -30,6 +32,48 @@ export interface ResponseResult {
 type ResponseRow = typeof schema.proposalResponse.$inferSelect;
 const isApproval = (response: string) => response === 'approved' || response === 'approved_modified';
 const sameWeekdays = (a: number[], b: number[]) => [...a].sort().join() === [...b].sort().join();
+const DAY = 86_400_000;
+/** M7: "not this time" hides the proposal for 30 days. */
+export const POSTPONE_DAYS = 30;
+/** Interval the user may pick on an ask card (D6 range). */
+const INTERVAL_RANGE = { min: 14, max: 365 } as const;
+
+/** Checks the change against the proposal's kind. Throws INVALID_REQUEST when it does not fit. */
+function checkChange(condition: ProposalCondition, response: ResponseKind, change: Modification | undefined) {
+  const invalid = (message: string) => new ContextError('INVALID_REQUEST', message);
+  if (condition.kind === 'commute') {
+    if (change?.intervalDays !== undefined) throw invalid('commute proposals have no interval');
+    // A confirm proposal has no time yet, so any approval must bring one.
+    if (isApproval(response) && condition.departure === null && !change?.departureLocalTime) {
+      throw invalid('confirm proposals need a departure time (approved_modified)');
+    }
+    if (change) {
+      const timeSame = change.departureLocalTime === undefined || change.departureLocalTime === condition.departure;
+      const daysSame = change.weekdays === undefined || sameWeekdays(change.weekdays, condition.weekdays);
+      if (timeSame && daysSame) throw invalid('modification does not change the proposal');
+    }
+    return;
+  }
+  if (change && (change.departureLocalTime !== undefined || change.weekdays !== undefined)) {
+    throw invalid('only commute proposals have a departure time and weekdays');
+  }
+  if (condition.kind === 'maintenance') {
+    // 1st prototype: the official threshold is approved as it is.
+    if (change) throw invalid('maintenance proposals are approved without changes');
+    return;
+  }
+  // An ask card without a recorded interval needs the user's choice.
+  if (isApproval(response) && condition.intervalDays === null && change?.intervalDays === undefined) {
+    throw invalid('ask proposals without a recorded interval need intervalDays (approved_modified)');
+  }
+  if (change) {
+    const days = change.intervalDays;
+    if (days === undefined || !Number.isInteger(days) || days < INTERVAL_RANGE.min || days > INTERVAL_RANGE.max) {
+      throw invalid(`intervalDays must be a whole number from ${INTERVAL_RANGE.min} to ${INTERVAL_RANGE.max}`);
+    }
+    if (days === condition.intervalDays) throw invalid('modification does not change the proposal');
+  }
+}
 
 function toResult(row: ResponseRow, proposalStatus: string): ResponseResult {
   return {
@@ -48,7 +92,8 @@ function toResult(row: ResponseRow, proposalStatus: string): ResponseResult {
 
 /**
  * Records the user's answer to the latest version of a proposal.
- * Approval only records `pending`: registering the routine belongs to track B (M3, 🚧 contract not drafted).
+ * Approval records `pending` and queues the registration request for track B (outbox, M3). Postponing hides the
+ * proposal for 30 days (M7).
  */
 export async function respondToProposal(
   db: Db, principal: Principal, proposalId: string, request: ResponseRequest, clock: Clock,
@@ -79,33 +124,44 @@ export async function respondToProposal(
         inArray(schema.proposalResponse.approvalState, ['pending', 'unknown'])));
     if (inFlight) throw new ContextError('CONFLICT', 'an approval for this proposal is still being processed');
 
-    const condition = latest.estimatedCondition as { weekdays: number[]; departure: string | null };
+    const condition = latest.estimatedCondition as ProposalCondition;
     const modified = request.response === 'approved_modified';
     // The schema already ties `modification` to approved_modified; repeat it here for callers that skip validation.
     if (modified !== (request.modification !== undefined)) {
       throw new ContextError('INVALID_REQUEST', 'modification is required for approved_modified and allowed only there');
     }
     const change = modified ? request.modification : undefined;
-    // A confirm proposal has no time yet, so any approval must bring one.
-    if (isApproval(request.response) && condition.departure === null && !change?.departureLocalTime) {
-      throw new ContextError('INVALID_REQUEST', 'confirm proposals need a departure time (approved_modified)');
-    }
-    if (change) {
-      const timeSame = change.departureLocalTime === undefined || change.departureLocalTime === condition.departure;
-      const daysSame = change.weekdays === undefined || sameWeekdays(change.weekdays, condition.weekdays);
-      if (timeSame && daysSame) throw new ContextError('INVALID_REQUEST', 'modification does not change the proposal');
-    }
+    checkChange(condition, request.response, change);
 
     const respondedAt = clock.now();
     const approval = isApproval(request.response);
+    const responseId = randomUUID();
+    // Approval asks track B to register the routine through the outbox, in this same transaction (M3).
+    const approvalRequestRef = approval ? await enqueue(tx, {
+      subjectRef, dataMode: latest.dataMode as DataMode, eventType: 'routine_approval_requested',
+      eventKey: `approval:${responseId}`, aggregateRef: responseId,
+      payload: {
+        schema: payloadSchemas.routine_approval_requested, commandRef: `approval:${responseId}`,
+        requestedAt: respondedAt.toISOString(), subjectRef, vehicleRef: latest.vehicleRef,
+        dataMode: latest.dataMode as DataMode,
+        proposal: { proposalId, version: latest.version, routineKind: latest.routineKind, mode: latest.mode, responseId,
+          response: request.response as 'approved' | 'approved_modified' },
+        place: await placeCopy(tx, latest.placeId), condition: approvedCondition(condition, change ?? null),
+        explanation: latest.explanation, includesSynthetic: latest.includesSynthetic,
+      },
+    }, respondedAt) : null;
     const [row] = await tx.insert(schema.proposalResponse).values({
-      id: randomUUID(), subjectRef, proposalId, version: latest.version, response: request.response,
+      id: responseId, subjectRef, proposalId, version: latest.version, response: request.response,
       modification: change ?? null, commandRef: request.commandId, requestDigest: digest,
-      deviceRef: principal.deviceId ?? null, respondedAt,
+      deviceRef: principal.deviceId ?? null, respondedAt, approvalRequestRef,
       approvalState: approval ? 'pending' : null, approvalStateAt: approval ? respondedAt : null,
     }).returning();
 
     let status = latest.status;
+    if (request.response === 'postponed') {
+      await tx.update(schema.routineProposal).set({ hiddenUntil: new Date(respondedAt.getTime() + POSTPONE_DAYS * DAY) })
+        .where(and(eq(schema.routineProposal.proposalId, proposalId), eq(schema.routineProposal.version, latest.version)));
+    }
     if (request.response === 'rejected') {
       await tx.update(schema.routineProposal).set({ status: 'rejected' })
         .where(and(eq(schema.routineProposal.proposalId, proposalId), eq(schema.routineProposal.version, latest.version)));

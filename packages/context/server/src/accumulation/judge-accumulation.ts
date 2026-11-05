@@ -91,6 +91,8 @@ export interface AccumulationDecision {
   thresholdSource: 'history' | null;
   firstVisitAt: Date;
   lastVisitAt: Date;
+  /** First visit of the latest bundle: the baseline visit once approved. */
+  lastVisitId: string;
   nextDueAt: Date | null;
   includesSynthetic: boolean;
 }
@@ -167,7 +169,7 @@ export function judgeLongCycle(place: PlaceInput, visits: VisitInput[]): Accumul
   const base = {
     routineKind: 'accumulation' as const, placeId: place.placeId, placeName: place.name, registered: place.registered,
     visitIds: visits.map((v) => v.visitId), visitCount: bundles.length, intervalsDays: intervals,
-    firstVisitAt: arrivals[0], lastVisitAt,
+    firstVisitAt: arrivals[0], lastVisitAt, lastVisitId: bundles[bundles.length - 1][0].visitId,
     includesSynthetic: visits.some((v) => v.synthetic),
   };
 

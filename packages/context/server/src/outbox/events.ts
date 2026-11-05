@@ -1,0 +1,73 @@
+// Events track A sends to track B (outbox_event). Payload shapes are track A's proposal to track B (B1, 🚧 not yet
+// confirmed by track B). Each event is written in the same transaction as the change that caused it (M3).
+import { eq } from 'drizzle-orm';
+import * as schema from '../db/schema';
+import { stableId } from '../ids';
+import type { ProposalCondition } from '../proposal/conditions';
+import type { DataMode, Db } from '../runtime-types';
+
+export const payloadSchemas = {
+  routine_approval_requested: 'ruple.context.routine-approval-request/0.1-draft',
+  baseline_updated: 'ruple.context.baseline-updated/0.1-draft',
+} as const;
+export type OutboxEventType = keyof typeof payloadSchemas;
+
+export interface ApprovalRequestPayload {
+  schema: (typeof payloadSchemas)['routine_approval_requested'];
+  /** Track B's duplicate-prevention key; the same key must give the first result again. */
+  commandRef: string;
+  requestedAt: string;
+  subjectRef: string;
+  vehicleRef: string | null;
+  dataMode: DataMode;
+  proposal: { proposalId: string; version: number; routineKind: string; mode: string; responseId: string;
+    response: 'approved' | 'approved_modified' };
+  /** Copy of the place: track B keeps its own copy when it registers the routine. */
+  place: { placeId: string; name: string | null; address: string | null; latitude: number | null;
+    longitude: number | null; poiId: string | null; poiSubId: string | null; poiProvider: string | null } | null;
+  condition: ProposalCondition;
+  explanation: string | null;
+  includesSynthetic: boolean;
+}
+
+export interface BaselineUpdatedPayload {
+  schema: (typeof payloadSchemas)['baseline_updated'];
+  commandRef: string;
+  updatedAt: string;
+  subjectRef: string;
+  dataMode: DataMode;
+  routineRef: string;
+  routineVersion: string;
+  item: string;
+  placeId: string;
+  baselineAt: string;
+  baselineOdometerKm: number | null;
+  thresholdDays: number | null;
+  thresholdKm: number | null;
+  thresholdSource: string;
+  /** Track B uses this as is and does not recompute it. */
+  nextDueAt: string | null;
+  reason: 'new_visit';
+}
+
+export type OutboxPayload = ApprovalRequestPayload | BaselineUpdatedPayload;
+
+/** Writes one event. The same event key is written once; returns the event ID. */
+export async function enqueue(tx: Db, event: {
+  subjectRef: string; dataMode: DataMode; eventType: OutboxEventType; eventKey: string; aggregateRef: string;
+  payload: OutboxPayload;
+}, now: Date): Promise<string> {
+  const id = stableId(`outbox:${event.eventKey}`);
+  await tx.insert(schema.outboxEvent).values({
+    id, ...event, target: 'automation', status: 'pending', attempts: 0, nextAttemptAt: now, createdAt: now,
+  }).onConflictDoNothing();
+  return id;
+}
+
+export async function placeCopy(tx: Db, placeId: string | null): Promise<ApprovalRequestPayload['place']> {
+  if (!placeId) return null;
+  const [p] = await tx.select().from(schema.place).where(eq(schema.place.id, placeId));
+  if (!p) return null;
+  return { placeId: p.id, name: p.name, address: p.address, latitude: p.latitude, longitude: p.longitude,
+    poiId: p.poiId, poiSubId: p.poiSubId, poiProvider: p.poiProvider };
+}

@@ -124,7 +124,7 @@ export function proposalIdFor(subjectRef: string, decision: Decision) {
 function condition(decision: Decision) {
   if (decision.routineKind === 'maintenance') {
     return {
-      kind: 'maintenance', item: decision.item, baselineAt: decision.baselineAt.toISOString(),
+      kind: 'maintenance', item: decision.item, visitId: decision.visitId, baselineAt: decision.baselineAt.toISOString(),
       baselineOdometerKm: decision.baselineOdometer?.km ?? null, kmSinceBaseline: decision.kmSinceBaseline,
       dailyKm: decision.dailyKm, thresholdKm: decision.thresholdKm, thresholdMonths: decision.thresholdMonths,
       thresholdSource: decision.thresholdSource, source: decision.source,
@@ -134,7 +134,7 @@ function condition(decision: Decision) {
   }
   return {
     kind: 'accumulation', intervalDays: decision.recordedIntervalDays, thresholdSource: decision.thresholdSource,
-    lastVisitAt: decision.lastVisitAt.toISOString(), nextDueAt: decision.nextDueAt?.toISOString() ?? null,
+    lastVisitId: decision.lastVisitId, lastVisitAt: decision.lastVisitAt.toISOString(), nextDueAt: decision.nextDueAt?.toISOString() ?? null,
     visitCount: decision.visitCount, intervalsDays: decision.intervalsDays,
     choicesDays: decision.mode === 'ask' ? accumulationRule.askChoicesDays : null, timeZone: TIME_ZONE,
   };

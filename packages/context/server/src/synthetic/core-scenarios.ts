@@ -216,6 +216,9 @@ export const maintenanceScenario = {
   ],
   /** Answer given after the visit; loaded with visit judgment because it points at the place_visit. */
   maintenanceAnswer: 'engine_oil',
+  /** S7 (B5): the next shop visit after the routine was approved, again answered "engine oil". */
+  revisit: { date: '2026-11-10', enter: '10:00', exit: '11:00', km: 39_520.0 },
+  revisitJudgedAt: '2026-11-11T00:00:00+09:00',
 } as const;
 
 export function buildMaintenanceScenario(): ScenarioRows {
@@ -260,11 +263,12 @@ export function buildCancelledRouteScenario(): ScenarioRows {
  * S4's answer after the shop visit: "engine oil" was serviced. It points at the judged visit, so it is built from
  * the visit ID once visit judgment has run (see load-scenario-answers.ts).
  */
-export function buildMaintenanceAnswer(visitId: string): ScenarioRows {
+export function buildMaintenanceAnswer(visitId: string, which: 'first' | 'revisit' = 'first'): ScenarioRows {
   const s = maintenanceScenario;
   const b = new Scenario(s.ref, s.subjectRef);
-  const id = b.id('evidence:answer:maintenance-item');
-  const at = seoulTime(s.visit.date, s.visit.exit, 15);
+  const id = b.id(which === 'first' ? 'evidence:answer:maintenance-item' : 'evidence:answer:maintenance-item:revisit');
+  const visit = which === 'first' ? s.visit : s.revisit;
+  const at = seoulTime(visit.date, visit.exit, 15);
   b.rows.evidence.push({
     id, subjectRef: s.subjectRef, ...SYNTHETIC, vehicleRef: `${s.subjectRef}-vehicle`, usageScope: 'allowed',
     scenarioRef: s.ref, deviceRef: `${s.subjectRef}-car-app`, kind: 'user_declaration', source: 'user',
@@ -274,6 +278,17 @@ export function buildMaintenanceAnswer(visitId: string): ScenarioRows {
   b.rows.userDeclarations.push({
     evidenceId: id, declarationKey: 'maintenance_item_done', valueText: s.maintenanceAnswer, placeVisitId: visitId,
   });
+  return b.rows;
+}
+
+/** S7: zone entry and exit at the same shop, with the odometer at arrival. Loaded after S4 is approved. */
+export function buildMaintenanceRevisit(): ScenarioRows {
+  const s = maintenanceScenario;
+  const b = new Scenario(s.ref, s.subjectRef);
+  const placeId = b.id(`place:${s.place.key}`);
+  const geofenceId = b.id(`geofence:${s.place.key}`);
+  b.visit(s.revisit, placeId, geofenceId);
+  b.odometer(s.revisit.date, seoulTime(s.revisit.date, s.revisit.enter), s.revisit.km);
   return b.rows;
 }
 
