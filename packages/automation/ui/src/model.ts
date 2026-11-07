@@ -1,0 +1,169 @@
+// 화면이 쓰는 루틴·제안 모양. 루틴은 contracts/drafts/automation-routines, 제안은 트랙 A의 context-routine-proposal 초안을 따른다.
+// 저장소가 mock이든 API든 화면은 이 모양만 본다.
+
+export interface Place {
+  poiId: string;
+  name: string;
+  address: string;
+  category?: 'HOME' | 'OFFICE' | 'OTHER';
+  latitude?: number;
+  longitude?: number;
+}
+export interface StateTarget { subject: string }
+export type RoutineTarget = Place | StateTarget;
+export const isPlace = (target: RoutineTarget): target is Place => 'poiId' in target;
+
+/** days는 ISO 요일(1=월 … 7=일). 서버·트랙 A 제안과 같은 표기. */
+export interface WeeklySchedule { type: 'weekly'; days: number[]; time: string; tz: string }
+export interface IntervalSchedule { type: 'interval'; every: { months?: number; days?: number }; anchor: string; time: string; tz: string }
+export interface OnceSchedule { type: 'once'; at: string }
+export interface StateSchedule { type: 'state'; when: Record<string, unknown> }
+export type Schedule = WeeklySchedule | IntervalSchedule | OnceSchedule | StateSchedule;
+
+export type RoutineAction = { type: 'navigate' } | { type: 'notify'; message?: string };
+
+export interface Routine {
+  id: string;
+  name: string;
+  kind: 'movement' | 'state';
+  status: 'active' | 'inactive';
+  source: 'proposal' | 'manual';
+  version: number;
+  target: RoutineTarget;
+  schedule: Schedule;
+  action: RoutineAction;
+  /** 다음 예정 시각(UTC ISO). 꺼져 있거나 남은 회차가 없으면 null */
+  nextRunAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 추가·수정 폼의 입력. 폰 화면이 만들 수 있는 루틴은 주간 반복 이동형뿐이다. 🚧 상태형·주기형 입력 화면은 범위 밖 */
+export interface RoutineDraft { name: string; place: Place; days: number[]; time: string }
+export const isEditable = (routine: Routine): boolean => routine.kind === 'movement' && routine.schedule.type === 'weekly' && isPlace(routine.target);
+
+// 트랙 A 제안. 장소에 주소·poiId가 없고(등록 장소 ID만), 승인 결과의 루틴 등록은 트랙 A가 서버 간 호출로 한다.
+export type ProposalStatus = 'proposed' | 'approved' | 'rejected' | 'superseded' | 'withdrawn';
+export type RegisteredCategory = 'HOME' | 'OFFICE' | 'EV_CHARGING_STATION' | 'DEFAULT' | null;
+export interface Proposal {
+  proposalId: string;
+  version: number;
+  routineKind: 'commute';
+  /** timed: 시각까지 제안. confirm: 등록 장소만 있어 사용자가 시각을 정해야 함 */
+  mode: 'timed' | 'confirm';
+  status: ProposalStatus;
+  place: { placeId: string; name: string | null; registeredCategory: RegisteredCategory };
+  condition: { weekdays: number[]; departureLocalTime: string | null; timeZone: string };
+  checkItems: ('departure_time' | 'weekdays')[];
+  basis: {
+    registered: boolean; observedDays: number; matchedDays: number; windowStart: string; windowEnd: string;
+    confidence: 'frequent' | 'sometimes' | null; evidenceCount: { primary: number; supporting: number };
+  };
+  explanation: { text: string; source: 'template' | 'ai' };
+  includesSynthetic: boolean;
+  dataMode: 'test' | 'real';
+  createdAt: string;
+}
+export type ProposalResponseKind = 'approved' | 'approved_modified' | 'rejected' | 'postponed';
+export interface ProposalModification { departureLocalTime?: string; weekdays?: number[] }
+export interface ProposalResult {
+  responseId: string;
+  proposalId: string;
+  version: number;
+  response: ProposalResponseKind;
+  modification: ProposalModification | null;
+  respondedAt: string;
+  proposalStatus: ProposalStatus;
+  /** 승인 뒤 트랙 B 루틴 등록 상태. pending이면 아직 루틴 목록에 없을 수 있다. 거절·나중에는 null */
+  approval: { state: 'pending' | 'succeeded' | 'failed' | 'conflict' | 'unknown'; updatedAt: string } | null;
+}
+
+export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+/** ISO 요일 번호로 찾는 라벨. 0은 쓰지 않는다. */
+export const dayLabels = ['', '월', '화', '수', '목', '금', '토', '일'] as const;
+export const isoWeekday = (date: Date): number => (date.getDay() === 0 ? 7 : date.getDay());
+
+export function formatDays(days: readonly number[]): string {
+  const sorted = [...new Set(days)].sort((a, b) => a - b);
+  const key = sorted.join(',');
+  if (sorted.length === 7) return '매일';
+  if (key === '1,2,3,4,5') return '평일';
+  if (key === '6,7') return '주말';
+  return sorted.map((day) => dayLabels[day] ?? '?').join('·');
+}
+
+export function repeatLabel(schedule: Schedule): string {
+  switch (schedule.type) {
+    case 'weekly': return formatDays(schedule.days);
+    case 'interval': return schedule.every.months ? `${schedule.every.months}개월마다` : schedule.every.days ? `${schedule.every.days}일마다` : '주기적으로';
+    case 'once': return '한 번';
+    case 'state': return '차량 상태 조건';
+  }
+}
+
+export function scheduleTime(schedule: Schedule): string | null {
+  if (schedule.type === 'weekly' || schedule.type === 'interval') return schedule.time;
+  if (schedule.type === 'once') { const at = new Date(schedule.at); return `${pad2(at.getHours())}:${pad2(at.getMinutes())}`; }
+  return null;
+}
+
+export function formatSchedule(schedule: Schedule): string {
+  const time = scheduleTime(schedule);
+  return time ? `${repeatLabel(schedule)} ${time}` : repeatLabel(schedule);
+}
+
+export const pad2 = (n: number) => String(n).padStart(2, '0');
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  return `${date.getMonth() + 1}월 ${date.getDate()}일 (${dayLabels[isoWeekday(date)]}) ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+// 🚧 루틴 이름 규칙은 계약 미정. 기본값은 "{장소명}까지 길안내", 내비가 이름 없이 준 장소만 주소를 쓴다. 사용자가 바꿀 수 있다.
+export function routineName(place: Place): string {
+  return `${place.name.trim() || place.address}까지 길안내`;
+}
+
+// 집·회사처럼 이름을 붙여 저장한 장소만 이름으로 표시하고, 나머지는 주소로 표시한다. 상태형은 대상 이름 그대로.
+export function formatTarget(target: RoutineTarget): string {
+  if (!isPlace(target)) return target.subject;
+  return target.category === 'HOME' || target.category === 'OFFICE' ? target.name : target.address || target.name;
+}
+
+const categoryNames: Record<Exclude<RegisteredCategory, null>, string> = { HOME: '집', OFFICE: '회사', EV_CHARGING_STATION: '충전소', DEFAULT: '등록 장소' };
+export function proposalPlaceName(place: Proposal['place']): string {
+  return place.name?.trim() || (place.registeredCategory ? categoryNames[place.registeredCategory] : '장소');
+}
+export const proposalRoutineName = (proposal: Proposal) => `${proposalPlaceName(proposal.place)}까지 길안내`;
+
+/** 관측 구간을 주 단위로. 근거 한 줄에 쓴다. */
+export function basisLabel(basis: Proposal['basis']): string {
+  if (!basis.observedDays) return basis.registered ? '등록한 장소 기준' : '관측 기록 없음';
+  const weeks = Math.max(1, Math.round((Date.parse(basis.windowEnd) - Date.parse(basis.windowStart)) / 604800000));
+  return `최근 ${weeks}주, ${basis.observedDays}일 중 ${basis.matchedDays}일 일치`;
+}
+
+/** 화면 시간대. 🚧 사용자 설정이 생기면 그쪽을 따른다. 브라우저가 못 주면 Asia/Seoul */
+export function screenTimeZone(): string {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul'; } catch { return 'Asia/Seoul'; }
+}
+
+/** UUID v4. randomUUID가 없는 로컬 HTTP 화면에서도 돈다. */
+export function randomId(): string {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+/** 명령 중복 방지 키. 누를 때마다 새로 만든다. 🚧 같은 누름의 네트워크 재시도에서 키를 재사용하는 처리는 미정 */
+export const newCommandRef = (device: 'phone' | 'car') => `${device}-${randomId()}`;
+
+/** after 이후(미포함)에서 일정에 맞는 첫 실행 시각. 목업 저장소가 쓴다. 서버는 tz 기준으로 따로 계산한다. */
+export function nextRun(days: readonly number[], time: string, after = new Date()): string {
+  const [hours, minutes] = time.split(':').map(Number);
+  const next = new Date(after);
+  next.setHours(hours, minutes, 0, 0);
+  if (next.getTime() <= after.getTime()) next.setDate(next.getDate() + 1);
+  for (let i = 0; i < 7 && !days.includes(isoWeekday(next)); i += 1) next.setDate(next.getDate() + 1);
+  return next.toISOString();
+}

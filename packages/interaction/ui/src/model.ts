@@ -1,0 +1,107 @@
+// 화면이 쓰는 실행 건 모양. contracts/drafts/automation-executions 초안을 따른다. 저장소가 mock이든 API든 화면은 이 모양만 본다.
+
+// planned 예정 → due 판정 대상 → requested 차량 전달 대기 → accepted 차량 접수 → in_progress 길안내 중 → succeeded 길안내 종료
+// 그 밖에 snoozed 연기, failed 실패, unconfirmed 확인 안 됨, cancelled 취소, expired 만료. 길안내 종료는 도착이 아니다.
+export type ExecutionStatus =
+  'planned' | 'due' | 'snoozed' | 'requested' | 'accepted' | 'in_progress' | 'succeeded' | 'failed' | 'unconfirmed' | 'cancelled' | 'expired';
+
+export interface Place { poiId: string; name: string; address: string; category?: 'HOME' | 'OFFICE' | 'OTHER'; latitude?: number; longitude?: number }
+export type ExecutionTarget = Place | { subject: string };
+export const isPlace = (target: ExecutionTarget): target is Place => 'poiId' in target;
+export type ExecutionAction = { type: 'navigate' } | { type: 'notify'; message?: string };
+
+export interface TimelineEntry { status: ExecutionStatus; at: string; source: 'system' | 'user' | 'vehicle_report' | 'delivery_receipt' }
+
+/** 지금 이 사용자가 누를 수 있는 명령. 화면은 false인 버튼을 숨기고, 서버는 요청 때 다시 검사한다. */
+export interface AllowedCommands { snooze: boolean; cancel: boolean; retry: boolean; confirmNow: boolean }
+
+export interface Execution {
+  id: string;
+  routineId: string;
+  routineVersion: number;
+  /** 실행 당시 루틴 이름. 루틴을 지워도 남는다 */
+  routineName: string;
+  kind: 'movement' | 'state';
+  action: ExecutionAction;
+  target: ExecutionTarget;
+  dueAt: string;
+  status: ExecutionStatus;
+  attempt: number;
+  snoozedUntil: string | null;
+  snoozeCount: number;
+  expiresAt: string | null;
+  cancelReason: string | null;
+  lastError: string | null;
+  statusChangedAt: string;
+  allowed: AllowedCommands;
+  /** 전이 이력. 지난 실행 목록에서는 null */
+  timeline: TimelineEntry[] | null;
+}
+
+export interface ExecutionPage { items: Execution[]; nextCursor: string | null }
+export type ExecutionCommand = 'snooze' | 'confirm-now' | 'cancel' | 'retry';
+
+export const statusLabel: Record<ExecutionStatus, string> = {
+  planned: '예정', due: '예정', snoozed: '미룸', requested: '차량 전달 대기', accepted: '차량 접수', in_progress: '길안내 중',
+  succeeded: '길안내 종료', failed: '실패', unconfirmed: '확인 안 됨', cancelled: '취소', expired: '지남',
+};
+
+/** 차량에 요청한 뒤 끝나기 전. 차량 보고가 오면 상태가 넘어간다. */
+export const activeStatuses: readonly ExecutionStatus[] = ['requested', 'accepted', 'in_progress'];
+export const terminalStatuses: readonly ExecutionStatus[] = ['succeeded', 'failed', 'unconfirmed', 'cancelled', 'expired'];
+export const isActive = (execution: Execution) => activeStatuses.includes(execution.status);
+export const isTerminal = (execution: Execution) => terminalStatuses.includes(execution.status);
+/** 차량에 보여줄 길안내 건: 차량 전달 대기부터 안내 중까지. */
+export const isGuidancePrompt = (execution: Execution) => execution.action.type === 'navigate' && isActive(execution);
+/** 장주기 알림처럼 차량 동작 없이 알리는 건. 때가 됐고(due 이후) 아직 끝나지 않은 것만 알림 카드로 보인다. 미룬 건은 다시 때가 될 때까지 숨긴다. */
+export const isOpenAlert = (execution: Execution) => execution.action.type === 'notify'
+  && (execution.status === 'due' || activeStatuses.includes(execution.status));
+
+export const executionSteps: { status: ExecutionStatus; label: string; description: string }[] = [
+  { status: 'requested', label: '차량 전달 대기', description: '차량에 길안내 요청을 보냈어요.' },
+  { status: 'accepted', label: '차량 접수', description: '차량 앱이 요청을 받았어요.' },
+  { status: 'in_progress', label: '길안내 시작', description: '내비가 안내를 시작했어요.' },
+  { status: 'succeeded', label: '길안내 종료', description: '내비가 안내를 종료했어요.' },
+];
+
+/** 상태별 마지막 전이 시각. 타임라인 표시용 */
+export function reportedAt(execution: Execution): Partial<Record<ExecutionStatus, string>> {
+  const result: Partial<Record<ExecutionStatus, string>> = {};
+  for (const entry of execution.timeline ?? []) result[entry.status] = entry.at;
+  return result;
+}
+
+export const placeName = (execution: Execution) => (isPlace(execution.target) ? execution.target.name || execution.target.address : execution.target.subject);
+export const placeAddress = (execution: Execution) => (isPlace(execution.target) ? execution.target.address : '');
+export const alertTitle = (execution: Execution) => (execution.action.type === 'notify' && execution.action.message) || execution.routineName;
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+export function formatTime(iso: string): string {
+  const date = new Date(iso);
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+export function formatDate(iso: string): string {
+  const date = new Date(iso);
+  return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
+const dayLabels = ['일', '월', '화', '수', '목', '금', '토'];
+export function formatShortDate(iso: string): string {
+  const date = new Date(iso);
+  return `${date.getMonth() + 1}월 ${date.getDate()}일 (${dayLabels[date.getDay()]})`;
+}
+export const formatDateTime = (iso: string) => `${formatShortDate(iso)} ${formatTime(iso)}`;
+
+/** 화면 시간대. 오늘 목록의 "오늘"을 정한다. 🚧 사용자 설정이 생기면 그쪽을 따른다 */
+export function screenTimeZone(): string {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul'; } catch { return 'Asia/Seoul'; }
+}
+
+/** UUID v4. randomUUID가 없는 로컬 HTTP 화면에서도 돈다. 🚧 automation-ui와 같은 도우미. 공통으로 올릴지 진민과 상의 */
+export function randomId(): string {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+export const newCommandRef = (device: 'phone' | 'car') => `${device}-${randomId()}`;

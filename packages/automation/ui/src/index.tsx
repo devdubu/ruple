@@ -1,21 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { apiErrorDetails } from '@ruple/platform-client';
 import {
-  Button, Card, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState,
+  AsyncContent, Button, Card, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState,
   HomeCard, HomeHero, Input, PageHeading, ProposalIcon, RoutineIcon, useDeviceProfile, type FeatureEntry,
 } from '@ruple/presentation';
+import { proposalsKey, routinesKey, useAutomationSources, useCommandRunner, useProposals, useRoutines } from './data';
 import {
-  dayLabels, formatDateTime, formatPlace, formatSchedule, recentPlaces, routineName, savedPlaces,
-  type Routine, type RoutineProposal, type SamplePlace, type SampleSchedule,
-} from './sample-data';
-import { mockActions, useMockStore, type RoutineInput } from './store';
+  WEEKDAYS, basisLabel, dayLabels, formatDateTime, formatDays, formatSchedule, formatTarget, isEditable, isPlace, pad2, proposalRoutineName,
+  repeatLabel, routineName, scheduleTime, type Place, type Proposal, type ProposalModification, type ProposalResponseKind, type ProposalResult,
+  type Routine, type RoutineDraft,
+} from './model';
+import { clearNotice, useNotice } from './notice';
+import { recentPlaces, savedPlaces } from './sample-data';
 import { sampleTrip } from './sample-trip';
+
+export { AutomationSourcesProvider, mockSources, useAutomationSources, type DataSourceMode } from './data';
+export * from './model';
+export type { AutomationSources, ProposalSource, RoutineSource } from './sources';
 
 // 공통 모듈에 토스트가 없어 임시로 둔다. 🚧 공통으로 올릴지 진민과 상의.
 export function Toast() {
-  const { notice } = useMockStore();
+  const notice = useNotice();
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => mockActions.clearNotice(notice.id), 3000);
+    const timer = window.setTimeout(() => clearNotice(notice.id), 3000);
     return () => window.clearTimeout(timer);
   }, [notice]);
   if (!notice) return null;
@@ -24,19 +32,23 @@ export function Toast() {
   </div>;
 }
 
-// 홈 대표 카드. 목업 store에서 가장 가까운 예정 루틴을 읽는다. 경로는 합성 자료(sample-trip)라 "시험 자료"로 표시한다.
-// 🚧 실제 경로·거리·소요 시간은 루틴 계약과 경로 제공자가 정해진 뒤 조회로 바꾼다.
+// 홈 대표 카드. 켜진 루틴 중 다음 예정이 가장 가까운 것. 경로는 합성 자료(sample-trip)라 "시험 자료"로 표시한다.
+// 🚧 실제 경로·거리·소요 시간은 경로 제공자가 정해진 뒤 조회로 바꾼다.
 function NextTripHero() {
-  const { routines } = useMockStore();
-  const next = routines.filter((routine) => routine.status === 'active')
-    .sort((a, b) => new Date(a.nextRunAt).getTime() - new Date(b.nextRunAt).getTime())[0];
-  if (!next) {
+  const { data, isError } = useRoutines();
+  if (!data) {
+    return <HomeCard title="다음 이동" status={isError ? '연결 안 됨' : '확인 중'}
+      description={isError ? '루틴을 불러오지 못했어요. 루틴 관리에서 다시 시도해주세요.' : '루틴을 불러오고 있어요.'}
+      href="#/routines" actionLabel="루틴 관리 열기" />;
+  }
+  const next = data.filter((routine) => routine.status === 'active' && routine.nextRunAt)
+    .sort((a, b) => new Date(a.nextRunAt as string).getTime() - new Date(b.nextRunAt as string).getTime())[0];
+  if (!next?.nextRunAt) {
     return <HomeCard title="다음 이동" status="예정 없음" description="켜진 루틴이 없어요. 제안을 승인하거나 직접 추가해보세요."
       href="#/routines" actionLabel="루틴 관리 열기" />;
   }
   const at = new Date(next.nextRunAt);
-  // HomeHero의 요일 표시는 월요일부터, 목업 일정은 일요일(0)부터 센다.
-  const days = [1, 2, 3, 4, 5, 6, 0].map((day) => next.schedule.days.includes(day));
+  const days = WEEKDAYS.map((day) => next.schedule.type === 'weekly' && next.schedule.days.includes(day));
   return <HomeHero title="다음 이동" status="시험 자료" time={`${pad2(at.getHours())}:${pad2(at.getMinutes())}`}
     detail={`${formatDateTime(next.nextRunAt)} · ${next.name}`} days={days}
     route={sampleTrip.route} routeLabel="시험 자료 경로 지도" href="#/routines" actionLabel="루틴 관리 열기" />;
@@ -66,7 +78,6 @@ function PencilIcon({ className }: { className?: string }) {
   </svg>;
 }
 
-const repeatLabel = (schedule: SampleSchedule) => formatSchedule(schedule).replace(/ .*$/, '');
 // 공통 모듈에 스위치가 없어 임시로 둔다. 🚧 공통으로 올릴지 진민과 상의.
 function Switch({ checked, label, large, onChange }: { checked: boolean; label: string; large?: boolean; onChange: (next: boolean) => void }) {
   const track = large ? 'h-10 w-[4.25rem]' : 'h-7 w-12';
@@ -83,7 +94,6 @@ const labelClass = 'text-sm text-muted-foreground';
 const timeValid = (time: string) => /^\d{2}:\d{2}$/.test(time);
 
 const ROW = 44; // px. 작은 컨트롤 최소 높이와 같다.
-const pad2 = (n: number) => String(n).padStart(2, '0');
 export function formatClock(time: string): string {
   const [h, m] = time.split(':').map(Number);
   return `${h < 12 ? '오전' : '오후'} ${pad2(h % 12 === 0 ? 12 : h % 12)}:${pad2(m)}`;
@@ -165,50 +175,56 @@ function TimeField({ id, value, nested, onChange, className = '', ...props }: {
   </>;
 }
 
-export function ProposalCard({ proposal, onApprove, onReject }: {
-  proposal: RoutineProposal; onApprove: (proposal: RoutineProposal, time: string) => void; onReject: (id: string) => void;
-}) {
-  const [time, setTime] = useState(proposal.schedule.time);
+export type RespondToProposal = (proposal: Proposal, response: ProposalResponseKind, modification?: ProposalModification) => void;
+const DEFAULT_DEPARTURE = '08:00';
+
+// 트랙 A 제안 카드. 설명·근거 문장은 트랙 A가 준 것을 그대로 쓴다. confirm 모드(시각 없음)는 사용자가 시각을 정해야 승인할 수 있다.
+export function ProposalCard({ proposal, onRespond }: { proposal: Proposal; onRespond: RespondToProposal }) {
+  const proposed = proposal.condition.departureLocalTime;
+  const [time, setTime] = useState(proposed ?? DEFAULT_DEPARTURE);
   const [error, setError] = useState<string>();
-  const changed = time !== proposal.schedule.time;
-  const inputId = `${proposal.id}-time`;
-  return <Card data-testid="proposal-card" role="group" aria-labelledby={`${proposal.id}-title`}
+  const needsTime = proposed === null;
+  const changed = !needsTime && time !== proposed;
+  const inputId = `${proposal.proposalId}-time`;
+  const describedBy = error ? `${inputId}-error` : changed || needsTime ? `${inputId}-hint` : undefined;
+  return <Card data-testid="proposal-card" role="group" aria-labelledby={`${proposal.proposalId}-title`}
     className="grid gap-6 border-0 bg-primary p-6 text-primary-foreground">
     <div className="grid gap-2">
-      <h3 id={`${proposal.id}-title`} className="text-2xl leading-snug font-semibold tracking-tight">{routineName(proposal.place)}</h3>
-      <p className="text-sm leading-relaxed opacity-80">최근 평일 아침 이동 기록을 바탕으로 제안해요.</p>
+      <h3 id={`${proposal.proposalId}-title`} className="text-2xl leading-snug font-semibold tracking-tight">{proposalRoutineName(proposal)}</h3>
+      <p className="text-sm leading-relaxed opacity-80">{proposal.explanation.text}</p>
     </div>
     <form className="grid gap-6" noValidate onSubmit={(event) => {
       event.preventDefault();
       if (!timeValid(time)) { setError('시간을 다시 확인해주세요.'); return; }
       setError(undefined);
-      onApprove(proposal, time);
+      if (changed || needsTime) onRespond(proposal, 'approved_modified', { departureLocalTime: time });
+      else onRespond(proposal, 'approved');
     }}>
       <dl className={`${rowClass} items-center gap-y-3`}>
         <dt className="text-sm opacity-70">반복</dt>
-        <dd>{repeatLabel(proposal.schedule)}</dd>
+        <dd>{formatDays(proposal.condition.weekdays)}</dd>
         <dt className="text-sm opacity-70"><label htmlFor={inputId}>출발 예정</label></dt>
         <dd>
-          <TimeField id={inputId} value={time} aria-invalid={Boolean(error) || undefined}
-            aria-describedby={error ? `${inputId}-error` : changed ? `${inputId}-hint` : undefined}
+          <TimeField id={inputId} value={time} aria-invalid={Boolean(error) || undefined} aria-describedby={describedBy}
             className="border-transparent bg-primary-foreground text-foreground"
             onChange={(value) => { setTime(value); setError(undefined); }} />
         </dd>
         {error && <p id={`${inputId}-error`} role="alert" className="col-start-2 text-sm">{error}</p>}
-        {!error && changed && <p id={`${inputId}-hint`} className="col-start-2 text-sm opacity-70">{proposal.schedule.time}에서 바꿨어요.</p>}
-        {/* 🚧 근거 표시 여부는 찬호(트랙 A) 결정. 결정 전까지 유지. */}
+        {!error && needsTime && <p id={`${inputId}-hint`} className="col-start-2 text-sm opacity-70">출발 시각을 정해주세요.</p>}
+        {!error && changed && <p id={`${inputId}-hint`} className="col-start-2 text-sm opacity-70">{proposed}에서 바꿨어요.</p>}
         <dt className="text-sm opacity-70">근거</dt>
-        <dd>최근 {proposal.evidence.observedWeeks}주, 평일 {proposal.evidence.observedCount}회 이동</dd>
+        <dd>{basisLabel(proposal.basis)}</dd>
       </dl>
       <div className="grid grid-cols-2 gap-3">
-        <Button variant="secondary" className="bg-primary-pressed text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed" onClick={() => onReject(proposal.id)}>거절</Button>
+        <Button variant="secondary" className="bg-primary-pressed text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed" onClick={() => onRespond(proposal, 'rejected')}>거절</Button>
         <Button type="submit" variant="secondary">승인</Button>
       </div>
+      <Button variant="ghost" size="sm" className="-mt-3 justify-self-center text-primary-foreground/80 hover:text-primary-foreground" onClick={() => onRespond(proposal, 'postponed')}>나중에 다시 볼게요</Button>
     </form>
   </Card>;
 }
 
-const defaultInput = (): RoutineInput => ({ name: '', place: savedPlaces[0], schedule: { days: [1, 2, 3, 4, 5], time: '08:00' } });
+const defaultDraft = (): RoutineDraft => ({ name: '', place: savedPlaces[0], days: [1, 2, 3, 4, 5], time: '08:00' });
 
 function SearchIcon({ className }: { className?: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -223,7 +239,7 @@ function CheckIcon({ className }: { className?: string }) {
 }
 
 function PlaceList({ label, items, selected, onSelect }: {
-  label: string; items: SamplePlace[]; selected: SamplePlace; onSelect: (place: SamplePlace) => void;
+  label: string; items: Place[]; selected: Place; onSelect: (place: Place) => void;
 }) {
   if (items.length === 0) return null;
   return <div className="grid gap-1">
@@ -264,14 +280,14 @@ function useVisibleArea() {
   return area;
 }
 
-// 🚧 폰용 장소 검색 API가 없다. 검색은 즐겨찾기·최근 목적지 안에서만 거른다.
-function PlacePicker({ selected, onSelect, onClose }: { selected: SamplePlace; onSelect: (place: SamplePlace) => void; onClose: () => void }) {
+// 🚧 폰용 장소 검색 API가 없다. 검색은 즐겨찾기·최근 목적지 안에서만 거른다. 목록은 아직 샘플이다.
+function PlacePicker({ selected, onSelect, onClose }: { selected: Place; onSelect: (place: Place) => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
   // 고른 항목에 체크가 잠깐 보인 뒤 닫힌다.
-  const [chosen, setChosen] = useState<SamplePlace>();
+  const [chosen, setChosen] = useState<Place>();
   const closeTimer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-  const pick = (place: SamplePlace) => {
+  const pick = (place: Place) => {
     setChosen(place);
     window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => onSelect(place), 250);
@@ -279,7 +295,7 @@ function PlacePicker({ selected, onSelect, onClose }: { selected: SamplePlace; o
   const current = chosen ?? selected;
   const area = useVisibleArea();
   const term = query.trim();
-  const match = (place: SamplePlace) => !term || place.name.includes(term) || place.address.includes(term);
+  const match = (place: Place) => !term || place.name.includes(term) || place.address.includes(term);
   const saved = savedPlaces.filter(match);
   const recent = recentPlaces.filter(match);
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -303,15 +319,15 @@ function PlacePicker({ selected, onSelect, onClose }: { selected: SamplePlace; o
 
 // 추가·수정이 같이 쓰는 폼. 이름을 비우면 "{장소}까지 길안내"로 채운다.
 export function RoutineFormDialog({ title, submitLabel, initial, onClose, onSubmit }: {
-  title: string; submitLabel: string; initial?: RoutineInput; onClose: () => void; onSubmit: (input: RoutineInput) => void;
+  title: string; submitLabel: string; initial?: RoutineDraft; onClose: () => void; onSubmit: (draft: RoutineDraft) => void;
 }) {
   const [name, setName] = useState(initial?.name ?? '');
-  const [place, setPlace] = useState(initial?.place ?? defaultInput().place);
-  const [days, setDays] = useState(initial?.schedule.days ?? defaultInput().schedule.days);
-  const [time, setTime] = useState(initial?.schedule.time ?? defaultInput().schedule.time);
+  const [place, setPlace] = useState(initial?.place ?? defaultDraft().place);
+  const [days, setDays] = useState(initial?.days ?? defaultDraft().days);
+  const [time, setTime] = useState(initial?.time ?? defaultDraft().time);
   const [error, setError] = useState<string>();
   const [picking, setPicking] = useState(false);
-  const toggleDay = (day: number) => setDays((current) => (current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort()));
+  const toggleDay = (day: number) => setDays((current) => (current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort((a, b) => a - b)));
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent className="border-0 break-keep data-[theme=dark]:bg-background">
       <DialogTitle>{title}</DialogTitle>
@@ -319,7 +335,7 @@ export function RoutineFormDialog({ title, submitLabel, initial, onClose, onSubm
         event.preventDefault();
         if (days.length === 0) { setError('요일을 하나 이상 골라주세요.'); return; }
         if (!timeValid(time)) { setError('시간을 다시 확인해주세요.'); return; }
-        onSubmit({ name: name.trim() || routineName(place), place, schedule: { days, time } });
+        onSubmit({ name: name.trim() || routineName(place), place, days, time });
       }}>
         <div className="grid gap-2">
           <label htmlFor="routine-form-name" className={labelClass}>이름</label>
@@ -339,8 +355,8 @@ export function RoutineFormDialog({ title, submitLabel, initial, onClose, onSubm
         <fieldset className="grid gap-2">
           <legend className={labelClass}>반복</legend>
           <div className="grid grid-cols-7 gap-1">
-            {dayLabels.map((label, day) => <Button key={label} size="sm" variant={days.includes(day) ? 'primary' : 'secondary'}
-              aria-pressed={days.includes(day)} className="min-w-0 px-0" onClick={() => toggleDay(day)}>{label}</Button>)}
+            {WEEKDAYS.map((day) => <Button key={day} size="sm" variant={days.includes(day) ? 'primary' : 'secondary'}
+              aria-pressed={days.includes(day)} className="min-w-0 px-0" onClick={() => toggleDay(day)}>{dayLabels[day]}</Button>)}
           </div>
         </fieldset>
         <div className="grid gap-2">
@@ -358,138 +374,185 @@ export function RoutineFormDialog({ title, submitLabel, initial, onClose, onSubm
   </Dialog>;
 }
 
-export function RoutineRow({ routine, onEdit, onSkip, onToggle, onDelete }: {
-  routine: Routine; onEdit: (id: string, input: RoutineInput) => void; onSkip: (id: string) => void;
-  onToggle: (id: string) => void; onDelete: (id: string) => void;
-}) {
+export interface RoutineCommands {
+  create: (draft: RoutineDraft) => void;
+  edit: (routine: Routine, draft: RoutineDraft) => void;
+  skipNext: (routine: Routine) => void;
+  toggle: (routine: Routine) => void;
+  remove: (routine: Routine) => void;
+}
+
+function useRoutineCommands(): RoutineCommands {
+  const { routines } = useAutomationSources();
+  const run = useCommandRunner([routinesKey]);
+  return {
+    create: (draft) => { void run(() => routines.create(draft), (created) => `${created.name} 루틴을 추가했어요.`); },
+    edit: (routine, draft) => { void run(() => routines.update(routine.id, routine.version, draft), () => '루틴을 수정했어요.'); },
+    skipNext: (routine) => { void run(() => routines.skipNext(routine.id), (next) => `${next.name} 다음 실행을 한 번 건너뛰어요.`); },
+    toggle: (routine) => {
+      const active = routine.status !== 'active';
+      void run(() => routines.toggle(routine.id, routine.version, active), (next) => (next.status === 'active' ? `${next.name} 루틴을 켰어요.` : `${next.name} 루틴을 껐어요.`));
+    },
+    remove: (routine) => { void run(() => routines.remove(routine.id, routine.version), () => '루틴을 삭제했어요.'); },
+  };
+}
+
+const draftOf = (routine: Routine): RoutineDraft | undefined => (isEditable(routine) && isPlace(routine.target) && routine.schedule.type === 'weekly'
+  ? { name: routine.name, place: routine.target, days: routine.schedule.days, time: routine.schedule.time } : undefined);
+
+export function RoutineRow({ routine, commands }: { routine: Routine; commands: RoutineCommands }) {
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   const active = routine.status === 'active';
+  const draft = draftOf(routine);
+  const time = scheduleTime(routine.schedule);
   const iconButton = '-my-2 shrink-0 px-3';
   return <li data-testid="routine-card" data-status={routine.status}><Card className="grid gap-4 border-0 p-6">
     <div className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-3">
-        <Switch checked={active} label={`${routine.name} 켜기`} onChange={() => onToggle(routine.id)} />
+        <Switch checked={active} label={`${routine.name} 켜기`} onChange={() => commands.toggle(routine)} />
         <h3 className={`truncate text-xl font-semibold ${active ? '' : 'text-muted-foreground'}`}>{routine.name}</h3>
       </div>
       <div className="flex shrink-0 items-center">
-        <Button variant="ghost" size="sm" aria-label="수정" className={`${iconButton} text-muted-foreground`} onClick={() => setEditing(true)}>
+        {/* 🚧 상태형·주기형 루틴의 수정 화면은 범위 밖. 주간 반복 이동형만 고칠 수 있다. */}
+        {draft && <Button variant="ghost" size="sm" aria-label="수정" className={`${iconButton} text-muted-foreground`} onClick={() => setEditing(true)}>
           <PencilIcon className="size-5" />
-        </Button>
+        </Button>}
         <Button variant="ghost" size="sm" aria-label="삭제" className={`${iconButton} -mr-3 text-destructive hover:text-destructive`} onClick={() => setConfirming(true)}>
           <TrashIcon className="size-5" />
         </Button>
       </div>
     </div>
     <dl className={`${rowClass} items-center`}>
-      <dt className={labelClass}>목적지</dt><dd>{formatPlace(routine.place)}</dd>
+      <dt className={labelClass}>{routine.kind === 'movement' ? '목적지' : '대상'}</dt><dd>{formatTarget(routine.target)}</dd>
       <dt className={labelClass}>반복</dt><dd>{repeatLabel(routine.schedule)}</dd>
-      <dt className={labelClass}>출발 예정</dt><dd>{routine.schedule.time}</dd>
+      {time && <><dt className={labelClass}>{routine.action.type === 'navigate' ? '출발 예정' : '알림 시각'}</dt><dd>{time}</dd></>}
       <dt className={labelClass}>다음 실행</dt>
-      {active
+      {active && routine.nextRunAt
         ? <dd className="flex items-center justify-between gap-2">
           <span className="whitespace-nowrap">{formatDateTime(routine.nextRunAt)}</span>
-          <Button variant="ghost" size="sm" className="-my-2 -mr-2 min-h-0 shrink-0 px-2 py-1 text-xs font-medium text-muted-foreground" onClick={() => onSkip(routine.id)}>건너뛰기</Button>
+          <Button variant="ghost" size="sm" className="-my-2 -mr-2 min-h-0 shrink-0 px-2 py-1 text-xs font-medium text-muted-foreground" onClick={() => commands.skipNext(routine)}>건너뛰기</Button>
         </dd>
-        : <dd className="text-muted-foreground">꺼짐</dd>}
+        : <dd className="text-muted-foreground">{active ? '예정 없음' : '꺼짐'}</dd>}
     </dl>
-    {editing && <RoutineFormDialog title="루틴 수정" submitLabel="저장"
-      initial={{ name: routine.name, place: routine.place, schedule: routine.schedule }}
-      onClose={() => setEditing(false)} onSubmit={(input) => { onEdit(routine.id, input); setEditing(false); }} />}
+    {editing && draft && <RoutineFormDialog title="루틴 수정" submitLabel="저장" initial={draft}
+      onClose={() => setEditing(false)} onSubmit={(next) => { commands.edit(routine, next); setEditing(false); }} />}
     {confirming && <Dialog open onOpenChange={setConfirming}>
       <DialogContent className="border-0 break-keep data-[theme=dark]:bg-background">
         <DialogTitle>루틴을 삭제할까요?</DialogTitle>
         <DialogDescription>예정된 실행도 함께 취소돼요. 이미 시작된 길안내는 차량에서 끝내야 해요.</DialogDescription>
         <DialogFooter>
           <DialogClose asChild><Button variant="secondary">취소</Button></DialogClose>
-          <DialogClose asChild><Button variant="destructive" onClick={() => onDelete(routine.id)}>삭제</Button></DialogClose>
+          <DialogClose asChild><Button variant="destructive" onClick={() => commands.remove(routine)}>삭제</Button></DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>}
   </Card></li>;
 }
 
-// 차량에서는 시간 휠·장소 검색을 쓰지 않는다. 제안된 시간 그대로 승인하거나 거절만 한다. 🚧 제안 카드 자체는 M2(찬호) 담당, 참고용.
-function CarProposalCard({ proposal, onApprove, onReject }: {
-  proposal: RoutineProposal; onApprove: (proposal: RoutineProposal, time: string) => void; onReject: (id: string) => void;
-}) {
-  return <Card data-testid="proposal-card" role="group" aria-labelledby={`${proposal.id}-title`}
+// 차량에서는 시간 휠·장소 검색을 쓰지 않는다. 제안된 시간 그대로 승인하거나 거절만 한다. 시각이 없는 제안은 폰에서 정한다.
+function CarProposalCard({ proposal, onRespond }: { proposal: Proposal; onRespond: RespondToProposal }) {
+  const time = proposal.condition.departureLocalTime;
+  const danger = 'bg-primary-pressed text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed';
+  return <Card data-testid="proposal-card" role="group" aria-labelledby={`${proposal.proposalId}-title`}
     className="grid gap-10 border-0 bg-primary p-10 text-primary-foreground">
     <div className="grid gap-3">
-      <h2 id={`${proposal.id}-title`} className="text-4xl leading-tight font-semibold tracking-tight">{routineName(proposal.place)}</h2>
-      <p className="text-xl opacity-80">최근 평일 아침 이동 기록을 바탕으로 제안해요.</p>
+      <h2 id={`${proposal.proposalId}-title`} className="text-4xl leading-tight font-semibold tracking-tight">{proposalRoutineName(proposal)}</h2>
+      <p className="text-xl opacity-80">{proposal.explanation.text}</p>
     </div>
     <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-6 gap-y-3 text-xl">
-      <dt className="opacity-70">반복</dt><dd>{repeatLabel(proposal.schedule)}</dd>
-      <dt className="opacity-70">출발 예정</dt><dd>{formatClock(proposal.schedule.time)}</dd>
+      <dt className="opacity-70">반복</dt><dd>{formatDays(proposal.condition.weekdays)}</dd>
+      <dt className="opacity-70">출발 예정</dt><dd>{time ? formatClock(time) : '정하지 않음'}</dd>
     </dl>
     <div className="grid gap-4">
       <div className="grid max-w-2xl grid-cols-2 gap-6">
-        <Button size="lg" variant="secondary" className="bg-primary-pressed text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed" onClick={() => onReject(proposal.id)}>거절</Button>
-        <Button size="lg" variant="secondary" onClick={() => onApprove(proposal, proposal.schedule.time)}>승인</Button>
+        <Button size="lg" variant="secondary" className={danger} onClick={() => onRespond(proposal, 'rejected')}>거절</Button>
+        {time
+          ? <Button size="lg" variant="secondary" onClick={() => onRespond(proposal, 'approved')}>승인</Button>
+          : <Button size="lg" variant="secondary" className={danger} onClick={() => onRespond(proposal, 'postponed')}>나중에</Button>}
       </div>
-      <p className="text-lg opacity-70">시간을 바꾸려면 휴대폰에서 승인해주세요.</p>
+      <p className="text-lg opacity-70">{time ? '시간을 바꾸려면 휴대폰에서 승인해주세요.' : '출발 시각은 휴대폰에서 정해주세요.'}</p>
     </div>
   </Card>;
 }
 
 // 차량에서는 켜기·끄기와 건너뛰기만. 이름·목적지·시간 수정과 추가·삭제는 폰에서.
-function CarRoutineRow({ routine, onSkip, onToggle }: { routine: Routine; onSkip: (id: string) => void; onToggle: (id: string) => void }) {
+function CarRoutineRow({ routine, commands }: { routine: Routine; commands: RoutineCommands }) {
   const active = routine.status === 'active';
   return <li data-testid="routine-card" data-status={routine.status}>
     <Card className="flex items-center gap-8 border-0 p-8">
-      <Switch large checked={active} label={`${routine.name} 켜기`} onChange={() => onToggle(routine.id)} />
+      <Switch large checked={active} label={`${routine.name} 켜기`} onChange={() => commands.toggle(routine)} />
       <div className="grid min-w-0 flex-1 gap-1">
         <h3 className={`truncate text-2xl font-semibold ${active ? '' : 'text-muted-foreground'}`}>{routine.name}</h3>
         <p className="truncate text-xl text-muted-foreground tabular-nums">
-          {formatSchedule(routine.schedule)} · {active ? `다음 ${formatDateTime(routine.nextRunAt)}` : '꺼짐'}
+          {formatSchedule(routine.schedule)} · {active ? (routine.nextRunAt ? `다음 ${formatDateTime(routine.nextRunAt)}` : '예정 없음') : '꺼짐'}
         </p>
       </div>
-      {active && <Button size="lg" variant="secondary" className="shrink-0" onClick={() => onSkip(routine.id)}>건너뛰기</Button>}
+      {active && routine.nextRunAt && <Button size="lg" variant="secondary" className="shrink-0" onClick={() => commands.skipNext(routine)}>건너뛰기</Button>}
     </Card>
   </li>;
 }
 
-function CarRoutineList({ routines }: { routines: Routine[] }) {
-  return <div className="grid gap-8 break-keep">
-    <Toast />
-    {routines.length
-      ? <ul className="grid gap-4">
-        {routines.map((routine) => <CarRoutineRow key={routine.id} routine={routine} onSkip={mockActions.skipNext} onToggle={mockActions.toggle} />)}
-      </ul>
-      : <EmptyState title="루틴이 없어요" description="휴대폰에서 제안을 승인하거나 직접 추가할 수 있어요." />}
-    <p className="text-lg text-muted-foreground">수정·추가·삭제는 휴대폰에서 할 수 있어요.</p>
-  </div>;
+function approvalNotice(proposal: Proposal, result: ProposalResult): string {
+  if (result.response === 'rejected') return '제안을 거절했어요.';
+  if (result.response === 'postponed') return '다음에 다시 보여드릴게요.';
+  const name = proposalRoutineName(proposal);
+  const time = result.modification?.departureLocalTime ?? proposal.condition.departureLocalTime ?? '';
+  switch (result.approval?.state) {
+    case 'succeeded': return `${name} 루틴을 ${time} 출발로 저장했어요.`;
+    case 'pending': return `승인했어요. ${name} 루틴 등록을 기다리고 있어요.`;
+    default: return '승인은 저장됐지만 루틴 등록을 확인하지 못했어요. 루틴 관리에서 확인해주세요.';
+  }
 }
 
 // 🚧 등록 위치 미정: 트랙 A의 "근거와 제안" 자리에 둘지, 트랙 B 메뉴로 둘지 진민 확인 대기.
 export function ProposalPage() {
   const device = useDeviceProfile();
-  const { proposals } = useMockStore();
-  if (device === 'car') {
-    return <div className="grid gap-8 break-keep">
-      <Toast />
-      {proposals.length
-        ? proposals.map((proposal) => <CarProposalCard key={proposal.id} proposal={proposal} onApprove={mockActions.approve} onReject={mockActions.reject} />)
-        : <EmptyState title="새 제안이 없어요" description="이동 기록이 쌓이면 여기서 제안해요." />}
-    </div>;
-  }
+  const { proposals } = useAutomationSources();
+  const query = useProposals();
+  const run = useCommandRunner([proposalsKey, routinesKey]);
+  // "나중에"는 후보 상태를 바꾸지 않아 다시 읽으면 돌아온다. 이번 화면에서는 숨긴다.
+  const [hidden, setHidden] = useState<string[]>([]);
+  const respond: RespondToProposal = (proposal, response, modification) => {
+    void run(() => proposals.respond(proposal, response, modification), (result) => approvalNotice(proposal, result))
+      .then((result) => { if (result?.response === 'postponed') setHidden((ids) => [...ids, proposal.proposalId]); });
+  };
+  const visible = query.data?.filter((proposal) => !hidden.includes(proposal.proposalId));
+  const failure = apiErrorDetails(query.error);
+  const list = <AsyncContent data={visible} isPending={query.isPending} isError={query.isError} fetchStatus={query.fetchStatus}
+    isEmpty={(items) => items.length === 0} errorMessage={failure.message} requestId={failure.requestId} onRetry={() => void query.refetch()}
+    emptyTitle="새 제안이 없어요" emptyDescription="이동 기록이 쌓이면 여기서 제안해요.">
+    {(items) => items.map((proposal) => (device === 'car'
+      ? <CarProposalCard key={proposal.proposalId} proposal={proposal} onRespond={respond} />
+      : <ProposalCard key={proposal.proposalId} proposal={proposal} onRespond={respond} />))}
+  </AsyncContent>;
+  if (device === 'car') return <div className="grid gap-8 break-keep"><Toast />{list}</div>;
   return <div className="grid gap-10 break-keep">
     <PageHeading title="제안" />
     <Toast />
-    {proposals.length
-      ? <div className="grid gap-4">
-        {proposals.map((proposal) => <ProposalCard key={proposal.id} proposal={proposal} onApprove={mockActions.approve} onReject={mockActions.reject} />)}
-      </div>
-      : <EmptyState title="새 제안이 없어요" description="이동 기록이 쌓이면 여기서 제안해요." />}
+    {list}
   </div>;
 }
 
 export function AutomationPage() {
   const device = useDeviceProfile();
-  const { routines } = useMockStore();
+  const query = useRoutines();
+  const commands = useRoutineCommands();
   const [adding, setAdding] = useState(false);
-  if (device === 'car') return <CarRoutineList routines={routines} />;
+  const failure = apiErrorDetails(query.error);
+  const list = (render: (routines: Routine[]) => ReactNode, emptyDescription: string) => <AsyncContent data={query.data}
+    isPending={query.isPending} isError={query.isError} fetchStatus={query.fetchStatus} isEmpty={(items) => items.length === 0}
+    errorMessage={failure.message} requestId={failure.requestId} onRetry={() => void query.refetch()}
+    emptyTitle="루틴이 없어요" emptyDescription={emptyDescription}>{render}</AsyncContent>;
+  if (device === 'car') {
+    return <div className="grid gap-8 break-keep">
+      <Toast />
+      {list((routines) => <ul className="grid gap-4">
+        {routines.map((routine) => <CarRoutineRow key={routine.id} routine={routine} commands={commands} />)}
+      </ul>, '휴대폰에서 제안을 승인하거나 직접 추가할 수 있어요.')}
+      <p className="text-lg text-muted-foreground">수정·추가·삭제는 휴대폰에서 할 수 있어요.</p>
+    </div>;
+  }
   return <div className="grid gap-10 break-keep">
     <PageHeading title="루틴 관리" />
     <Toast />
@@ -500,14 +563,12 @@ export function AutomationPage() {
           <PlusIcon className="size-5" />
         </Button>
       </div>
-      {routines.length
-        ? <ul className="grid gap-4">
-          {routines.map((routine) => <RoutineRow key={routine.id} routine={routine} onEdit={mockActions.edit} onSkip={mockActions.skipNext} onToggle={mockActions.toggle} onDelete={mockActions.remove} />)}
-        </ul>
-        : <EmptyState title="루틴이 없어요" description="제안을 승인하거나 직접 추가해보세요." />}
+      {list((routines) => <ul className="grid gap-4">
+        {routines.map((routine) => <RoutineRow key={routine.id} routine={routine} commands={commands} />)}
+      </ul>, '제안을 승인하거나 직접 추가해보세요.')}
     </section>
     {adding && <RoutineFormDialog title="루틴 추가" submitLabel="추가" onClose={() => setAdding(false)}
-      onSubmit={(input) => { mockActions.create(input); setAdding(false); }} />}
+      onSubmit={(draft) => { commands.create(draft); setAdding(false); }} />}
   </div>;
 }
 
