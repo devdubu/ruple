@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:automation-executions:0.1.0",
+  "title": "DRAFT automation-executions",
+  "description": "M4·M6 실행 건 API(automation-api /api/v1/executions)의 응답과 명령 본문. 오늘 목록·지난 실행 목록·한 건 조회, 연기·취소·다시 시도·지금 출발. 공통 오류 응답은 platform-http@1.0.0을 그대로 씁니다.",
+  "oneOf": [
+    { "$ref": "#/$defs/execution" },
+    { "$ref": "#/$defs/todayList" },
+    { "$ref": "#/$defs/pastPage" },
+    { "$ref": "#/$defs/executionCommand" }
+  ],
+  "$defs": {
+    "commandRef": {
+      "description": "명령 중복 방지 키. 클라이언트가 만들고 사용자 범위 안에서 고유합니다.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "uuid": { "type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "instant": { "description": "UTC RFC 3339", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$" },
+    "nullableInstant": { "oneOf": [{ "$ref": "#/$defs/instant" }, { "type": "null" }] },
+    "status": {
+      "description": "실행 건 상태. planned 예정, due 판정 대상(화면은 예정과 같이 보임), snoozed 연기, requested 차량 전달 대기, accepted 차량 접수, in_progress 길안내 중, succeeded 길안내 종료(알림형은 전달됨), failed 차량이 실패 보고, unconfirmed 보고 없음, cancelled 취소, expired 접수 없이 만료",
+      "enum": ["planned", "due", "snoozed", "requested", "accepted", "in_progress", "succeeded", "failed", "unconfirmed", "cancelled", "expired"]
+    },
+    "placeTarget": {
+      "type": "object",
+      "required": ["poiId", "name", "address"],
+      "additionalProperties": false,
+      "properties": {
+        "poiId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "enum": ["HOME", "OFFICE", "OTHER"] },
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180 }
+      }
+    },
+    "stateTarget": {
+      "type": "object",
+      "required": ["subject"],
+      "additionalProperties": false,
+      "properties": { "subject": { "type": "string", "minLength": 1, "maxLength": 64 } }
+    },
+    "action": {
+      "oneOf": [
+        { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "navigate" } } },
+        { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "notify" }, "message": { "type": "string", "maxLength": 200 } } }
+      ]
+    },
+    "allowed": {
+      "description": "지금 이 사용자가 누를 수 있는 명령. 화면은 false인 버튼을 숨기고, 서버는 요청 때 다시 검사합니다.",
+      "type": "object",
+      "required": ["snooze", "cancel", "retry", "confirmNow"],
+      "additionalProperties": false,
+      "properties": {
+        "snooze": { "description": "다음에. 예정 단계에서 최대 횟수 안에서만", "type": "boolean" },
+        "cancel": { "description": "취소. 차량에 요청한 뒤라면 취소 요청(202)이 됨", "type": "boolean" },
+        "retry": { "description": "다시 시도. 실패·확인 안 됨·만료 건에서 예정 +3시간 안에만", "type": "boolean" },
+        "confirmNow": { "description": "지금 출발. 예정·연기 건", "type": "boolean" }
+      }
+    },
+    "timelineEntry": {
+      "type": "object",
+      "required": ["status", "at", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "$ref": "#/$defs/status" },
+        "at": { "$ref": "#/$defs/instant" },
+        "source": { "description": "system 판정 루프·시계, user 사용자 명령, vehicle_report 차량 보고, delivery_receipt 전달 결과", "enum": ["system", "user", "vehicle_report", "delivery_receipt"] }
+      }
+    },
+    "execution": {
+      "description": "실행 건 한 건. GET /executions/{id}와 명령 응답, 오늘 목록의 항목. 지난 실행 목록에서는 timeline이 null입니다.",
+      "type": "object",
+      "required": [
+        "id", "routineId", "routineVersion", "routineName", "kind", "action", "target", "dueAt", "status", "attempt",
+        "snoozedUntil", "snoozeCount", "expiresAt", "cancelReason", "lastError", "statusChangedAt", "allowed", "timeline"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "routineId": { "$ref": "#/$defs/uuid" },
+        "routineVersion": { "type": "integer", "minimum": 1 },
+        "routineName": { "description": "실행 당시 루틴 이름. 루틴을 지워도 남습니다", "type": "string", "minLength": 1, "maxLength": 60 },
+        "kind": { "enum": ["movement", "state"] },
+        "action": { "$ref": "#/$defs/action" },
+        "target": { "oneOf": [{ "$ref": "#/$defs/placeTarget" }, { "$ref": "#/$defs/stateTarget" }] },
+        "dueAt": { "description": "예정 시각. 연기해도 원래 예정 시각이 남고 깨어날 시각은 snoozedUntil", "$ref": "#/$defs/instant" },
+        "status": { "$ref": "#/$defs/status" },
+        "attempt": { "description": "다시 시도 횟수. 처음은 0", "type": "integer", "minimum": 0 },
+        "snoozedUntil": { "$ref": "#/$defs/nullableInstant" },
+        "snoozeCount": { "type": "integer", "minimum": 0 },
+        "expiresAt": { "description": "접수 없이 기다릴 수 있는 마지막 시각", "$ref": "#/$defs/nullableInstant" },
+        "cancelReason": { "oneOf": [{ "enum": ["user_cancel", "user_skip", "routine_changed", "routine_deleted", "consent_revoked"] }, { "type": "null" }] },
+        "lastError": { "description": "차량·전달이 보고한 마지막 실패 내용. 화면에 그대로 보여주지 않습니다", "type": ["string", "null"], "maxLength": 500 },
+        "statusChangedAt": { "$ref": "#/$defs/instant" },
+        "allowed": { "$ref": "#/$defs/allowed" },
+        "timeline": {
+          "description": "전이 이력(at 오름차순). 화면 타임라인용. 지난 실행 목록에서는 null",
+          "oneOf": [{ "type": "array", "items": { "$ref": "#/$defs/timelineEntry" } }, { "type": "null" }]
+        }
+      }
+    },
+    "todayList": {
+      "description": "GET /executions?view=today. 화면 시간대의 오늘에 예정된 건과, 날짜와 상관없이 차량에 요청한 뒤 진행 중인 건. 예정 시각 오름차순.",
+      "type": "object",
+      "required": ["items"],
+      "additionalProperties": false,
+      "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/execution" } } }
+    },
+    "pastPage": {
+      "description": "GET /executions?view=past. 오늘보다 앞선 날의 끝난 건을 최근 순으로. nextCursor가 있으면 같은 요청에 cursor로 넘겨 다음 20건.",
+      "type": "object",
+      "required": ["items", "nextCursor"],
+      "additionalProperties": false,
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/execution" } },
+        "nextCursor": { "description": "불투명한 문자열. 더 없으면 null", "type": ["string", "null"], "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "executionCommand": {
+      "description": "POST /executions/{id}/snooze · /confirm-now · /cancel · /retry 본문. 명령 종류는 경로가 정합니다.",
+      "type": "object",
+      "required": ["commandRef"],
+      "additionalProperties": false,
+      "properties": { "commandRef": { "$ref": "#/$defs/commandRef" } }
+    }
+  }
+}

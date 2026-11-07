@@ -20,6 +20,8 @@ export const RETRY_WINDOW_MS = 3 * HOUR_MS;
 
 export const ACTIVE_STATUSES: readonly ExecutionStatus[] = ['requested', 'accepted', 'in_progress'];
 export const RETRYABLE_STATUSES: readonly ExecutionStatus[] = ['failed', 'unconfirmed', 'expired'];
+/** 더 바뀌지 않는 상태. "지난 실행" 목록은 이 상태만 봅니다. */
+export const TERMINAL_STATUSES: readonly ExecutionStatus[] = ['succeeded', 'failed', 'cancelled', 'unconfirmed', 'expired'];
 
 export interface ExecutionState {
   id: string;
@@ -227,5 +229,27 @@ function event(
   return {
     executionId: execution.id, fromStatus: from, toStatus: to, source,
     commandRef: meta.commandRef ?? null, reportRef: meta.reportRef ?? null, at, receivedAt, payload: meta.payload ?? null,
+  };
+}
+
+export interface AllowedUserCommands {
+  /** "다음에". 예정 단계에서만, 최대 횟수 안에서 */
+  snooze: boolean;
+  /** 취소. 차량에 요청한 뒤라면 취소 요청을 보내고 확인을 기다립니다 */
+  cancel: boolean;
+  /** "다시 시도". 실패·확인 안 됨·만료 건에서 예정 시각 +3시간 안에만 */
+  retry: boolean;
+  /** "지금 출발". 예정·연기 건을 바로 판정 대상으로 */
+  confirmNow: boolean;
+}
+
+/** 화면이 어떤 버튼을 보여줄지. transition과 같은 규칙이며, 버튼을 숨겨도 서버는 다시 검사합니다. */
+export function allowedUserCommands(execution: ExecutionState, now: Date, policy: NotificationPolicy): AllowedUserCommands {
+  const s = execution.status;
+  return {
+    snooze: (s === 'planned' || s === 'due') && execution.snoozeCount < policy.maxSnoozes,
+    cancel: !['succeeded', 'cancelled', 'expired'].includes(s),
+    retry: RETRYABLE_STATUSES.includes(s) && execution.dueAt.getTime() + RETRY_WINDOW_MS > now.getTime(),
+    confirmNow: s === 'planned' || s === 'snoozed',
   };
 }

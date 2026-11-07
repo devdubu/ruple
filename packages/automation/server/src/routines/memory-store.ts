@@ -121,6 +121,27 @@ export class MemoryRoutineStore implements RoutineStore {
         s.executions.set(execution.id, clone({ ...existing, ...execution }));
         s.events.push(clone(event));
       },
+      async findExecution(subjectRef, executionId) {
+        const row = s.executions.get(executionId);
+        return row && row.subjectRef === subjectRef ? clone(row) : null;
+      },
+      async listExecutionsForSubject(subjectRef, query) {
+        const sign = query.order === 'asc' ? 1 : -1;
+        const rows = [...s.executions.values()]
+          .filter((e) => e.subjectRef === subjectRef)
+          .filter((e) => !query.dueFrom || e.dueAt.getTime() >= query.dueFrom.getTime())
+          .filter((e) => !query.dueTo || e.dueAt.getTime() < query.dueTo.getTime())
+          .filter((e) => !query.statuses || query.statuses.includes(e.status))
+          .filter((e) => !query.before || e.dueAt.getTime() < query.before.dueAt.getTime()
+            || (e.dueAt.getTime() === query.before.dueAt.getTime() && e.id < query.before.id))
+          .sort((a, b) => sign * (a.dueAt.getTime() - b.dueAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
+        return (query.limit ? rows.slice(0, query.limit) : rows).map(clone);
+      },
+      async listExecutionEvents(executionIds) {
+        const ids = new Set(executionIds);
+        return s.events.filter((e) => ids.has(e.executionId))
+          .sort((a, b) => a.at.getTime() - b.at.getTime() || a.receivedAt.getTime() - b.receivedAt.getTime()).map(clone);
+      },
       async appendOutbox(record) { s.outbox.push(clone(record)); },
       async listActiveRoutines() {
         return [...s.routines.values()].filter((r) => r.status === 'active')

@@ -82,3 +82,49 @@ describe('automation-api standalone HTTP application', () => {
     expect(badId.statusCode).toBe(400);
   });
 });
+
+describe('automation-api executions', () => {
+  let app: NestFastifyApplication | undefined;
+  afterEach(async () => { await app?.close(); });
+
+  it('lists today, snoozes, cancels and pages past runs with the same error mapping as routines', async () => {
+    const store = new MemoryRoutineStore();
+    let nowIso = '2026-11-03T09:00:00.000Z';
+    app = await createApp({ env: development, store, clock: { now: () => new Date(nowIso) } });
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+
+    await app.inject({ method: 'POST', url: '/api/v1/routines', payload: commute('cmd-1') });
+    const today = await app.inject({ method: 'GET', url: '/api/v1/executions?view=today&tz=Asia/Seoul' });
+    expect(today.statusCode).toBe(200);
+    expect(today.json().items).toEqual([]); // 내일 07:30 건은 오늘이 아닙니다
+
+    nowIso = '2026-11-03T22:00:00.000Z';
+    const tomorrow = await app.inject({ method: 'GET', url: '/api/v1/executions' });
+    expect(tomorrow.json().items).toHaveLength(1);
+    const execution = tomorrow.json().items[0];
+    expect(execution).toMatchObject({ status: 'planned', routineName: '회사까지 길안내', allowed: { snooze: true, cancel: true, retry: false, confirmNow: true } });
+
+    const snoozed = await app.inject({ method: 'POST', url: `/api/v1/executions/${execution.id}/snooze`, payload: { commandRef: 'cmd-s1' } });
+    expect(snoozed.statusCode).toBe(200);
+    expect(snoozed.json()).toMatchObject({ status: 'snoozed', snoozeCount: 1 });
+    const replay = await app.inject({ method: 'POST', url: `/api/v1/executions/${execution.id}/snooze`, payload: { commandRef: 'cmd-s1' } });
+    expect(replay.json()).toEqual(snoozed.json());
+    const again = await app.inject({ method: 'POST', url: `/api/v1/executions/${execution.id}/snooze`, payload: { commandRef: 'cmd-s2' } });
+    expect(again.statusCode).toBe(409);
+
+    const cancelled = await app.inject({ method: 'POST', url: `/api/v1/executions/${execution.id}/cancel`, payload: { commandRef: 'cmd-k1' } });
+    expect(cancelled.statusCode).toBe(200);
+    expect(cancelled.json().status).toBe('cancelled');
+
+    const past = await app.inject({ method: 'GET', url: '/api/v1/executions?view=past&limit=5' });
+    expect(past.statusCode).toBe(200);
+    expect(past.json()).toEqual({ items: [], nextCursor: null });
+
+    expect((await app.inject({ method: 'GET', url: '/api/v1/executions?view=nope' })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'GET', url: '/api/v1/executions?view=today&limit=5' })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'GET', url: '/api/v1/executions?view=past&cursor=bad' })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'GET', url: '/api/v1/executions/00000000-0000-4000-8000-000000000000' })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: `/api/v1/executions/${execution.id}/retry`, payload: { commandRef: 'cmd-r1', extra: 1 } })).statusCode).toBe(400);
+  });
+});

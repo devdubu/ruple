@@ -10,10 +10,11 @@ import { CreateRoutineDto, DeleteRoutineDto, SkipNextDto, ToggleRoutineDto, Upda
 // M3 루틴 관리 API. 경로는 /api/v1/routines 아래이고 공통 인증 가드가 그대로 적용됩니다.
 // 응답 상태와 본문은 서비스가 정합니다. 같은 command_ref의 재요청은 처음과 같은 상태·본문을 돌려줍니다.
 
-type Request = Parameters<typeof requestContext>[0];
-type Reply = { status(code: number): unknown };
+export type Request = Parameters<typeof requestContext>[0];
+export type Reply = { status(code: number): unknown };
 
-function actorOf(request: Request): Actor {
+/** 공통 가드가 확인한 신원을 서비스가 쓰는 행위자로 바꿉니다. 실행 건 API도 같이 씁니다. */
+export function actorOf(request: Request): Actor {
   const principal = requestContext(request).principal;
   if (!principal) throw new BadRequestException();
   return {

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import type { DatabaseResource } from '@ruple/platform-server';
 import * as schema from '../db/schema';
 import type { ExecutionEvent, ExecutionState } from '../domain/execution';
 import type { Schedule } from '../domain/schedule';
 import {
   OPEN_EXECUTION_STATUSES, type RoutineAction, type RoutineRecord, type RoutineStore, type RoutineTarget, type RoutineUnitOfWork,
-  type RoutineVersionRecord, type SchedulerUnitOfWork, type StoredReceipt,
+  type RoutineVersionRecord, type SchedulerUnitOfWork, type StoredExecution, type StoredReceipt,
 } from './types';
 
 // ruple_automation에 저장하는 구현. 한 transaction() 호출이 PostgreSQL 트랜잭션 하나입니다.
@@ -93,6 +93,37 @@ function unitOfWork(tx: Tx): SchedulerUnitOfWork {
       await tx.update(schema.execution).set({ ...columns, updatedAt: statusChangedAt }).where(eq(schema.execution.id, id));
       await tx.insert(schema.executionEvent).values({ id: randomUUID(), ...event });
     },
+    async findExecution(subjectRef, executionId) {
+      const [row] = await tx.select().from(schema.execution)
+        .where(and(eq(schema.execution.subjectRef, subjectRef), eq(schema.execution.id, executionId))).limit(1);
+      return row ? toStoredExecution(row) : null;
+    },
+    async listExecutionsForSubject(subjectRef, query) {
+      const e = schema.execution;
+      const order = query.order === 'asc' ? asc : desc;
+      const rows = await tx.select().from(e)
+        .where(and(
+          eq(e.subjectRef, subjectRef),
+          query.dueFrom ? gte(e.dueAt, query.dueFrom) : undefined,
+          query.dueTo ? lt(e.dueAt, query.dueTo) : undefined,
+          query.statuses ? inArray(e.status, [...query.statuses]) : undefined,
+          query.before ? or(lt(e.dueAt, query.before.dueAt), and(eq(e.dueAt, query.before.dueAt), sql`${e.id} < ${query.before.id}::uuid`)) : undefined,
+        ))
+        .orderBy(order(e.dueAt), order(e.id))
+        .limit(query.limit ?? 1000);
+      return rows.map(toStoredExecution);
+    },
+    async listExecutionEvents(executionIds) {
+      if (!executionIds.length) return [];
+      const rows = await tx.select().from(schema.executionEvent)
+        .where(inArray(schema.executionEvent.executionId, executionIds))
+        .orderBy(asc(schema.executionEvent.at), asc(schema.executionEvent.receivedAt));
+      return rows.map((row) => ({
+        executionId: row.executionId, fromStatus: row.fromStatus as ExecutionEvent['fromStatus'], toStatus: row.toStatus as ExecutionEvent['toStatus'],
+        source: row.source as ExecutionEvent['source'], commandRef: row.commandRef, reportRef: row.reportRef,
+        at: row.at, receivedAt: row.receivedAt, payload: (row.payload as Record<string, unknown> | null) ?? null,
+      }));
+    },
     async appendOutbox(record) {
       await tx.insert(schema.outbox).values({ id: randomUUID(), ...record });
     },
@@ -153,6 +184,10 @@ function toExecution(row: typeof schema.execution.$inferSelect): ExecutionState 
     vehicleActionRef: row.vehicleActionRef, presentationRef: row.presentationRef, lastError: row.lastError,
     statusChangedAt: row.updatedAt,
   };
+}
+
+function toStoredExecution(row: typeof schema.execution.$inferSelect): StoredExecution {
+  return { ...toExecution(row), subjectRef: row.subjectRef, vehicleRef: row.vehicleRef, dataMode: row.dataMode as StoredExecution['dataMode'] };
 }
 
 export type { ExecutionEvent };

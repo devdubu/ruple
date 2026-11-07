@@ -90,3 +90,12 @@ export function parseCalendarDate(date: string): { year: number; month: number; 
   if (check.getUTCMonth() + 1 !== parsed.month || check.getUTCDate() !== parsed.day) throw new Error(`Invalid calendar date: ${date}`);
   return parsed;
 }
+
+/** 어떤 순간이 속한 현지 하루의 [시작, 다음 날 시작) 구간. 화면의 "오늘" 목록 범위입니다. */
+export function dayWindow(instant: Date, timeZone: string): { start: Date; end: Date } {
+  const today = wallClock(instant, timeZone);
+  const start = instantOf({ year: today.year, month: today.month, day: today.day, hour: 0, minute: 0 }, timeZone);
+  const next = addDays(today, 1);
+  const end = instantOf({ year: next.year, month: next.month, day: next.day, hour: 0, minute: 0 }, timeZone);
+  return { start, end };
+}

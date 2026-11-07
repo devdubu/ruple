@@ -59,6 +59,18 @@ export interface RoutineVersionRecord {
 
 /** 실행 건을 어느 사용자·차량·자료 모드로 저장할지. 상태 자체는 domain의 ExecutionState입니다. */
 export interface ExecutionOwner { subjectRef: string; vehicleRef: string | null; dataMode: DataMode }
+export type StoredExecution = ExecutionState & ExecutionOwner;
+
+/** 사용자 범위의 실행 건 조회 조건. 예정 시각 구간·상태·키셋 커서(due_at, id)를 조합합니다. */
+export interface ExecutionQuery {
+  dueFrom?: Date;
+  dueTo?: Date;
+  statuses?: readonly ExecutionState['status'][];
+  /** 내림차순 조회에서 이 키보다 앞(더 이른 due_at, 같으면 더 작은 id)만 */
+  before?: { dueAt: Date; id: string };
+  order: 'asc' | 'desc';
+  limit?: number;
+}
 
 export interface ReceiptResult { status: number; body: unknown }
 
@@ -98,6 +110,11 @@ export interface RoutineUnitOfWork {
   listOpenExecutions(routineIds: string[]): Promise<ExecutionState[]>;
   insertExecution(execution: ExecutionState, owner: ExecutionOwner, event: ExecutionEvent): Promise<void>;
   updateExecution(execution: ExecutionState, event: ExecutionEvent): Promise<void>;
+  /** 사용자 소유인 실행 건 하나. 다른 사용자의 건은 없는 것과 같습니다. */
+  findExecution(subjectRef: string, executionId: string): Promise<StoredExecution | null>;
+  listExecutionsForSubject(subjectRef: string, query: ExecutionQuery): Promise<StoredExecution[]>;
+  /** 전이 이력을 at 오름차순으로. 화면 타임라인용 */
+  listExecutionEvents(executionIds: string[]): Promise<ExecutionEvent[]>;
   appendOutbox(record: OutboxRecord): Promise<void>;
 }
 

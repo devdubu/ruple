@@ -1,5 +1,7 @@
+import { Module } from '@nestjs/common';
 import { createServiceApp, type ServiceOptions } from '@ruple/platform-server';
 import { MemoryRoutineStore, type Clock, type RoutineStore } from '@ruple/automation-server';
+import { createExecutionsModule } from './executions/executions.module';
 import { createRoutinesModule } from './routines/routines.module';
 
 export const service: ServiceOptions = { service: 'automation-api', defaultPort: 3002 };
@@ -15,9 +17,15 @@ export function serviceOptions(options: AppOptions = {}): ServiceOptions {
   const { store = new MemoryRoutineStore(), clock = { now: () => new Date() }, readinessChecks = [], ...rest } = options;
   return {
     ...rest, ...service,
-    module: createRoutinesModule(store, clock),
+    module: createDomainModule(store, clock),
     readinessChecks: [...readinessChecks, () => store.ready()],
   };
+}
+
+function createDomainModule(store: RoutineStore, clock: Clock) {
+  @Module({ imports: [createRoutinesModule(store, clock), createExecutionsModule(store, clock)] })
+  class AutomationModule {}
+  return AutomationModule;
 }
 
 export function createApp(options: AppOptions = {}) {

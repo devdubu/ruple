@@ -1,0 +1,237 @@
+{
+  "valid": [
+    {
+      "name": "today-planned-and-in-progress",
+      "value": {
+        "items": [
+          {
+            "id": "7d2c6b2a-4f1e-4c3a-9b8d-2f5e6a7b8c9d",
+            "routineId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+            "routineVersion": 1,
+            "routineName": "회사까지 길안내",
+            "kind": "movement",
+            "action": { "type": "navigate" },
+            "target": { "poiId": "TEST-POI-0002", "name": "회사", "address": "서울특별시 시험구 시험로 2", "category": "OFFICE" },
+            "dueAt": "2026-11-02T22:30:00.000Z",
+            "status": "in_progress",
+            "attempt": 0,
+            "snoozedUntil": null,
+            "snoozeCount": 0,
+            "expiresAt": "2026-11-03T01:30:00.000Z",
+            "cancelReason": null,
+            "lastError": null,
+            "statusChangedAt": "2026-11-02T22:30:40.000Z",
+            "allowed": { "snooze": false, "cancel": true, "retry": false, "confirmNow": false },
+            "timeline": [
+              { "status": "planned", "at": "2026-11-02T09:00:00.000Z", "source": "system" },
+              { "status": "due", "at": "2026-11-02T22:20:00.000Z", "source": "system" },
+              { "status": "requested", "at": "2026-11-02T22:20:00.000Z", "source": "system" },
+              { "status": "accepted", "at": "2026-11-02T22:20:03.000Z", "source": "vehicle_report" },
+              { "status": "in_progress", "at": "2026-11-02T22:30:40.000Z", "source": "vehicle_report" }
+            ]
+          },
+          {
+            "id": "8e3d7c3b-5a2f-4d4b-8c9e-3a6f7b8c9d0e",
+            "routineId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+            "routineVersion": 2,
+            "routineName": "집까지 길안내",
+            "kind": "movement",
+            "action": { "type": "navigate" },
+            "target": { "poiId": "TEST-POI-0001", "name": "집", "address": "서울특별시 시험구 시험로 1", "category": "HOME" },
+            "dueAt": "2026-11-03T09:30:00.000Z",
+            "status": "planned",
+            "attempt": 0,
+            "snoozedUntil": null,
+            "snoozeCount": 0,
+            "expiresAt": "2026-11-03T12:30:00.000Z",
+            "cancelReason": null,
+            "lastError": null,
+            "statusChangedAt": "2026-11-02T09:30:00.000Z",
+            "allowed": { "snooze": true, "cancel": true, "retry": false, "confirmNow": true },
+            "timeline": [{ "status": "planned", "at": "2026-11-02T09:30:00.000Z", "source": "system" }]
+          }
+        ]
+      }
+    },
+    {
+      "name": "today-empty",
+      "value": { "items": [] }
+    },
+    {
+      "name": "past-page-with-more",
+      "value": {
+        "items": [
+          {
+            "id": "9f4e8d4c-6b3a-4e5c-9d0f-4b7a8c9d0e1f",
+            "routineId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+            "routineVersion": 1,
+            "routineName": "회사까지 길안내",
+            "kind": "movement",
+            "action": { "type": "navigate" },
+            "target": { "poiId": "TEST-POI-0002", "name": "회사", "address": "서울특별시 시험구 시험로 2" },
+            "dueAt": "2026-11-01T22:30:00.000Z",
+            "status": "unconfirmed",
+            "attempt": 0,
+            "snoozedUntil": null,
+            "snoozeCount": 0,
+            "expiresAt": "2026-11-02T01:30:00.000Z",
+            "cancelReason": null,
+            "lastError": null,
+            "statusChangedAt": "2026-11-02T01:30:00.000Z",
+            "allowed": { "snooze": false, "cancel": true, "retry": false, "confirmNow": false },
+            "timeline": null
+          }
+        ],
+        "nextCursor": "MjAyNi0xMS0wMVQyMjozMDowMC4wMDBafDlmNGU4ZDRjLTZiM2EtNGU1Yy05ZDBmLTRiN2E4YzlkMGUxZg"
+      }
+    },
+    {
+      "name": "past-page-last",
+      "value": { "items": [], "nextCursor": null }
+    },
+    {
+      "name": "execution-snoozed",
+      "value": {
+        "id": "8e3d7c3b-5a2f-4d4b-8c9e-3a6f7b8c9d0e",
+        "routineId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+        "routineVersion": 2,
+        "routineName": "집까지 길안내",
+        "kind": "movement",
+        "action": { "type": "navigate" },
+        "target": { "poiId": "TEST-POI-0001", "name": "집", "address": "서울특별시 시험구 시험로 1", "category": "HOME" },
+        "dueAt": "2026-11-03T09:30:00.000Z",
+        "status": "snoozed",
+        "attempt": 0,
+        "snoozedUntil": "2026-11-10T09:00:00.000Z",
+        "snoozeCount": 1,
+        "expiresAt": "2026-11-03T12:30:00.000Z",
+        "cancelReason": null,
+        "lastError": null,
+        "statusChangedAt": "2026-11-03T09:00:00.000Z",
+        "allowed": { "snooze": false, "cancel": true, "retry": false, "confirmNow": true },
+        "timeline": [
+          { "status": "planned", "at": "2026-11-02T09:30:00.000Z", "source": "system" },
+          { "status": "snoozed", "at": "2026-11-03T09:00:00.000Z", "source": "user" }
+        ]
+      }
+    },
+    {
+      "name": "execution-failed-retryable",
+      "value": {
+        "id": "7d2c6b2a-4f1e-4c3a-9b8d-2f5e6a7b8c9d",
+        "routineId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "routineVersion": 1,
+        "routineName": "회사까지 길안내",
+        "kind": "movement",
+        "action": { "type": "navigate" },
+        "target": { "poiId": "TEST-POI-0002", "name": "회사", "address": "서울특별시 시험구 시험로 2", "category": "OFFICE" },
+        "dueAt": "2026-11-02T22:30:00.000Z",
+        "status": "failed",
+        "attempt": 0,
+        "snoozedUntil": null,
+        "snoozeCount": 0,
+        "expiresAt": "2026-11-03T01:30:00.000Z",
+        "cancelReason": null,
+        "lastError": "navigation unavailable",
+        "statusChangedAt": "2026-11-02T22:30:05.000Z",
+        "allowed": { "snooze": false, "cancel": true, "retry": true, "confirmNow": false },
+        "timeline": [
+          { "status": "planned", "at": "2026-11-02T09:00:00.000Z", "source": "system" },
+          { "status": "due", "at": "2026-11-02T22:20:00.000Z", "source": "system" },
+          { "status": "requested", "at": "2026-11-02T22:20:00.000Z", "source": "system" },
+          { "status": "failed", "at": "2026-11-02T22:30:05.000Z", "source": "vehicle_report" }
+        ]
+      }
+    },
+    {
+      "name": "command",
+      "value": { "commandRef": "cmd-7d1e2c4a-5b6f-4a8e-9c0d-1e2f3a4b5c6d" }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unreviewed-input",
+      "value": {}
+    },
+    {
+      "name": "command-without-ref",
+      "value": { "commandRef": "" }
+    },
+    {
+      "name": "command-with-extra-field",
+      "value": { "commandRef": "cmd-1", "reason": "busy" }
+    },
+    {
+      "name": "execution-with-unknown-status",
+      "value": {
+        "id": "7d2c6b2a-4f1e-4c3a-9b8d-2f5e6a7b8c9d",
+        "routineId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "routineVersion": 1,
+        "routineName": "회사까지 길안내",
+        "kind": "movement",
+        "action": { "type": "navigate" },
+        "target": { "poiId": "TEST-POI-0002", "name": "회사", "address": "서울특별시 시험구 시험로 2" },
+        "dueAt": "2026-11-02T22:30:00.000Z",
+        "status": "arrived",
+        "attempt": 0,
+        "snoozedUntil": null,
+        "snoozeCount": 0,
+        "expiresAt": null,
+        "cancelReason": null,
+        "lastError": null,
+        "statusChangedAt": "2026-11-02T22:30:05.000Z",
+        "allowed": { "snooze": false, "cancel": false, "retry": false, "confirmNow": false },
+        "timeline": null
+      }
+    },
+    {
+      "name": "execution-with-local-offset-time",
+      "value": {
+        "id": "7d2c6b2a-4f1e-4c3a-9b8d-2f5e6a7b8c9d",
+        "routineId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "routineVersion": 1,
+        "routineName": "회사까지 길안내",
+        "kind": "movement",
+        "action": { "type": "navigate" },
+        "target": { "poiId": "TEST-POI-0002", "name": "회사", "address": "서울특별시 시험구 시험로 2" },
+        "dueAt": "2026-11-03T07:30:00+09:00",
+        "status": "planned",
+        "attempt": 0,
+        "snoozedUntil": null,
+        "snoozeCount": 0,
+        "expiresAt": null,
+        "cancelReason": null,
+        "lastError": null,
+        "statusChangedAt": "2026-11-02T22:30:05.000Z",
+        "allowed": { "snooze": true, "cancel": true, "retry": false, "confirmNow": true },
+        "timeline": null
+      }
+    },
+    {
+      "name": "execution-without-allowed",
+      "value": {
+        "id": "7d2c6b2a-4f1e-4c3a-9b8d-2f5e6a7b8c9d",
+        "routineId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "routineVersion": 1,
+        "routineName": "회사까지 길안내",
+        "kind": "movement",
+        "action": { "type": "navigate" },
+        "target": { "poiId": "TEST-POI-0002", "name": "회사", "address": "서울특별시 시험구 시험로 2" },
+        "dueAt": "2026-11-02T22:30:00.000Z",
+        "status": "planned",
+        "attempt": 0,
+        "snoozedUntil": null,
+        "snoozeCount": 0,
+        "expiresAt": null,
+        "cancelReason": null,
+        "lastError": null,
+        "statusChangedAt": "2026-11-02T22:30:05.000Z",
+        "timeline": null
+      }
+    },
+    {
+      "name": "past-page-with-numeric-cursor",
+      "value": { "items": [], "nextCursor": 5 }
+    }
+  ]
+}

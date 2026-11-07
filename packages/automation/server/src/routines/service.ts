@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { decideCommand, requestDigest } from '../domain/command';
 import { computeExpiresAt, createPlanned, transition, type ExecutionState } from '../domain/execution';
 import { DEFAULT_POLICY } from '../domain/policy';
 import { nextDueAt, validateSchedule, type Schedule } from '../domain/schedule';
 import type { Clock } from '../domain/time';
+import { runCommand } from './command-runner';
+import { RoutineError } from './errors';
 import type {
   ApprovedFrom, CommandKind, DataMode, ExecutionOwner, PlaceTarget, ReceiptResult, RoutineAction, RoutineKind, RoutineRecord,
   RoutineSource, RoutineStore, RoutineTarget, RoutineUnitOfWork, RoutineVersionRecord, StateTarget,
@@ -62,11 +63,7 @@ export interface ToggleRoutineInput { commandRef: string; seenVersion: number; a
 export interface DeleteRoutineInput { commandRef: string; seenVersion: number }
 export interface SkipNextInput { commandRef: string }
 
-export type RoutineErrorCode = 'not_found' | 'version_conflict' | 'state_conflict' | 'command_mismatch' | 'invalid';
-
-export class RoutineError extends Error {
-  constructor(public readonly code: RoutineErrorCode, message?: string) { super(message ?? code); }
-}
+export { RoutineError, type RoutineErrorCode } from './errors';
 
 const MAX_NAME = 60;
 
@@ -214,26 +211,11 @@ export class RoutineService {
     });
   }
 
-  private async command(
+  private command(
     actor: Actor, commandRef: string, kind: CommandKind, payload: unknown, targetRef: string | null,
     work: (uow: RoutineUnitOfWork, now: Date) => Promise<ReceiptResult>,
   ): Promise<ReceiptResult> {
-    if (typeof commandRef !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(commandRef)) throw new RoutineError('invalid', 'commandRef');
-    const digest = requestDigest({ kind, targetRef, payload });
-    return this.store.transaction(async (uow) => {
-      const existing = await uow.findReceipt(actor.subjectRef, commandRef);
-      const decision = decideCommand(existing ? { commandRef, requestDigest: existing.requestDigest, result: existing.result } : null, digest);
-      if (decision.kind === 'replay') return decision.result;
-      if (decision.kind === 'reject') throw new RoutineError('command_mismatch');
-      const now = this.clock.now();
-      const result = await work(uow, now);
-      const seen = payload && typeof payload === 'object' && 'seenVersion' in payload ? (payload as { seenVersion?: unknown }).seenVersion : null;
-      await uow.saveReceipt({
-        subjectRef: actor.subjectRef, deviceRef: actor.deviceRef, commandRef, requestDigest: digest, kind, targetRef,
-        seenVersion: typeof seen === 'number' ? seen : null, result, receivedAt: now,
-      });
-      return result;
-    });
+    return runCommand(this.store, this.clock, { subjectRef: actor.subjectRef, deviceRef: actor.deviceRef, commandRef, kind, targetRef, payload }, work);
   }
 
   private async load(uow: RoutineUnitOfWork, actor: Actor, routineId: string) {

@@ -4,6 +4,7 @@ import { createDatabase } from '../index';
 import { DrizzleRoutineStore } from './drizzle-store';
 import { RoutineService, type Actor } from './service';
 import { runEvaluationCycle } from '../scheduler/evaluate';
+import { ExecutionService } from '../executions/service';
 
 // 실제 PostgreSQL에 대고 돌리는 시험. 로컬 격리 DB(pnpm db:up b)의 runtime 계정 URL을 환경변수로 받을 때만 실행합니다.
 // URL은 출력하지 않습니다. 사용자별로 격리되므로 시험마다 새 subject_ref를 써서 남은 자료와 섞이지 않게 합니다.
@@ -78,5 +79,61 @@ describe.skipIf(!url)('DrizzleRoutineStore against ruple_automation', () => {
     await expect(service.create(other, { ...commute('cmd-2'), source: 'proposal', proposalRef: 'proposal-x', proposalVersion: 1 })).rejects.toMatchObject({ code: 'state_conflict' });
     const receipts = await database.pool.query('select command_ref from app.command_receipt where subject_ref = $1', [other.subjectRef]);
     expect(receipts.rows.map((r) => r.command_ref)).toEqual(['cmd-1']);
+  });
+});
+
+describe.skipIf(!url)('ExecutionService against ruple_automation', () => {
+  const database = createDatabase(url ?? 'postgres://unused/ruple_automation');
+  const store = new DrizzleRoutineStore(database);
+  const clock = { now: () => new Date('2026-11-03T09:00:00.000Z') };
+  const routines = new RoutineService(store, clock);
+  const executions = new ExecutionService(store, clock);
+  const actor: Actor = { subjectRef: `vitest-${randomUUID()}`, deviceRef: 'vitest-phone', vehicleRef: `vitest-vehicle-${randomUUID()}`, dataMode: 'test' };
+  afterAll(() => store.close());
+
+  it('lists today, snoozes, cancels an in-flight run with 202 and pages past runs through real tables', async () => {
+    await routines.create(actor, {
+      commandRef: 'cmd-1', kind: 'movement', source: 'manual', approvedFrom: 'phone', action: { type: 'navigate' },
+      target: { poiId: 'TEST-POI-0002', name: '회사', address: '서울특별시 시험구 시험로 2' },
+      schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '18:30', tz: 'Asia/Seoul' },
+    });
+    const today = await executions.listToday(actor);
+    expect(today.map((e) => [e.status, e.dueAt])).toEqual([['planned', '2026-11-03T09:30:00.000Z']]);
+    const id = today[0].id;
+
+    const snoozed = await executions.snooze(actor, id, { commandRef: 'cmd-s1' });
+    expect(snoozed.body).toMatchObject({ status: 'snoozed', snoozeCount: 1 });
+    expect(await executions.snooze(actor, id, { commandRef: 'cmd-s1' })).toEqual(snoozed);
+    const due = await executions.confirmNow(actor, id, { commandRef: 'cmd-c1' });
+    expect(due.body).toMatchObject({ status: 'due' });
+
+    await runEvaluationCycle(store, clock);
+    expect((await executions.get(actor, id)).status).toBe('requested');
+    const cancel = await executions.cancel(actor, id, { commandRef: 'cmd-k1' });
+    expect(cancel.status).toBe(202);
+    const outbox = await database.pool.query('select event_type from app.outbox where aggregate_id = $1 order by created_at', [id]);
+    expect(outbox.rows.map((r) => r.event_type)).toEqual(['VehicleActionRequest', 'ExecutionCancelRequested']);
+    const detail = await executions.get(actor, id);
+    expect(detail.timeline?.map((t) => t.status)).toEqual(['planned', 'snoozed', 'due', 'requested']);
+
+    // 어제 건을 끝난 상태로 넣고 지난 실행을 커서로 읽습니다.
+    const routineId = detail.routineId;
+    await store.transaction(async (uow) => {
+      for (const [i, day] of ['2026-10-30', '2026-11-02'].entries()) {
+        const dueAt = new Date(`${day}T18:30:00+09:00`);
+        const execution = {
+          id: randomUUID(), routineId, routineVersion: 1, dueAt, status: 'succeeded' as const, cancelReason: null, attempt: 0,
+          snoozedUntil: null, snoozeCount: 0, expiresAt: null, vehicleActionRef: `va-${i}`, presentationRef: null, lastError: null, statusChangedAt: dueAt,
+        };
+        await uow.insertExecution(execution, { subjectRef: actor.subjectRef, vehicleRef: actor.vehicleRef, dataMode: 'test' },
+          { executionId: execution.id, fromStatus: null, toStatus: 'succeeded', source: 'vehicle_report', commandRef: null, reportRef: null, at: dueAt, receivedAt: dueAt, payload: null });
+      }
+    });
+    const first = await executions.listPast(actor, { limit: 1 });
+    expect(first.items.map((e) => e.dueAt)).toEqual(['2026-11-02T09:30:00.000Z']);
+    expect(first.items[0].timeline).toBeNull();
+    const second = await executions.listPast(actor, { limit: 1, cursor: first.nextCursor! });
+    expect(second.items.map((e) => e.dueAt)).toEqual(['2026-10-30T09:30:00.000Z']);
+    expect(second.nextCursor).toBeNull();
   });
 });
