@@ -8,9 +8,11 @@ android {
         applicationId = "com.ruple.probe"
         minSdk = 28
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 8
+        versionName = "0.5.0"
         buildConfigField("String", "NAVI_HELPER_VERSION", "\"3.0.5\"")
+        buildConfigField("String", "VEHICLE_SDK_VERSION", "\"2.3.2\"")
+        buildConfigField("String", "FUSED_LOCATION_SDK_VERSION", "\"1.1.3\"")
     }
     buildFeatures { buildConfig = true }
     compileOptions {
@@ -21,4 +23,6 @@ android {
 
 dependencies {
     implementation("ai.pleos.playground:NaviHelper:3.0.5")
+    implementation("ai.pleos.playground:Vehicle:2.3.2")
+    implementation("ai.pleos.playground:FusedLocation:1.1.3")
 }

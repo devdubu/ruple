@@ -1,0 +1,28 @@
+[
+  {
+    "event": "app_started",
+    "permission_granted": false
+  },
+  {
+    "event": "is_supported",
+    "value": true
+  },
+  {
+    "event": "api_exception",
+    "api": "getLastKnownLocation",
+    "error_class": "java.lang.SecurityException",
+    "message": "need Permission pleos.car.permission.FUSED_LOCATION"
+  },
+  {
+    "event": "api_exception",
+    "api": "registerFusedLocationCallback",
+    "error_class": "java.lang.SecurityException",
+    "message": "need Permission pleos.car.permission.FUSED_LOCATION"
+  },
+  {
+    "event": "api_exception",
+    "api": "addProximityAlert",
+    "error_class": "java.lang.SecurityException",
+    "message": "need Permission pleos.car.permission.FUSED_LOCATION"
+  }
+]

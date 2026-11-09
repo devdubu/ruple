@@ -1,0 +1,14 @@
+{
+  "latitude": 0,
+  "longitude": 0,
+  "displayLatitude": null,
+  "displayLongitude": null,
+  "name": "",
+  "address": "",
+  "remainDistance": 0,
+  "remainTime": 0,
+  "tollFare": 0,
+  "poiId": "",
+  "poiSubId": null,
+  "poiProvider": ""
+}

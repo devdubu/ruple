@@ -1,10 +1,10 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, Module, NotFoundException, Param,
-  ParseUUIDPipe, Post, Query, Req, UnauthorizedException, type OnApplicationShutdown, type Type,
+  Body, Controller, Get, HttpCode, Inject, Module, Param, ParseUUIDPipe, Post, Query, Req, type OnApplicationShutdown, type Type,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { ContextError, type ProposalService, type ResponseRequest } from '@ruple/context-server';
-import { requestContext } from '@ruple/platform-server';
+import type { EvidenceService, ProposalService, ResponseRequest } from '@ruple/context-server';
+import { EVIDENCE, EvidenceController } from '../evidence/evidence.controller';
+import { answer, principalOf, type Request } from './http';
 import { ListProposalsQuery, RecordRoutineReactionDto, RespondToProposalDto } from './proposals.dto';
 
 // Proposal query and response API under /api/v1/context/proposals. The shared auth guard applies.
@@ -12,27 +12,6 @@ import { ListProposalsQuery, RecordRoutineReactionDto, RespondToProposalDto } fr
 
 const PROPOSALS = Symbol('ProposalService');
 const SHUTDOWN = Symbol('ProposalsShutdown');
-
-type Request = Parameters<typeof requestContext>[0];
-
-function principalOf(request: Request) {
-  const principal = requestContext(request).principal;
-  if (!principal) throw new UnauthorizedException();
-  return principal;
-}
-
-async function answer<T>(work: Promise<T>): Promise<T> {
-  try {
-    return await work;
-  } catch (error) {
-    if (error instanceof ContextError) {
-      if (error.code === 'NOT_FOUND') throw new NotFoundException();
-      if (error.code === 'CONFLICT') throw new ConflictException();
-      throw new BadRequestException();
-    }
-    throw error;
-  }
-}
 
 @ApiTags('context-proposals')
 @ApiBearerAuth()
@@ -80,10 +59,15 @@ class ProposalsLifetime implements OnApplicationShutdown {
   onApplicationShutdown() { return this.shutdown(); }
 }
 
-export function createProposalsModule(proposals: ProposalService, shutdown: () => Promise<void> = async () => {}): Type {
+export function createProposalsModule(
+  proposals: ProposalService, evidence?: EvidenceService, shutdown: () => Promise<void> = async () => {},
+): Type {
   @Module({
-    controllers: [ProposalsController, RoutineReactionsController],
-    providers: [{ provide: PROPOSALS, useValue: proposals }, { provide: SHUTDOWN, useValue: shutdown }, ProposalsLifetime],
+    controllers: [ProposalsController, RoutineReactionsController, ...(evidence ? [EvidenceController] : [])],
+    providers: [
+      { provide: PROPOSALS, useValue: proposals }, { provide: SHUTDOWN, useValue: shutdown }, ProposalsLifetime,
+      ...(evidence ? [{ provide: EVIDENCE, useValue: evidence }] : []),
+    ],
   })
   class ProposalsModule {}
   return ProposalsModule;

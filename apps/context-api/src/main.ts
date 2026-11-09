@@ -1,4 +1,4 @@
-import { createDatabase, createProposalService } from '@ruple/context-server';
+import { createDatabase, createEvidenceService, createProposalService } from '@ruple/context-server';
 import { runService } from '@ruple/platform-server';
 import { serviceOptions } from './app';
 
@@ -8,8 +8,10 @@ function options() {
   const url = process.env.CONTEXT_DATABASE_URL;
   if (!url) return serviceOptions();
   const resource = createDatabase(url);
+  const clock = { now: () => new Date() };
   return serviceOptions({
-    proposals: createProposalService(resource.db, { now: () => new Date() }),
+    proposals: createProposalService(resource.db, clock),
+    evidence: createEvidenceService(resource.db, clock),
     readinessChecks: [() => resource.ready()],
     shutdown: () => resource.close(),
   });

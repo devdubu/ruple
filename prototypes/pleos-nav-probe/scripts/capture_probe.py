@@ -12,10 +12,20 @@ import time
 
 from summarize_probe import summarize
 from summarize_navigation import summarize_navigation
+from summarize_vehicle import summarize_vehicle
+from summarize_location import summarize_location
 
 PROJECT = Path(__file__).resolve().parents[1]
 REPO = PROJECT.parents[1]
 PACKAGE = "com.ruple.probe"
+FINISH_EVENTS = {"navigation_observation_finished", "vehicle_observation_finished",
+                 "location_observation_finished"}
+MODES = {
+    "lists": ("latest-session.txt", "probe", "MainActivity"),
+    "navigation": ("latest-navigation-session.txt", "navprobe", "NavigationProbeActivity"),
+    "vehicle": ("latest-vehicle-session.txt", "vehprobe", "VehicleProbeActivity"),
+    "location": ("latest-location-session.txt", "locprobe", "LocationProbeActivity"),
+}
 
 
 class CaptureHealth:
@@ -44,7 +54,7 @@ class CaptureHealth:
                 "successful_reads": self.successful_reads,
                 "last_successful_read_at": self.last_successful_read_at,
                 "read_error_count": len(self.errors), "read_errors": self.errors,
-                "observation_finished_observed": any(e["event"] == "navigation_observation_finished" for e in events),
+                "observation_finished_observed": any(e["event"] in FINISH_EVENTS for e in events),
                 "sdk_release_observed": any(e["event"] == "sdk_released" for e in events)}
 
 
@@ -71,7 +81,7 @@ def main():
     parser.add_argument("--serial", required=True)
     parser.add_argument("--label", required=True)
     parser.add_argument("--seconds", type=int, default=100)
-    parser.add_argument("--probe", choices=["lists", "navigation"], default="lists")
+    parser.add_argument("--probe", choices=sorted(MODES), default="lists")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.label) or args.seconds < 1:
         parser.error("Use a simple label and a positive observation duration")
@@ -106,9 +116,9 @@ def main():
     adb("install", "--user", user, "-r", str(apk))
     adb("shell", "am", "force-stop", "--user", user, PACKAGE)
     navigation = args.probe == "navigation"
-    pointer = "latest-navigation-session.txt" if navigation else "latest-session.txt"
-    prefix = "navprobe" if navigation else "probe"
-    activity = "NavigationProbeActivity" if navigation else "MainActivity"
+    vehicle = args.probe == "vehicle"
+    location = args.probe == "location"
+    pointer, prefix, activity = MODES[args.probe]
     app_file("rm", "-f", f"no_backup/{pointer}")
     adb("shell", "am", "start", "--user", user, "-n", f"{PACKAGE}/.{activity}")
     capture_started = time.monotonic()
@@ -141,8 +151,8 @@ def main():
                 data, events, expected_name = result.stdout, parsed, name
                 health.success()
                 (folder / "events.jsonl").write_bytes(data)
-                finished = (any(e["event"] == "navigation_observation_finished" for e in events)
-                            and any(e["event"] == "sdk_released" for e in events)) if navigation else can_finish_capture(events)
+                finished = (any(e["event"] in FINISH_EVENTS for e in events)
+                            and any(e["event"] == "sdk_released" for e in events)) if navigation or vehicle or location else can_finish_capture(events)
                 if finished:
                     reason = "expected_events_observed"
                     break
@@ -157,7 +167,9 @@ def main():
     (folder / "environment.json").write_text(json.dumps(environment, indent=2) + "\n")
     if not data:
         raise RuntimeError(f"No event file captured; inspect collector state in {folder}")
-    result = summarize_navigation(events) if navigation else summarize(events)
+    result = (summarize_navigation(events) if navigation
+              else summarize_vehicle(events) if vehicle
+              else summarize_location(events) if location else summarize(events))
     result["collection"] = environment["collection"]
     (folder / "summary.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps({"local_output": str(folder), "summary": result}, ensure_ascii=False, indent=2))

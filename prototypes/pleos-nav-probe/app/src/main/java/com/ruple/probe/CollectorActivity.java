@@ -1,0 +1,479 @@
+package com.ruple.probe;
+
+import android.app.Activity;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import ai.pleos.playground.location.fused.FusedLocation;
+import ai.pleos.playground.location.fused.listener.FusedLocationListener;
+import ai.pleos.playground.location.fused.listener.ProximityAlertListener;
+import ai.pleos.playground.location.fused.model.LocationData;
+import ai.pleos.playground.location.fused.model.ProximityAlertEvent;
+import ai.pleos.playground.location.fused.model.ProximityAlertRequest;
+import ai.pleos.playground.location.fused.model.ProximityTransition;
+import ai.pleos.playground.navi.constants.NaviErrorCode;
+import ai.pleos.playground.navi.data.BookmarkInfo;
+import ai.pleos.playground.navi.data.DestinationInfo;
+import ai.pleos.playground.navi.data.RecentDestinationInfo;
+import ai.pleos.playground.navi.data.RouteStartInfo;
+import ai.pleos.playground.navi.helper.NaviHelper;
+import ai.pleos.playground.navi.helper.listener.NaviHelperEventListener;
+import ai.pleos.playground.vehicle.Vehicle;
+import ai.pleos.playground.vehicle.api.Door;
+import ai.pleos.playground.vehicle.api.EvBattery;
+import ai.pleos.playground.vehicle.api.Fuel;
+import ai.pleos.playground.vehicle.api.Gear;
+import ai.pleos.playground.vehicle.api.HVAC;
+import ai.pleos.playground.vehicle.api.Odometer;
+import ai.pleos.playground.vehicle.api.Safety;
+import ai.pleos.playground.vehicle.api.model.area.DoorArea;
+import ai.pleos.playground.vehicle.api.model.area.SeatArea;
+import ai.pleos.playground.vehicle.constant.area.DoorValue;
+import ai.pleos.playground.vehicle.constant.area.SeatValue;
+import ai.pleos.playground.vehicle.constant.control.OilLevelState;
+import ai.pleos.playground.vehicle.constant.control.VehicleGear;
+import ai.pleos.playground.vehicle.listener.DistanceDrivenListener;
+import ai.pleos.playground.vehicle.listener.EvBatteryStateOfChargeListener;
+import ai.pleos.playground.vehicle.listener.GearSelectionListener;
+import ai.pleos.playground.vehicle.listener.RangeRemainingListener;
+import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
+
+/**
+ * Sends what the Pleos SDKs actually deliver to the track A server (contracts/drafts/context-evidence-ingest).
+ * Emulator only: values are stored as test data. It reports observations and never interprets them or controls the car.
+ */
+public final class CollectorActivity extends Activity {
+    private static final String TAG = "RupleCollector";
+    /** The host machine as seen from the Android emulator. */
+    private static final String DEFAULT_SERVER = "http://10.0.2.2:3001";
+    private static final String ORIGIN = "emulator_live";
+    private static final long RETRY_MS = 3_000;
+    private static final long READ_EVERY_MS = 60_000;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private final Map<String, String> lastSent = new HashMap<>();
+    private final Set<String> watchedZones = new HashSet<>();
+    private final DoorArea allDoors = new DoorArea(DoorValue.ROW_1_LEFT, DoorValue.ROW_1_RIGHT,
+            DoorValue.ROW_2_LEFT, DoorValue.ROW_2_RIGHT);
+    private final SeatArea driverSeat = new SeatArea(SeatValue.ROW_1_LEFT);
+    private String server;
+    private NaviHelper navi;
+    private FusedLocation location;
+    private Vehicle vehicle;
+    private Odometer odometer;
+    private EvBattery battery;
+    private Gear gear;
+    private Fuel fuel;
+    private Safety safety;
+    private Door door;
+    private HVAC hvac;
+    private TextView status;
+    private TextView output;
+    private volatile boolean stopped;
+    private boolean bookmarksSent;
+    private boolean recentSent;
+    private boolean awaitingDestination;
+    private volatile Long lastFixMillis;
+    private int sentCount;
+    private int droppedCount;
+
+    private final NaviHelperEventListener naviListener = new NaviHelperEventListener() {
+        @Override public void onBookmarkInfo(List<BookmarkInfo> values) { main.post(() -> sendBookmarks(values)); }
+        @Override public void onRecentDestinationInfo(List<RecentDestinationInfo> values) { main.post(() -> sendRecent(values)); }
+        @Override public void onBookMarkChanged() { main.post(() -> call("bookmarks", () -> navi.getBookmarkInfo())); }
+        @Override public void onRouteStarted(RouteStartInfo value) {
+            main.post(() -> {
+                send(intent("route_started").putOpt("destinationName", value.getName())
+                        .putOpt("plannedDurationS", value.getDuration()).putOpt("plannedDistanceM", value.getDistance()).build());
+                awaitingDestination = true;
+                // The start callback carries no place identifier, so the destination is read right after it.
+                call("destination", () -> navi.getDestinationInfo());
+            });
+        }
+        // onRouteEnded arrives together with onRouteStarted (2026-11-02 measurement), so it says nothing about the end.
+        @Override public void onRouteCancelled() { main.post(() -> send(intent("route_cancelled").build())); }
+        @Override public void onDestinationInfo(DestinationInfo value) {
+            main.post(() -> {
+                if (!awaitingDestination) return;
+                awaitingDestination = false;
+                try {
+                    send(intent("destination_read").putOpt("destination", place(value.getName(), value.getAddress(),
+                            value.getLatitude(), value.getLongitude(), value.getPoiId(), value.getPoiSubId(), value.getPoiProvider())).build());
+                } catch (JSONException e) { log("destination_payload_failed " + e.getMessage()); }
+                refreshZones();
+            });
+        }
+        @Override public void onError(NaviErrorCode code) { main.post(() -> log("navi_error " + code)); }
+    };
+
+    private final FusedLocationListener locationUpdates = new FusedLocationListener() {
+        @Override public void onChanged(LocationData value) { lastFixMillis = value.getTimestampMillis(); }
+        @Override public void onError(Exception e) { main.post(() -> log("location_error " + e.getMessage())); }
+    };
+
+    private final DistanceDrivenListener distanceListener = new DistanceDrivenListener() {
+        @Override public void onDistanceDrivenUpdated(Float value) { number("odometer_km", value, "km"); }
+        @Override public void onFailed(Exception e) { failed("odometer_km", e); }
+    };
+    private final RangeRemainingListener rangeListener = new RangeRemainingListener() {
+        @Override public void onRangeRemainingChanged(Float value) { number("range_remaining_m", value, "m"); }
+        @Override public void onFailed(Exception e) { failed("range_remaining_m", e); }
+    };
+    private final EvBatteryStateOfChargeListener socListener = new EvBatteryStateOfChargeListener() {
+        @Override public void onEvBatteryStateOfChargeUpdated(Integer value) { number("ev_soc_percent", value, "%"); }
+        @Override public void onFailed(Exception e) { failed("ev_soc_percent", e); }
+    };
+    private final GearSelectionListener gearListener = new GearSelectionListener() {
+        @Override public void onSelected(VehicleGear value) { text("gear", value == null ? null : value.name()); }
+        @Override public void onFailed(Exception e) { failed("gear", e); }
+    };
+
+    private final Runnable periodicRead = new Runnable() {
+        @Override public void run() {
+            if (stopped) return;
+            readOnce();
+            main.postDelayed(this, READ_EVERY_MS);
+        }
+    };
+
+    @Override public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(24, 12, 24, 12);
+        TextView title = new TextView(this);
+        title.setText("루플레 · 차량 수집기\nSDK가 준 값을 서버로 보냅니다 · 에뮬레이터 전용 · 차량 제어 없음");
+        title.setTextSize(20);
+        layout.addView(title);
+        status = new TextView(this);
+        status.setTextSize(18);
+        layout.addView(status);
+        ScrollView scroll = new ScrollView(this);
+        output = new TextView(this);
+        output.setTextSize(13);
+        output.setTextIsSelectable(true);
+        scroll.addView(output);
+        layout.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(layout);
+
+        if (!("ranchu".equals(Build.HARDWARE) && "crp_avd_arm64".equals(Build.PRODUCT))) {
+            log("not_emulator: a real vehicle needs a verified identity, so nothing is sent");
+            return;
+        }
+        String requested = getIntent().getStringExtra("server");
+        server = requested == null ? DEFAULT_SERVER : requested;
+        log("server " + server);
+        startNavi();
+        startLocation();
+        startVehicle();
+    }
+
+    private void startNavi() {
+        navi = new NaviHelper(getApplicationContext());
+        try {
+            navi.initialize(() -> {
+                main.post(() -> {
+                    if (stopped) return;
+                    navi.addListener(naviListener);
+                    call("bookmarks", () -> navi.getBookmarkInfo());
+                    call("recent", () -> navi.getRecentDestinationInfo());
+                    refreshZones();
+                });
+                return Unit.INSTANCE;
+            }, e -> { main.post(() -> log("navi_connection_failed " + e.getMessage())); return Unit.INSTANCE; });
+        } catch (Exception e) { log("navi_init_failed " + e.getMessage()); }
+    }
+
+    private void startLocation() {
+        try {
+            location = new FusedLocation(getApplicationContext());
+            location.initialize();
+            location.registerFusedLocationCallback(locationUpdates);
+        } catch (Exception e) {
+            location = null;
+            log("location_unavailable " + e.getMessage());
+        }
+    }
+
+    private void startVehicle() {
+        try {
+            vehicle = new Vehicle(getApplicationContext());
+            vehicle.initialize();
+            odometer = vehicle.getOdometer();
+            battery = vehicle.getEvBattery();
+            gear = vehicle.getGear();
+            fuel = vehicle.getFuel();
+            safety = vehicle.getSafety();
+            door = vehicle.getDoor();
+            hvac = vehicle.getHVAC();
+            call("odometer", () -> odometer.registerDistanceDriven(distanceListener));
+            call("range", () -> odometer.registerRangeRemainingListener(rangeListener));
+            call("soc", () -> battery.registerEvBatteryStateOfCharge(socListener));
+            call("gear", () -> gear.registerGearSelection(gearListener));
+            main.post(periodicRead);
+        } catch (Exception e) { log("vehicle_init_failed " + e.getMessage()); }
+    }
+
+    private interface Call<T> { void run(Function1<T, Unit> ok, Function1<Exception, Unit> fail); }
+    private interface Value<T> { void accept(T value); }
+
+    private <T> void read(String metric, Call<T> call, Value<T> value) {
+        try {
+            call.run(result -> { value.accept(result); return Unit.INSTANCE; }, e -> { failed(metric, e); return Unit.INSTANCE; });
+        } catch (Exception e) { failed(metric, e); }
+    }
+
+    /** Values without a subscription, and those the emulator does not support, which are reported as such. */
+    private void readOnce() {
+        this.<Float>read("cabin_temperature_c", (ok, fail) -> hvac.getHvacTemperatureCurrent(driverSeat, ok, fail),
+                v -> number("cabin_temperature_c", v, "C"));
+        this.<Boolean>read("door_lock", (ok, fail) -> door.getDoorLockState(allDoors, ok, fail),
+                v -> text("door_lock", v == null ? null : (v ? "LOCKED" : "UNLOCKED")));
+        this.<Integer>read("fuel_percent", (ok, fail) -> fuel.getFuelPercent(ok, fail), v -> number("fuel_percent", v, "%"));
+        this.<OilLevelState>read("engine_oil_level", (ok, fail) -> safety.getEngineOilLevelState(ok, fail),
+                v -> text("engine_oil_level", v == null ? null : v.name()));
+        this.<Boolean>read("washer_fluid_low", (ok, fail) -> safety.hasLowWasherFluidWarning(ok, fail),
+                v -> text("washer_fluid_low", v == null ? null : String.valueOf(v)));
+    }
+
+    // ── Payloads ────────────────────────────────────────────────────────
+
+    private static final class Body {
+        private final JSONObject json;
+        Body(JSONObject json) { this.json = json; }
+        Body putOpt(String key, Object value) {
+            try { json.putOpt(key, value); } catch (JSONException e) { throw new IllegalArgumentException(e); }
+            return this;
+        }
+        JSONObject build() { return json; }
+    }
+
+    private Body base(String kind) {
+        try {
+            return new Body(new JSONObject().put("eventId", UUID.randomUUID().toString()).put("kind", kind)
+                    .put("dataOrigin", ORIGIN)
+                    // The contract allows at most milliseconds; Instant.now() can carry microseconds.
+                    .put("deviceReceivedAt", Instant.now().truncatedTo(ChronoUnit.MILLIS).toString()));
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    private Body intent(String event) { return base("destination_intent").putOpt("event", event); }
+
+    private static JSONObject place(String name, String address, double latitude, double longitude,
+            String poiId, String poiSubId, String poiProvider) throws JSONException {
+        return new JSONObject().put("name", name == null ? "" : name).put("address", address == null ? "" : address)
+                .put("latitude", latitude).put("longitude", longitude).put("poiId", poiId == null ? "" : poiId)
+                .put("poiSubId", poiSubId == null ? JSONObject.NULL : poiSubId).put("poiProvider", poiProvider == null ? "" : poiProvider);
+    }
+
+    private void sendBookmarks(List<BookmarkInfo> values) {
+        try {
+            JSONArray items = new JSONArray();
+            for (BookmarkInfo v : values) {
+                items.put(place(v.getName(), v.getAddress(), v.getLatitude(), v.getLongitude(), v.getPoiId(), v.getPoiSubId(), v.getPoiProvider())
+                        .put("category", String.valueOf(v.getCategory())));
+            }
+            send(base("bookmark_list").putOpt("firstSinceAppStart", !bookmarksSent).putOpt("outcome", "received").putOpt("items", items).build());
+            bookmarksSent = true;
+            refreshZones();
+        } catch (JSONException e) { log("bookmark_payload_failed " + e.getMessage()); }
+    }
+
+    private void sendRecent(List<RecentDestinationInfo> values) {
+        try {
+            JSONArray items = new JSONArray();
+            for (RecentDestinationInfo v : values) {
+                items.put(place(v.getName(), v.getAddress(), v.getLatitude(), v.getLongitude(), v.getPoiId(), v.getPoiSubId(), v.getPoiProvider()));
+            }
+            send(base("recent_destination_list").putOpt("firstSinceAppStart", !recentSent).putOpt("outcome", "received").putOpt("items", items).build());
+            recentSent = true;
+            refreshZones();
+        } catch (JSONException e) { log("recent_payload_failed " + e.getMessage()); }
+    }
+
+    /** Odometer values repeat about every 4 seconds; only a change is worth sending. */
+    private boolean changed(String metric, String value) {
+        synchronized (lastSent) {
+            if (value.equals(lastSent.get(metric))) return false;
+            lastSent.put(metric, value);
+            return true;
+        }
+    }
+
+    private void number(String metric, Number value, String unit) {
+        if (value == null || !changed(metric, value.toString())) return;
+        send(base("vehicle_state").putOpt("metric", metric).putOpt("outcome", "received")
+                .putOpt("valueNumber", value.doubleValue()).putOpt("unit", unit).build());
+    }
+
+    private void text(String metric, String value) {
+        if (value == null || !changed(metric, value)) return;
+        send(base("vehicle_state").putOpt("metric", metric).putOpt("outcome", "received").putOpt("valueText", value).build());
+    }
+
+    private void failed(String metric, Exception e) {
+        String message = String.valueOf(e.getMessage());
+        // The same "not supported" arrives in two shapes depending on the call (2026-11-02 measurement).
+        boolean unsupported = message.contains("NOT_SUPPORTED") || message.contains("not supported");
+        if (!changed(metric, "failed:" + unsupported)) return;
+        send(base("vehicle_state").putOpt("metric", metric).putOpt("outcome", unsupported ? "unsupported" : "fetch_failed")
+                .putOpt("errorDetail", message.length() > 900 ? message.substring(0, 900) : message).build());
+    }
+
+    // ── Zones ───────────────────────────────────────────────────────────
+
+    private void watch(String geofenceId, double latitude, double longitude, float radius) {
+        if (location == null || !watchedZones.add(geofenceId)) return;
+        ProximityAlertRequest request = new ProximityAlertRequest(latitude, longitude, radius,
+                EnumSet.of(ProximityTransition.ENTER, ProximityTransition.EXIT));
+        call("zone", () -> location.addProximityAlert(request, new ProximityAlertListener() {
+            @Override public void onRegistered(String alertId) { main.post(() -> log("zone_registered " + alertId)); }
+            @Override public void onTransition(ProximityAlertEvent value) {
+                main.post(() -> {
+                    Body body = base("geofence_transition").putOpt("geofenceId", geofenceId)
+                            .putOpt("alertId", value.getAlertId()).putOpt("transition", String.valueOf(value.getTransition()));
+                    // The alert has no time of its own; the last location fix is the closest measured time.
+                    if (lastFixMillis != null) body.putOpt("observedAt", Instant.ofEpochMilli(lastFixMillis).toString());
+                    send(body.build());
+                });
+            }
+            @Override public void onError(Exception e) { main.post(() -> log("zone_error " + e.getMessage())); }
+        }));
+    }
+
+    /** Runs after what was queued before it, so zones include the places just sent. */
+    private void refreshZones() {
+        if (stopped) return;
+        network.execute(() -> {
+            try {
+                JSONObject list = exchange("GET", "/api/v1/context/geofences?dataOrigin=" + ORIGIN, null);
+                JSONArray zones = list.getJSONArray("geofences");
+                main.post(() -> {
+                    for (int i = 0; i < zones.length(); i++) {
+                        JSONObject zone = zones.optJSONObject(i);
+                        watch(zone.optString("geofenceId"), zone.optDouble("latitude"), zone.optDouble("longitude"), (float) zone.optDouble("radiusM"));
+                    }
+                    log("zones " + watchedZones.size());
+                });
+            } catch (Exception e) { main.post(() -> log("zones_failed " + e.getMessage())); }
+        });
+    }
+
+    // ── Sending ─────────────────────────────────────────────────────────
+
+    /** One at a time and in order. No answer means the same event, with the same key, is sent again. */
+    private void send(JSONObject body) {
+        if (stopped) return;
+        network.execute(() -> {
+            while (!stopped) {
+                try {
+                    exchange("POST", "/api/v1/context/evidence", body);
+                    main.post(() -> { sentCount++; report(body.optString("kind")); });
+                    return;
+                } catch (Rejected e) {
+                    main.post(() -> { droppedCount++; log("dropped " + body.optString("kind") + " " + e.getMessage()); report(""); });
+                    return;
+                } catch (Exception e) {
+                    main.post(() -> log("retrying " + e));
+                    try { Thread.sleep(RETRY_MS); } catch (InterruptedException stop) { return; }
+                }
+            }
+        });
+    }
+
+    private static final class Rejected extends Exception {
+        Rejected(String message) { super(message); }
+    }
+
+    private JSONObject exchange(String method, String path, JSONObject body) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(server + path).openConnection();
+        try {
+            connection.setRequestMethod(method);
+            connection.setConnectTimeout(5_000);
+            connection.setReadTimeout(10_000);
+            connection.setRequestProperty("accept", "application/json");
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("content-type", "application/json");
+                try (OutputStream out = connection.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+            }
+            int code = connection.getResponseCode();
+            if (code >= 500) throw new IllegalStateException("server " + code);
+            // A 4xx answer will not change on a resend, so it is logged and dropped as a collector error.
+            if (code >= 400) throw new Rejected("http " + code);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (InputStream in = connection.getInputStream()) {
+                byte[] buffer = new byte[4096];
+                for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) bytes.write(buffer, 0, n);
+            }
+            return new JSONObject(bytes.toString(StandardCharsets.UTF_8.name()));
+        } finally { connection.disconnect(); }
+    }
+
+    // ── Screen and shutdown ─────────────────────────────────────────────
+
+    private interface Action { void run(); }
+
+    private void call(String name, Action action) {
+        try { action.run(); } catch (Exception e) { log(name + "_failed " + e.getMessage()); }
+    }
+
+    private void report(String kind) {
+        status.setText("보냄 " + sentCount + " · 거절됨 " + droppedCount + " · 감시 구역 " + watchedZones.size());
+        if (!kind.isEmpty()) log("sent " + kind);
+    }
+
+    private void log(String line) {
+        Log.i(TAG, line);
+        if (output != null) output.append(line + "\n");
+    }
+
+    @Override protected void onDestroy() {
+        stopped = true;
+        main.removeCallbacksAndMessages(null);
+        network.shutdownNow();
+        if (navi != null) call("navi_release", () -> navi.release());
+        if (location != null) {
+            call("location_unregister", () -> location.unregisterFusedLocationCallback(locationUpdates));
+            call("location_release", () -> location.release());
+        }
+        if (odometer != null) {
+            call("odometer_unregister", () -> odometer.unregisterDistanceDriven(distanceListener));
+            call("range_unregister", () -> odometer.unregisterRangeRemainingListener(rangeListener));
+        }
+        if (battery != null) call("soc_unregister", () -> battery.unregisterEvBatteryStateOfCharge(socListener));
+        if (gear != null) call("gear_unregister", () -> gear.unregisterGearSelection(gearListener));
+        if (vehicle != null) call("vehicle_release", () -> vehicle.release());
+        super.onDestroy();
+    }
+}

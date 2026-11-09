@@ -1,0 +1,147 @@
+{
+  "distance": 12319,
+  "eta": 1129,
+  "estimatedSocAtDest": 97,
+  "energyConsumption": 1567.748779296875,
+  "summary": {
+    "trafficConditions": [
+      {
+        "congestionType": "SLOW",
+        "startRatio": 0,
+        "endRatio": 4
+      },
+      {
+        "congestionType": "SLOW",
+        "startRatio": 4,
+        "endRatio": 8
+      },
+      {
+        "congestionType": "FAST",
+        "startRatio": 8,
+        "endRatio": 12
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 12,
+        "endRatio": 16
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 16,
+        "endRatio": 20
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 20,
+        "endRatio": 24
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 24,
+        "endRatio": 28
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 28,
+        "endRatio": 32
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 32,
+        "endRatio": 36
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 36,
+        "endRatio": 40
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 40,
+        "endRatio": 44
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 44,
+        "endRatio": 48
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 48,
+        "endRatio": 52
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 52,
+        "endRatio": 56
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 56,
+        "endRatio": 60
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 60,
+        "endRatio": 64
+      },
+      {
+        "congestionType": "MODERATE",
+        "startRatio": 64,
+        "endRatio": 68
+      },
+      {
+        "congestionType": "HEAVY",
+        "startRatio": 68,
+        "endRatio": 72
+      },
+      {
+        "congestionType": "SLOW",
+        "startRatio": 72,
+        "endRatio": 76
+      },
+      {
+        "congestionType": "SLOW",
+        "startRatio": 76,
+        "endRatio": 80
+      },
+      {
+        "congestionType": "SLOW",
+        "startRatio": 80,
+        "endRatio": 84
+      },
+      {
+        "congestionType": "SLOW",
+        "startRatio": 84,
+        "endRatio": 88
+      },
+      {
+        "congestionType": "HEAVY",
+        "startRatio": 88,
+        "endRatio": 92
+      },
+      {
+        "congestionType": "SLOW",
+        "startRatio": 92,
+        "endRatio": 96
+      },
+      {
+        "congestionType": "HEAVY",
+        "startRatio": 96,
+        "endRatio": 100
+      }
+    ],
+    "routePoints": [
+      {
+        "latitude": 37.4854426,
+        "longitude": 127.036337,
+        "poiName": "42dot",
+        "poiId": "36khp37hh8gqcm5nqhe5",
+        "ratioOnRoute": 100.0,
+        "poiType": "NORMAL",
+        "pointType": "DESTINATION",
+        "settingType": "MANUAL"
+      }
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "target": "fuel_percent",
+    "step": "capability_failed",
+    "error_class": "ai.pleos.playground.vehicle.callback.exception.a",
+    "message": "ERROR_NOT_SUPPORTED_PROPERTY"
+  },
+  {
+    "target": "fuel_percent",
+    "step": "read_failed",
+    "error_class": "java.lang.Exception",
+    "message": "java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: 0x21400be5"
+  },
+  {
+    "target": "engine_oil_level",
+    "step": "capability_failed",
+    "error_class": "ai.pleos.playground.vehicle.callback.exception.a",
+    "message": "ERROR_NOT_SUPPORTED_PROPERTY"
+  },
+  {
+    "target": "engine_oil_level",
+    "step": "read_failed",
+    "error_class": "java.lang.Exception",
+    "message": "java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: ENGINE_OIL_LEVEL"
+  },
+  {
+    "target": "washer_fluid_low",
+    "step": "capability_failed",
+    "error_class": "ai.pleos.playground.vehicle.callback.exception.a",
+    "message": "ERROR_NOT_SUPPORTED_PROPERTY"
+  },
+  {
+    "target": "washer_fluid_low",
+    "step": "read_failed",
+    "error_class": "java.lang.Exception",
+    "message": "java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: 0x2120071e"
+  },
+  {
+    "target": "telltales",
+    "step": "read_failed",
+    "error_class": "java.lang.SecurityException",
+    "message": "getTelltalesInfo need Permission"
+  }
+]

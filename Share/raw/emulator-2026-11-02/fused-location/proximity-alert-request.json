@@ -1,0 +1,9 @@
+{
+  "latitude": 37.5665,
+  "longitude": 126.978,
+  "radiusMeters": 200,
+  "transitionTypes": [
+    "ENTER",
+    "EXIT"
+  ]
+}

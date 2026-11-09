@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ContextError, type ProposalService } from '@ruple/context-server';
+import { ContextError, type EvidenceService, type ProposalService } from '@ruple/context-server';
 import { createApp } from '../app';
 
 const proposalId = '11111111-1111-4111-8111-111111111111';
@@ -110,6 +110,59 @@ describe('context proposals HTTP API', () => {
     const response = await (await start(proposals)).inject({ method: 'POST', url: '/api/v1/context/routine-reactions', payload });
     expect(response.statusCode).toBe(400);
     expect(proposals.recordReaction).not.toHaveBeenCalled();
+  });
+
+  describe('car collector', () => {
+    const evidenceUrl = '/api/v1/context/evidence';
+    const common = { eventId: commandId, dataOrigin: 'emulator_live', deviceReceivedAt: '2026-11-09T00:00:00Z' };
+    const item = { name: '', address: '', latitude: 0, longitude: 0, poiId: '', poiSubId: null, poiProvider: '' };
+    const stubEvidence = () => ({
+      ingest: vi.fn(async () => ({ eventId: commandId }) as never),
+      geofences: vi.fn(async () => ({ geofences: [] })),
+    }) satisfies EvidenceService;
+    async function startCollector(evidence: EvidenceService) {
+      app = await createApp({ proposals: stubService(), evidence, env: developmentEnv });
+      await app.init();
+      await app.getHttpAdapter().getInstance().ready();
+      return app;
+    }
+
+    it.each([
+      ['a recent destination list', { kind: 'recent_destination_list', firstSinceAppStart: true, outcome: 'received', items: [item] }],
+      ['a destination read', { kind: 'destination_intent', event: 'destination_read', destination: item }],
+      ['an odometer value', { kind: 'vehicle_state', metric: 'odometer_km', outcome: 'received', valueNumber: 12346, unit: 'km' }],
+      ['an unsupported value', { kind: 'vehicle_state', metric: 'engine_oil_level', outcome: 'unsupported', errorDetail: 'ERROR' }],
+    ])('accepts %s', async (_name, payload) => {
+      const evidence = stubEvidence();
+      const response = await (await startCollector(evidence)).inject({ method: 'POST', url: evidenceUrl, payload: { ...common, ...payload } });
+      expect(response.statusCode).toBe(200);
+      expect(evidence.ingest).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['an unknown kind', { kind: 'speed' }],
+      ['a data mode from the client', { kind: 'destination_intent', event: 'route_cancelled', dataMode: 'real' }],
+      ['synthetic data through the API', { kind: 'destination_intent', event: 'route_cancelled', dataOrigin: 'synthetic_seed' }],
+      ['display coordinates', { kind: 'destination_intent', event: 'destination_read', destination: { ...item, displayLatitude: 1 } }],
+      ['a received list without items', { kind: 'recent_destination_list', firstSinceAppStart: true, outcome: 'received' }],
+      ['a failure with items', { kind: 'recent_destination_list', firstSinceAppStart: true, outcome: 'fetch_failed', items: [], errorDetail: 'x' }],
+      ['a failure without detail', { kind: 'vehicle_state', metric: 'gear', outcome: 'fetch_failed' }],
+      ['an unknown metric', { kind: 'vehicle_state', metric: 'speed', outcome: 'received', valueNumber: 1 }],
+    ])('rejects %s', async (_name, payload) => {
+      const evidence = stubEvidence();
+      const response = await (await startCollector(evidence)).inject({ method: 'POST', url: evidenceUrl, payload: { ...common, ...payload } });
+      expect(response.statusCode).toBe(400);
+      expect(evidence.ingest).not.toHaveBeenCalled();
+    });
+
+    it('needs a known data origin for the zone list', async () => {
+      const evidence = stubEvidence();
+      const running = await startCollector(evidence);
+      expect((await running.inject({ method: 'GET', url: '/api/v1/context/geofences' })).statusCode).toBe(400);
+      const response = await running.inject({ method: 'GET', url: '/api/v1/context/geofences?dataOrigin=emulator_live' });
+      expect(response.statusCode).toBe(200);
+      expect(evidence.geofences).toHaveBeenCalledWith(expect.objectContaining({ userId: 'synthetic-user-01' }), 'emulator_live');
+    });
   });
 
   it('closes what it owns when the service stops', async () => {

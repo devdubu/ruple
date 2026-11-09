@@ -1,0 +1,58 @@
+[
+  {
+    "console_request": "PUT /vehicle/odometer?traveled_distance_km=12345",
+    "sdk_target": "distance_driven",
+    "sdk_value": 12345,
+    "sdk_value_type": "Float",
+    "received_after_s": 0.38
+  },
+  {
+    "console_request": "PUT /vehicle/odometer?traveled_distance_km=12346",
+    "sdk_target": "distance_driven",
+    "sdk_value": 12346,
+    "sdk_value_type": "Float",
+    "received_after_s": 1.38
+  },
+  {
+    "console_request": "PUT /vehicle/odometer?remaining_range_m=350000",
+    "sdk_target": "range_remaining",
+    "sdk_value": 350000,
+    "sdk_value_type": "Float",
+    "received_after_s": 1.39
+  },
+  {
+    "console_request": "PUT /vehicle/ev-battery?field=soc&value=72",
+    "sdk_target": "ev_battery_soc",
+    "sdk_value": 72,
+    "sdk_value_type": "Integer",
+    "received_after_s": 0.25
+  },
+  {
+    "console_request": "PUT /vehicle/gear?gear=Drive",
+    "sdk_target": "gear",
+    "sdk_value": "GEAR_DRIVE",
+    "sdk_value_type": "VehicleGear",
+    "received_after_s": 0.25
+  },
+  {
+    "console_request": "PUT /vehicle/controls?brake=50",
+    "sdk_target": "brake_pedal",
+    "sdk_value": true,
+    "sdk_value_type": "Boolean",
+    "received_after_s": 0.25
+  },
+  {
+    "console_request": "PUT /vehicle/controls?brake=0",
+    "sdk_target": "brake_pedal",
+    "sdk_value": false,
+    "sdk_value_type": "Boolean",
+    "received_after_s": 0.25
+  },
+  {
+    "console_request": "PUT /vehicle/gear?gear=Park",
+    "sdk_target": "gear",
+    "sdk_value": "GEAR_PARK",
+    "sdk_value_type": "VehicleGear",
+    "received_after_s": 0.25
+  }
+]

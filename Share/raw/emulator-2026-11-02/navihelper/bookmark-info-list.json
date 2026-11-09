@@ -1,0 +1,26 @@
+[
+  {
+    "latitude": 0,
+    "longitude": 0,
+    "displayLatitude": null,
+    "displayLongitude": null,
+    "name": "",
+    "address": "",
+    "poiId": "",
+    "poiSubId": null,
+    "poiProvider": "",
+    "category": "HOME"
+  },
+  {
+    "latitude": 0,
+    "longitude": 0,
+    "displayLatitude": null,
+    "displayLongitude": null,
+    "name": "",
+    "address": "",
+    "poiId": "",
+    "poiSubId": null,
+    "poiProvider": "",
+    "category": "OFFICE"
+  }
+]

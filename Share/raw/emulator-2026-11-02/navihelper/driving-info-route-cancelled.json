@@ -1,0 +1,9 @@
+{
+  "destination": {
+    "name": "42dot",
+    "duration": 0,
+    "distance": 0,
+    "remainDestinationChargingValue": 0
+  },
+  "waypoints": []
+}

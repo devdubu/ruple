@@ -1,0 +1,32 @@
+[
+  {
+    "after_route_request_s": 0.0,
+    "event": "operator_route_selected"
+  },
+  {
+    "after_route_request_s": 5.53,
+    "event": "route_started"
+  },
+  {
+    "after_route_request_s": 5.54,
+    "event": "route_ended"
+  },
+  {
+    "after_route_request_s": 5.54,
+    "event": "navigation_status",
+    "status": "ROUTE_DRIVE"
+  },
+  {
+    "after_route_request_s": 155.0,
+    "event": "operator_cancel_selected"
+  },
+  {
+    "after_route_request_s": 155.21,
+    "event": "route_cancelled"
+  },
+  {
+    "after_route_request_s": 155.26,
+    "event": "navigation_status",
+    "status": "FREE_DRIVE"
+  }
+]

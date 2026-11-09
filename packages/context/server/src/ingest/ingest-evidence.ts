@@ -2,10 +2,11 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
+import { vehicleMetrics } from '../db/values';
 import { type Clock, ContextError, type DataMode, type Db, type Principal, requestDigest } from '../runtime-types';
 
-export interface BookmarkItem {
-  category: 'HOME' | 'OFFICE' | 'EV_CHARGING_STATION' | 'DEFAULT';
+/** A place as NaviHelper gives it: unset values are empty strings and 0, not null. */
+export interface PlaceItem {
   name: string;
   address: string;
   latitude: number;
@@ -13,6 +14,9 @@ export interface BookmarkItem {
   poiId: string;
   poiSubId: string | null;
   poiProvider: string;
+}
+export interface BookmarkItem extends PlaceItem {
+  category: 'HOME' | 'OFFICE' | 'EV_CHARGING_STATION' | 'DEFAULT';
 }
 
 interface IngestCommon {
@@ -37,7 +41,37 @@ export interface GeofenceTransitionRequest extends IngestCommon {
   transition: 'ENTER' | 'EXIT';
 }
 
-export type IngestRequest = BookmarkListRequest | GeofenceTransitionRequest;
+export interface RecentDestinationListRequest extends IngestCommon {
+  kind: 'recent_destination_list';
+  firstSinceAppStart: boolean;
+  outcome: 'received' | 'unsupported' | 'fetch_failed';
+  items?: PlaceItem[];
+  errorDetail?: string;
+}
+
+/** RouteStartInfo has no place identifier, so the car reads the destination right after a route starts. */
+export interface DestinationIntentRequest extends IngestCommon {
+  kind: 'destination_intent';
+  event: 'route_started' | 'route_cancelled' | 'destination_read';
+  destinationName?: string;
+  plannedDurationS?: number;
+  plannedDistanceM?: number;
+  /** destination_read only. Without guidance the SDK sends empty strings and 0. */
+  destination?: PlaceItem;
+}
+
+export interface VehicleStateRequest extends IngestCommon {
+  kind: 'vehicle_state';
+  metric: (typeof vehicleMetrics)[number];
+  outcome: 'received' | 'unsupported' | 'fetch_failed';
+  valueNumber?: number;
+  valueText?: string;
+  unit?: string;
+  errorDetail?: string;
+}
+
+export type IngestRequest = BookmarkListRequest | GeofenceTransitionRequest | RecentDestinationListRequest
+  | DestinationIntentRequest | VehicleStateRequest;
 type EvidenceStatus = 'present' | 'confirmed_absent' | 'fetch_failed' | 'unsupported';
 
 export interface IngestResult {
@@ -50,17 +84,17 @@ export interface IngestResult {
 }
 
 // The SDK sends empty strings and 0 instead of null (rules.md "근거 상태 정하기").
-export const hasContent = (item: BookmarkItem) => item.name !== '' || item.latitude !== 0 || item.longitude !== 0;
+export const hasContent = (item: PlaceItem) => item.name !== '' || item.latitude !== 0 || item.longitude !== 0;
 const orNull = (value: string | null) => (value === null || value === '' ? null : value);
 
-function dataModeFor(request: IngestRequest, principal: Principal): DataMode {
+export function dataModeFor(request: Pick<IngestCommon, 'dataOrigin'>, principal: Principal): DataMode {
   if (request.dataOrigin === 'emulator_live') return 'test';
   // Keep development identities from storing real vehicle data (draft semantic rule, 🚧 under review).
   if (principal.source !== 'verified') throw new ContextError('INVALID_REQUEST', 'vehicle_live needs a verified identity');
   return 'real';
 }
 
-function bookmarkStatus(request: BookmarkListRequest): EvidenceStatus {
+function listStatus(request: BookmarkListRequest | RecentDestinationListRequest): EvidenceStatus {
   if (request.outcome === 'unsupported') return 'unsupported';
   if (request.outcome === 'fetch_failed') return 'fetch_failed';
   return (request.items ?? []).some(hasContent) ? 'present' : 'confirmed_absent';
@@ -88,16 +122,29 @@ export async function ingestEvidence(db: Db, principal: Principal, request: Inge
     }
 
     const receivedAt = clock.now();
-    const stored = request.kind === 'bookmark_list'
-      ? await storeBookmarkList(tx, principal, dataMode, request, receivedAt)
-      : await storeGeofenceTransition(tx, principal, dataMode, request, receivedAt);
+    const stored = await store(tx, principal, dataMode, request, receivedAt);
 
     await tx.insert(schema.evidenceIngestEvent).values({
       subjectRef, eventRef: request.eventId, requestDigest: digest, evidenceId: stored.evidenceId,
-      kind: request.kind === 'bookmark_list' ? 'bookmark_list' : 'visit', result: stored.result, receivedAt,
+      kind: evidenceKindOf[request.kind], result: stored.result, receivedAt,
     });
     return { eventId: request.eventId, kind: request.kind, receivedAt: receivedAt.toISOString(), ...stored };
   });
+}
+
+const evidenceKindOf = {
+  bookmark_list: 'bookmark_list', geofence_transition: 'visit', recent_destination_list: 'recent_destination_list',
+  destination_intent: 'current_destination', vehicle_state: 'vehicle_state',
+} as const;
+
+function store(tx: Db, principal: Principal, dataMode: DataMode, request: IngestRequest, receivedAt: Date) {
+  switch (request.kind) {
+    case 'bookmark_list':
+    case 'recent_destination_list': return storePlaceList(tx, principal, dataMode, request, receivedAt);
+    case 'geofence_transition': return storeGeofenceTransition(tx, principal, dataMode, request, receivedAt);
+    case 'destination_intent': return storeDestinationIntent(tx, principal, dataMode, request, receivedAt);
+    case 'vehicle_state': return storeVehicleState(tx, principal, dataMode, request, receivedAt);
+  }
 }
 
 function evidenceBase(principal: Principal, dataMode: DataMode, request: IngestRequest, receivedAt: Date) {
@@ -116,7 +163,8 @@ function bookmarkCategory(category: BookmarkItem['category']) {
 }
 
 /** Finds the place with the same POI identifier, or creates it (rules.md "장소 묶기" step 1). */
-async function placeFor(tx: Db, principal: Principal, dataMode: DataMode, origin: string, item: BookmarkItem, at: Date) {
+async function placeFor(tx: Db, principal: Principal, dataMode: DataMode, origin: string, item: PlaceItem, at: Date,
+  placeSource: 'registered' | 'intended', category: BookmarkItem['category'] | null) {
   const poiId = orNull(item.poiId);
   // Places without a POI identifier wait for the coordinate rule (🚧 distance not decided).
   if (!poiId || !hasContent(item)) return null;
@@ -131,26 +179,29 @@ async function placeFor(tx: Db, principal: Principal, dataMode: DataMode, origin
   await tx.insert(schema.place).values({
     id: randomUUID(), subjectRef: principal.userId, dataMode, dataOrigin: origin, usageScope: 'allowed',
     name: orNull(item.name), address: orNull(item.address), latitude: item.latitude, longitude: item.longitude,
-    poiId, poiSubId: subId, poiProvider: provider, placeSource: 'registered',
-    ...bookmarkCategory(item.category), sensitive: false, createdAt: at,
+    poiId, poiSubId: subId, poiProvider: provider, placeSource,
+    ...(category ? bookmarkCategory(category) : { category: null, categorySource: null }), sensitive: false, createdAt: at,
   }).onConflictDoNothing();
   const [place] = await tx.select({ id: schema.place.id }).from(schema.place).where(sameIdentifier);
   return place.id;
 }
 
-async function storeBookmarkList(tx: Db, principal: Principal, dataMode: DataMode, request: BookmarkListRequest, receivedAt: Date) {
-  const status = bookmarkStatus(request);
+async function storePlaceList(tx: Db, principal: Principal, dataMode: DataMode,
+  request: BookmarkListRequest | RecentDestinationListRequest, receivedAt: Date) {
+  const status = listStatus(request);
+  const bookmarks = request.kind === 'bookmark_list';
   const items = [];
   for (const [position, item] of (request.items ?? []).entries()) {
-    items.push({ position, category: item.category, hasContent: hasContent(item),
-      placeId: await placeFor(tx, principal, dataMode, request.dataOrigin, item, receivedAt) });
+    const category = bookmarks ? (item as BookmarkItem).category : null;
+    items.push({ position, category, hasContent: hasContent(item),
+      placeId: await placeFor(tx, principal, dataMode, request.dataOrigin, item, receivedAt, bookmarks ? 'registered' : 'intended', category) });
   }
 
   // Same list as the previous one: keep the old row and only move its last confirmed time (rules.md "같은 값이 다시 올 때").
   // Only values compare; each failure is kept as its own row so its error detail is not lost.
   const [previous] = await tx.select().from(schema.evidence)
     .where(and(eq(schema.evidence.subjectRef, principal.userId), eq(schema.evidence.dataMode, dataMode),
-      eq(schema.evidence.kind, 'bookmark_list')))
+      eq(schema.evidence.kind, request.kind)))
     .orderBy(desc(schema.evidence.receivedAt)).limit(1);
   const comparable = status === 'present' || status === 'confirmed_absent';
   if (previous && comparable && !request.firstSinceAppStart && previous.status === status) {
@@ -166,8 +217,8 @@ async function storeBookmarkList(tx: Db, principal: Principal, dataMode: DataMod
 
   const evidenceId = randomUUID();
   await tx.insert(schema.evidence).values({
-    ...evidenceBase(principal, dataMode, request, receivedAt), id: evidenceId, kind: 'bookmark_list', source: 'navihelper',
-    basis: 'registered', status, errorDetail: request.errorDetail ?? null, lastConfirmedAt: receivedAt,
+    ...evidenceBase(principal, dataMode, request, receivedAt), id: evidenceId, kind: request.kind, source: 'navihelper',
+    basis: bookmarks ? 'registered' : 'intended', status, errorDetail: request.errorDetail ?? null, lastConfirmedAt: receivedAt,
   });
   if (items.length) await tx.insert(schema.placeListItem).values(items.map((item) => ({ evidenceId, ...item })));
   return { evidenceId, status, result: 'created' as const };
@@ -192,4 +243,51 @@ async function storeGeofenceTransition(
     placeLink: 'direct', geofenceId: geofence.id,
   });
   return { evidenceId, status: 'present' as const, result: 'created' as const };
+}
+
+async function storeDestinationIntent(tx: Db, principal: Principal, dataMode: DataMode, request: DestinationIntentRequest, receivedAt: Date) {
+  const read = request.event === 'destination_read';
+  const destination = read && request.destination && hasContent(request.destination) ? request.destination : null;
+  const placeId = destination
+    ? await placeFor(tx, principal, dataMode, request.dataOrigin, destination, receivedAt, 'intended', null) : null;
+  const destinationName = read ? (destination ? orNull(destination.name) : null) : orNull(request.destinationName ?? null);
+  // An empty read after a cancellation is kept: it tells which read follows which start.
+  const hasDestination = request.event !== 'route_cancelled' && destinationName !== null;
+  const evidenceId = randomUUID();
+  await tx.insert(schema.evidence).values({
+    ...evidenceBase(principal, dataMode, request, receivedAt), id: evidenceId, kind: 'current_destination', source: 'navihelper',
+    basis: 'intended', status: read && !hasDestination ? 'confirmed_absent' : 'present', placeId,
+  });
+  await tx.insert(schema.destinationObservation).values({
+    evidenceId, intentEvent: request.event, destinationName, hasDestination,
+    plannedDurationS: request.plannedDurationS ?? null, plannedDistanceM: request.plannedDistanceM ?? null,
+  });
+  return { evidenceId, status: read && !hasDestination ? 'confirmed_absent' as const : 'present' as const, result: 'created' as const };
+}
+
+async function storeVehicleState(tx: Db, principal: Principal, dataMode: DataMode, request: VehicleStateRequest, receivedAt: Date) {
+  const status: EvidenceStatus = request.outcome === 'received' ? 'present' : request.outcome;
+  const valueNumber = request.valueNumber ?? null;
+  const valueText = request.valueText ?? null;
+  if (status === 'present' && (valueNumber === null) === (valueText === null)) {
+    throw new ContextError('INVALID_REQUEST', 'a received vehicle value needs exactly one value');
+  }
+  // The odometer repeats about every 4 seconds; a new row appears only when the value or its state changes.
+  const [previous] = await tx.select({ evidence: schema.evidence, reading: schema.vehicleStateReading }).from(schema.evidence)
+    .innerJoin(schema.vehicleStateReading, eq(schema.vehicleStateReading.evidenceId, schema.evidence.id))
+    .where(and(eq(schema.evidence.subjectRef, principal.userId), eq(schema.evidence.dataMode, dataMode),
+      eq(schema.evidence.kind, 'vehicle_state'), eq(schema.vehicleStateReading.metric, request.metric)))
+    .orderBy(desc(schema.evidence.receivedAt)).limit(1);
+  if (previous && status !== 'fetch_failed' && previous.evidence.status === status
+    && previous.reading.valueNumber === valueNumber && previous.reading.valueText === valueText) {
+    await tx.update(schema.evidence).set({ lastConfirmedAt: receivedAt }).where(eq(schema.evidence.id, previous.evidence.id));
+    return { evidenceId: previous.evidence.id, status, result: 'unchanged' as const };
+  }
+  const evidenceId = randomUUID();
+  await tx.insert(schema.evidence).values({
+    ...evidenceBase(principal, dataMode, request, receivedAt), id: evidenceId, kind: 'vehicle_state', source: 'vehicle', basis: 'observed',
+    status, errorDetail: request.errorDetail ?? null, lastConfirmedAt: receivedAt,
+  });
+  await tx.insert(schema.vehicleStateReading).values({ evidenceId, metric: request.metric, valueNumber, valueText, unit: request.unit ?? null });
+  return { evidenceId, status, result: 'created' as const };
 }

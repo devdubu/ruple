@@ -1,0 +1,28 @@
+[
+  {
+    "callback": "onRegistered",
+    "alertId": "19aa49eb-6e41-46fb-a5f5-6855369ffa48"
+  },
+  {
+    "callback": "onTransition",
+    "event": {
+      "alertId": "19aa49eb-6e41-46fb-a5f5-6855369ffa48",
+      "transition": "ENTER"
+    },
+    "last_location_before_event": {
+      "latitude": 37.5656,
+      "longitude": 126.97799833333333
+    }
+  },
+  {
+    "callback": "onTransition",
+    "event": {
+      "alertId": "19aa49eb-6e41-46fb-a5f5-6855369ffa48",
+      "transition": "EXIT"
+    },
+    "last_location_before_event": {
+      "latitude": 37.5685,
+      "longitude": 126.97799833333333
+    }
+  }
+]

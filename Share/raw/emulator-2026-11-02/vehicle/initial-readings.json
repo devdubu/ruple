@@ -1,0 +1,42 @@
+[
+  {
+    "target": "distance_driven",
+    "method": "Odometer.getCurrentDistanceDriven",
+    "capability": "READ",
+    "value": 0,
+    "value_type": "Float",
+    "unit": "km"
+  },
+  {
+    "target": "range_remaining",
+    "method": "Odometer.getRangeRemainingDistance",
+    "capability": null,
+    "value": 0,
+    "value_type": "Float",
+    "unit": "m"
+  },
+  {
+    "target": "ev_battery_soc",
+    "method": "EvBattery.getEvBatteryStateOfCharge",
+    "capability": "READ",
+    "value": 100,
+    "value_type": "Integer",
+    "unit": "%"
+  },
+  {
+    "target": "gear",
+    "method": "Gear.getCurrentGearSelectionState",
+    "capability": null,
+    "value": "GEAR_PARK",
+    "value_type": "VehicleGear",
+    "unit": null
+  },
+  {
+    "target": "brake_pedal",
+    "method": "Brake.getCurrentBrakePedalStatus",
+    "capability": "READ",
+    "value": false,
+    "value_type": "Boolean",
+    "unit": null
+  }
+]
