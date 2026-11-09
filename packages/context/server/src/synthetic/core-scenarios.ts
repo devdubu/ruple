@@ -14,7 +14,7 @@ const NAVI = 'NaviHelper 3.0.5';
 const LOCATION = 'FusedLocation 1.1.3';
 const RADIUS_M = 150;
 
-interface PlaceSpec {
+export interface PlaceSpec {
   key: string;
   name: string;
   address: string;
@@ -37,7 +37,7 @@ function commonColumns(ref: string, subjectRef: string) {
 }
 
 /** Row builder for one scenario: one subject, one vehicle, one car app. */
-class Scenario {
+export class Scenario {
   readonly rows = emptyRows();
   private readonly common: ReturnType<typeof commonColumns>['common'];
   private readonly evidenceBase: ReturnType<typeof commonColumns>['evidenceBase'];
@@ -82,6 +82,19 @@ class Scenario {
       { evidenceId: id, position: 1, category: 'OFFICE', hasContent: false, placeId: null },
       { evidenceId: id, position: 2, category: 'DEFAULT', hasContent: true, placeId: defaultPlaceId },
     );
+  }
+
+  /** A bookmark list given item by item. Slots without a place are unset, as measured. */
+  bookmarks(at: Date, items: { category: 'HOME' | 'OFFICE' | 'DEFAULT'; placeId: string | null }[]) {
+    const id = this.id('evidence:bookmark');
+    this.rows.evidence.push({
+      id, ...this.evidenceBase, kind: 'bookmark_list', source: 'navihelper', basis: 'registered',
+      status: items.some((i) => i.placeId) ? 'present' : 'confirmed_absent', sourceVersion: NAVI, deviceReceivedAt: at,
+      receivedAt: new Date(at.getTime() + 2_000),
+    });
+    this.rows.placeListItems.push(...items.map((item, position) => ({
+      evidenceId: id, position, category: item.category, hasContent: item.placeId !== null, placeId: item.placeId,
+    })));
   }
 
   /**

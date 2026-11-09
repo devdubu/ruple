@@ -7,6 +7,7 @@
 // - certain: the zone entry came after a route to that place started, within max(2 × planned duration, 2 hours),
 //   and the route was not cancelled before the entry (V1). Otherwise observed.
 // - A navigation intent without an entry makes no visit.
+// - A stay under 5 minutes with no route to the place is a drive-by, not a visit. A navigated stop counts even if short.
 // - nav_arrival is not used: it never arrived in the 2026-11-02 measurement.
 
 export const VISIT_METHOD_VERSION = 'visit-v1';
@@ -16,6 +17,7 @@ export const visitRule = {
   /** V1: the route counts when the entry comes within max(planned × factor, minimum). */
   routeFactor: 2,
   routeMinimumMin: 120,
+  minStayMin: 5,
   /** A destination read this soon after a route start belongs to that start. */
   destinationReadMaxS: 60,
 } as const;
@@ -125,5 +127,7 @@ export function judgeVisits(zoneEvents: ZoneEvent[], intents: IntentEvent[]): Ju
     visit.includesSynthetic ||= route.synthetic;
     visit.evidence.unshift(...route.evidenceIds.map((evidenceId) => ({ evidenceId, role: 'intent' as const })));
   }
-  return visits.sort((a, b) => a.arrivedAt.getTime() - b.arrivedAt.getTime());
+  const isDriveBy = (v: JudgedVisit) => v.strength === 'observed' && v.departedAt !== null
+    && v.departedAt.getTime() - v.arrivedAt.getTime() < visitRule.minStayMin * MIN;
+  return visits.filter((v) => !isDriveBy(v)).sort((a, b) => a.arrivedAt.getTime() - b.arrivedAt.getTime());
 }

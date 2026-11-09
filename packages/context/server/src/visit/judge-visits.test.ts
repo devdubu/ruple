@@ -127,4 +127,20 @@ describe('visit judgment rules', () => {
     const other = route('10:00', 1800).map((e) => ({ ...e, placeId: e.placeId && 'place-2' }));
     expect(judgeVisits([zone('geofence_enter', '10:30')], other)[0].strength).toBe('observed');
   });
+
+  it('does not count a stay under five minutes as a visit', () => {
+    expect(judgeVisits([zone('geofence_enter', '10:30'), zone('geofence_exit', '10:33')], [])).toHaveLength(0);
+  });
+
+  it('counts a stay of five minutes', () => {
+    expect(judgeVisits([zone('geofence_enter', '10:30'), zone('geofence_exit', '10:35')], [])).toHaveLength(1);
+  });
+
+  it('counts a short stop the user navigated to', () => {
+    expect(judgeVisits([zone('geofence_enter', '10:30'), zone('geofence_exit', '10:33')], route('10:00', 1800))[0].strength).toBe('certain');
+  });
+
+  it('keeps a visit whose departure was never recorded', () => {
+    expect(judgeVisits([zone('geofence_enter', '10:30')], [])).toHaveLength(1);
+  });
 });

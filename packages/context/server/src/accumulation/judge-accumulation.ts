@@ -3,9 +3,9 @@
 //
 // Long-cycle visits (D6)
 // - Registered place (bookmark), visited at least once and not enough record yet → ask: "how often do you go?"
-// - Unregistered place: 1–2 visits → nothing. 3 visits whose two intervals are within ±30% of each other → ask,
+// - Unregistered place: 1–2 visits → nothing. 3 visits whose two intervals are within ±25% of each other → ask,
 //   prefilled with the recorded interval.
-// - 4 or more visits with every interval within ±30% of the median (one may be off when there are 4 or more
+// - 4 or more visits with every interval within ±25% of the median (one may be off when there are 4 or more
 //   intervals) → propose with the user's record as the threshold (A1).
 // - Visits within 3 days count as one (overnight stays). Thresholds outside 14–365 days are not proposed.
 // - Home, office, sensitive, learning-excluded and maintenance places are left out (maintenance has its own rule).
@@ -19,7 +19,8 @@ const DAY = 86_400_000;
 
 export const accumulationRule = {
   sameVisitDays: 3,
-  tolerance: 0.3,
+  // Measured on the realistic history (2026-11-09): 0.3 proposed 40% more non-routines for the same hits on held-out users.
+  tolerance: 0.25,
   minThresholdDays: 14,
   maxThresholdDays: 365,
   askAtUnregisteredVisits: 3,
