@@ -1,6 +1,7 @@
 import { apiErrorDetails } from '@ruple/platform-client';
-import { AsyncContent, HomeCard, PageHeading, type FeatureEntry } from '@ruple/presentation';
+import { AsyncContent, HomeCard, PageHeading, useDeviceProfile, type FeatureEntry } from '@ruple/presentation';
 import { useState } from 'react';
+import { LearnedPlaces } from './places/learned-places';
 import { useProposals, type ResponseResult } from './proposals/api';
 import { ProposalCard, proposalTitle } from './proposals/proposal-card';
 
@@ -14,6 +15,8 @@ function noticeFor(result: ResponseResult) {
 function ContextPage() {
   const proposals = useProposals();
   const [notice, setNotice] = useState<string>();
+  // One decision at a time while driving.
+  const shown = useDeviceProfile() === 'car' ? 1 : Number.POSITIVE_INFINITY;
   const failure = proposals.error ? apiErrorDetails(proposals.error) : undefined;
   return <div className="grid gap-8">
     <PageHeading title="근거와 제안" description="이동 기록과 등록 장소를 바탕으로 나에게 맞는 루틴을 살펴보세요." />
@@ -23,10 +26,11 @@ function ContextPage() {
       onRetry={() => void proposals.refetch()} emptyTitle="지금은 제안이 없어요"
       emptyDescription="이동 기록이 쌓이면 나에게 맞는 루틴을 제안해 드릴게요.">
       {(items) => <div className="grid gap-4">
-        {items.map((proposal) => <ProposalCard key={`${proposal.proposalId}:${proposal.version}`} proposal={proposal}
+        {items.slice(0, shown).map((proposal) => <ProposalCard key={`${proposal.proposalId}:${proposal.version}`} proposal={proposal}
           onAnswered={(result) => setNotice(noticeFor(result))} />)}
       </div>}
     </AsyncContent>
+    <LearnedPlaces />
   </div>;
 }
 

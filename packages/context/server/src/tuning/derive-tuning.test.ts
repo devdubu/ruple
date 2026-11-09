@@ -40,6 +40,12 @@ describe('reaction rules', () => {
     expect(isSuppressed(t, day(10 + tuningRule.deleteSuppressDays))).toBe(false);
   });
 
+  it('lets the user lift a hold and starts the count over', () => {
+    const t = one(r(0, 'rejected'), r(100, 'rejected'), r(101, 'proposal_released'));
+    expect(t).toMatchObject({ blocked: false, reason: null, rejectCount: 0 });
+    expect(one(r(0, 'rejected'), r(100, 'rejected'), r(101, 'proposal_released'), r(102, 'rejected')).reason).toBe('rejected');
+  });
+
   it('blocks a disabled routine until it is enabled again', () => {
     expect(one(r(0, 'routine_disabled')).blocked).toBe(true);
     expect(one(r(0, 'routine_disabled'), r(1, 'routine_enabled'))).toMatchObject({ blocked: false, reason: null });

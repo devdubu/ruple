@@ -12,13 +12,13 @@ export async function readReactions(db: Db, subjectRef: string): Promise<Reactio
   const proposalOf = new Map(routines.map((r) => [r.routineRef as string, r.proposalId]));
   const feedback = await db.select({ evidence: schema.evidence, feedback: schema.userFeedback }).from(schema.userFeedback)
     .innerJoin(schema.evidence, eq(schema.evidence.id, schema.userFeedback.evidenceId))
-    .where(and(eq(schema.evidence.subjectRef, subjectRef), eq(schema.userFeedback.targetKind, 'routine'),
+    .where(and(eq(schema.evidence.subjectRef, subjectRef), inArray(schema.userFeedback.targetKind, ['routine', 'proposal']),
       eq(schema.evidence.status, 'present'), isNull(schema.evidence.usageStoppedAt)));
   return [
     ...responses.map((r): Reaction => ({ proposalId: r.proposalId, at: r.respondedAt, kind: r.response as ReactionKind,
       modification: r.modification })),
     ...feedback.flatMap(({ evidence, feedback: f }): Reaction[] => {
-      const proposalId = proposalOf.get(f.targetRef);
+      const proposalId = f.targetKind === 'proposal' ? f.targetRef : proposalOf.get(f.targetRef);
       return proposalId ? [{ proposalId, at: evidence.observedAt ?? evidence.receivedAt, kind: f.feedbackKind as ReactionKind }] : [];
     }),
   ];

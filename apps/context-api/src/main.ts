@@ -1,4 +1,4 @@
-import { createDatabase, createEvidenceService, createProposalService } from '@ruple/context-server';
+import { createDatabase, createEvidenceService, createPlaceService, createProposalService } from '@ruple/context-server';
 import { runService } from '@ruple/platform-server';
 import { serviceOptions } from './app';
 
@@ -12,6 +12,7 @@ function options() {
   return serviceOptions({
     proposals: createProposalService(resource.db, clock),
     evidence: createEvidenceService(resource.db, clock),
+    places: createPlaceService(resource.db, clock),
     readinessChecks: [() => resource.ready()],
     shutdown: () => resource.close(),
   });

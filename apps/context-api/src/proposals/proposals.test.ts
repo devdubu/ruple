@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ContextError, type EvidenceService, type ProposalService } from '@ruple/context-server';
+import { ContextError, type EvidenceService, type PlaceService, type ProposalService } from '@ruple/context-server';
 import { createApp } from '../app';
 
 const proposalId = '11111111-1111-4111-8111-111111111111';
@@ -110,6 +110,47 @@ describe('context proposals HTTP API', () => {
     const response = await (await start(proposals)).inject({ method: 'POST', url: '/api/v1/context/routine-reactions', payload });
     expect(response.statusCode).toBe(400);
     expect(proposals.recordReaction).not.toHaveBeenCalled();
+  });
+
+  describe('learned places', () => {
+    const placeId = '33333333-3333-4333-8333-333333333333';
+    const stubPlaces = () => ({
+      list: vi.fn(async () => ({ places: [] })),
+      setLearning: vi.fn(async () => ({ placeId, learningExcluded: true })),
+      forget: vi.fn(async () => ({ placeId, forgotten: true })),
+      release: vi.fn(async () => ({ proposalId, released: true })),
+    }) satisfies PlaceService;
+    async function startPlaces(places: PlaceService) {
+      app = await createApp({ proposals: stubService(), places, env: developmentEnv });
+      await app.init();
+      await app.getHttpAdapter().getInstance().ready();
+      return app;
+    }
+
+    it('shows only the verified user places and forgets on request', async () => {
+      const places = stubPlaces();
+      const running = await startPlaces(places);
+      expect((await running.inject({ method: 'GET', url: '/api/v1/context/places' })).json()).toEqual({ places: [] });
+      expect(places.list).toHaveBeenCalledWith('synthetic-user-01');
+      expect((await running.inject({ method: 'POST', url: `/api/v1/context/places/${placeId}/forget` })).statusCode).toBe(200);
+      expect(places.forget).toHaveBeenCalledWith('synthetic-user-01', placeId);
+    });
+
+    it('needs a true or false to change learning', async () => {
+      const places = stubPlaces();
+      const running = await startPlaces(places);
+      const url = `/api/v1/context/places/${placeId}/learning`;
+      expect((await running.inject({ method: 'POST', url, payload: { excluded: 'yes' } })).statusCode).toBe(400);
+      expect(places.setLearning).not.toHaveBeenCalled();
+      expect((await running.inject({ method: 'POST', url, payload: { excluded: true } })).statusCode).toBe(200);
+    });
+
+    it('lifts a hold for the verified user', async () => {
+      const places = stubPlaces();
+      const response = await (await startPlaces(places)).inject({ method: 'POST', url: `${url}/${proposalId}/release` });
+      expect(response.statusCode).toBe(200);
+      expect(places.release).toHaveBeenCalledWith(expect.objectContaining({ userId: 'synthetic-user-01' }), proposalId);
+    });
   });
 
   describe('car collector', () => {

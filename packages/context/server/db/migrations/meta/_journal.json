@@ -22,6 +22,13 @@
       "when": 1794215630065,
       "tag": "0002_routine_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794230060431,
+      "tag": "0003_proposal_released",
+      "breakpoints": true
     }
   ]
 }

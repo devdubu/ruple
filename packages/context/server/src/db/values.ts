@@ -61,7 +61,8 @@ export const routineReactions = [
   'routine_deleted', 'routine_disabled', 'routine_enabled', 'execution_skipped', 'alert_snoozed',
   'execution_succeeded', 'execution_failed', 'execution_unconfirmed', 'execution_expired',
 ] as const;
-export const feedbackKinds = ['viewed', 'completed', 'visit_confirmed', 'resolved_observed', ...routineReactions] as const;
+/** proposal_released: the user lifts a hold on a proposal they turned down. */
+export const feedbackKinds = ['viewed', 'completed', 'visit_confirmed', 'resolved_observed', 'proposal_released', ...routineReactions] as const;
 export const feedbackTargetKinds = ['proposal', 'routine', 'execution', 'place', 'place_visit'] as const;
 
 // ── Visits ──────────────────────────────────────────────────────────────

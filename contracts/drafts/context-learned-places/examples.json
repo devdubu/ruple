@@ -1,0 +1,141 @@
+{
+  "valid": [
+    {
+      "name": "list-with-place",
+      "value": {
+        "places": [
+          {
+            "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "category": null,
+            "source": "intended",
+            "sensitive": false,
+            "learningExcluded": false,
+            "visitCount": 4,
+            "lastVisitAt": "2026-08-01T05:10:00.000Z",
+            "holds": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty-list",
+      "value": {
+        "places": []
+      }
+    },
+    {
+      "name": "list-with-hold",
+      "value": {
+        "places": [
+          {
+            "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "category": null,
+            "source": "intended",
+            "sensitive": false,
+            "learningExcluded": false,
+            "visitCount": 4,
+            "lastVisitAt": "2026-08-01T05:10:00.000Z",
+            "holds": [
+              {
+                "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+                "routineKind": "accumulation",
+                "reason": "rejected_twice",
+                "until": null
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "set-learning-request",
+      "value": {
+        "excluded": true
+      }
+    },
+    {
+      "name": "set-learning-result",
+      "value": {
+        "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+        "learningExcluded": true
+      }
+    },
+    {
+      "name": "forget-result",
+      "value": {
+        "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+        "forgotten": true
+      }
+    },
+    {
+      "name": "release-result",
+      "value": {
+        "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+        "released": true
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "place-without-holds",
+      "value": {
+        "places": [
+          {
+            "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "category": null,
+            "source": "intended",
+            "sensitive": false,
+            "learningExcluded": false,
+            "visitCount": 4,
+            "lastVisitAt": "2026-08-01T05:10:00.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "learning-not-boolean",
+      "value": {
+        "excluded": "yes"
+      }
+    },
+    {
+      "name": "unknown-hold-reason",
+      "value": {
+        "places": [
+          {
+            "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "category": null,
+            "source": "intended",
+            "sensitive": false,
+            "learningExcluded": false,
+            "visitCount": 4,
+            "lastVisitAt": "2026-08-01T05:10:00.000Z",
+            "holds": [
+              {
+                "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+                "routineKind": "accumulation",
+                "reason": "bored",
+                "until": null
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "undefined-field",
+      "value": {
+        "excluded": true,
+        "userId": "someone-else"
+      }
+    }
+  ]
+}

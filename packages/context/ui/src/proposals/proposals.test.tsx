@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiClientsProvider, AppQueryProvider, createApiClient } from '@ruple/platform-client';
+import { DeviceProvider, ThemeProvider } from '@ruple/presentation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contextFeature } from '../index';
 
@@ -29,21 +30,22 @@ const maintenance = {
 };
 
 type Answer = () => Response;
-function setup(proposals: unknown[], answers: Answer[] = []) {
+function setup(proposals: unknown[], answers: Answer[] = [], places: unknown[] = []) {
   const posts: { url: string; body: Record<string, unknown> }[] = [];
   const fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'POST') {
-      posts.push({ url: String(url), body: JSON.parse(init.body as string) });
+      posts.push({ url: String(url), body: init.body ? JSON.parse(init.body as string) : {} });
       return (answers.shift() ?? (() => Response.json({ response: 'approved', approval: { state: 'pending' } })))();
     }
-    return Response.json({ proposals });
+    return String(url).includes('/context/places') ? Response.json({ places }) : Response.json({ proposals });
   }) as unknown as typeof globalThis.fetch;
   const client = createApiClient({ baseUrl: '/services/context', fetch });
   const clients = { context: client, automation: client, interaction: client, ai: client };
   const Page = contextFeature.Component;
   const HomeEntry = contextFeature.homeCards![0].Component;
-  const wrap = (ui: React.ReactNode) => render(<AppQueryProvider scope="test"><ApiClientsProvider clients={clients}>{ui}</ApiClientsProvider></AppQueryProvider>);
-  return { posts, fetch, renderPage: () => wrap(<Page />), renderHome: () => wrap(<HomeEntry />) };
+  const wrap = (ui: React.ReactNode) => render(<AppQueryProvider scope="test"><ApiClientsProvider clients={clients}><ThemeProvider>{ui}</ThemeProvider></ApiClientsProvider></AppQueryProvider>);
+  return { posts, fetch, renderPage: () => wrap(<Page />), renderHome: () => wrap(<HomeEntry />),
+    renderCar: () => wrap(<DeviceProvider device="car"><Page /></DeviceProvider>) };
 }
 
 describe('proposal cards', () => {
@@ -146,6 +148,60 @@ describe('proposal cards', () => {
   it('tells an empty result apart from a failure', async () => {
     setup([]).renderPage();
     expect(await screen.findByText('지금은 제안이 없어요')).toBeVisible();
+  });
+});
+
+describe('car screen', () => {
+  it('shows one decision at a time', async () => {
+    setup([timed, ask]).renderCar();
+    await screen.findByText('회사 출근');
+    expect(screen.queryByText('마트 챙기기')).not.toBeInTheDocument();
+  });
+});
+
+describe('learned places', () => {
+  const place = { placeId: '20000000-0000-4000-8000-000000000001', name: '세차장', address: null, source: 'intended', learningExcluded: false,
+    visitCount: 4, lastVisitAt: '2026-08-01T05:10:00.000Z', holds: [] };
+  const held = { ...place, holds: [{ proposalId: ask.proposalId, routineKind: 'accumulation', reason: 'rejected_twice', until: null }] };
+
+  it('shows what was learned', async () => {
+    setup([], [], [place]).renderPage();
+    expect(await screen.findByText('세차장')).toBeVisible();
+    expect(screen.getByText('방문 4회 · 마지막 8월 1일')).toBeVisible();
+  });
+
+  it('excludes a place from learning', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([], [() => Response.json({ placeId: place.placeId, learningExcluded: true })], [place]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '학습에서 빼기' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ body: { excluded: true } });
+    expect(posts[0].url).toContain(`/places/${place.placeId}/learning`);
+  });
+
+  it('asks before deleting and sends nothing when cancelled', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([], [() => Response.json({ placeId: place.placeId, forgotten: true })], [place]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '삭제' }));
+    await user.click(await screen.findByRole('button', { name: '취소' }));
+    expect(posts).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: '삭제' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].url).toContain(`/places/${place.placeId}/forget`);
+  });
+
+  it('lets the user lift a hold', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([], [() => Response.json({ proposalId: ask.proposalId, released: true })], [held]);
+    renderPage();
+    expect(await screen.findByText('두 번 거절해서 제안하지 않아요')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '다시 제안 받기' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].url).toContain(`/proposals/${ask.proposalId}/release`);
   });
 });
 

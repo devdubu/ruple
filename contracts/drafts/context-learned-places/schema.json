@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:context-learned-places:0.1.0",
+  "title": "DRAFT context-learned-places",
+  "description": "사용자가 학습된 장소를 보고, 학습에서 빼거나 삭제하고, 거절로 막힌 제안을 푸는 경계.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/placeList"
+    },
+    {
+      "$ref": "#/$defs/setLearningRequest"
+    },
+    {
+      "$ref": "#/$defs/setLearningResult"
+    },
+    {
+      "$ref": "#/$defs/forgetResult"
+    },
+    {
+      "$ref": "#/$defs/releaseResult"
+    }
+  ],
+  "$defs": {
+    "utcTime": {
+      "type": "string",
+      "description": "UTC로 정규화한 RFC 3339 시각",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "hold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposalId",
+        "routineKind",
+        "reason",
+        "until"
+      ],
+      "properties": {
+        "proposalId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "routineKind": {
+          "enum": [
+            "commute",
+            "accumulation",
+            "maintenance"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "rejected",
+            "rejected_twice",
+            "postponed_twice",
+            "routine_deleted",
+            "routine_disabled"
+          ]
+        },
+        "until": {
+          "description": "이 시각까지 제안하지 않음. null이면 사용자가 풀 때까지",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utcTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "learnedPlace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "placeId",
+        "name",
+        "address",
+        "category",
+        "source",
+        "sensitive",
+        "learningExcluded",
+        "visitCount",
+        "lastVisitAt",
+        "holds"
+      ],
+      "properties": {
+        "placeId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "registered",
+            "intended",
+            "observed",
+            "user"
+          ]
+        },
+        "sensitive": {
+          "type": "boolean"
+        },
+        "learningExcluded": {
+          "type": "boolean"
+        },
+        "visitCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastVisitAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utcTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "holds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hold"
+          }
+        }
+      }
+    },
+    "placeList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "places"
+      ],
+      "properties": {
+        "places": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/learnedPlace"
+          }
+        }
+      }
+    },
+    "setLearningRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "excluded"
+      ],
+      "properties": {
+        "excluded": {
+          "type": "boolean"
+        }
+      }
+    },
+    "setLearningResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "placeId",
+        "learningExcluded"
+      ],
+      "properties": {
+        "placeId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "learningExcluded": {
+          "type": "boolean"
+        }
+      }
+    },
+    "forgetResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "placeId",
+        "forgotten"
+      ],
+      "properties": {
+        "placeId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "forgotten": {
+          "const": true
+        }
+      }
+    },
+    "releaseResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposalId",
+        "released"
+      ],
+      "properties": {
+        "proposalId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "released": {
+          "const": true
+        }
+      }
+    }
+  }
+}

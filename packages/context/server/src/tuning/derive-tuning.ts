@@ -18,7 +18,8 @@ export type ReactionKind =
   | 'approved' | 'approved_modified' | 'rejected' | 'postponed'
   | 'routine_deleted' | 'routine_disabled' | 'routine_enabled'
   | 'execution_skipped' | 'alert_snoozed'
-  | 'execution_succeeded' | 'execution_failed' | 'execution_unconfirmed' | 'execution_expired';
+  | 'execution_succeeded' | 'execution_failed' | 'execution_unconfirmed' | 'execution_expired'
+  | 'proposal_released';
 
 export interface Reaction {
   proposalId: string;
@@ -71,6 +72,10 @@ function apply(tuning: Tuning, reaction: Reaction) {
       if (tuning.postponeStreak >= tuningRule.postponesToSuppress) {
         hold('postponed_twice', addDays(reaction.at, tuningRule.postponeSuppressDays));
       }
+      break;
+    case 'proposal_released':
+      release();
+      tuning.rejectCount = 0; tuning.postponeStreak = 0;
       break;
     case 'routine_deleted':
       hold('routine_deleted', addDays(reaction.at, tuningRule.deleteSuppressDays));
