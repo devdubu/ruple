@@ -1,0 +1,166 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ApiClientsProvider, AppQueryProvider, createApiClient } from '@ruple/platform-client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { contextFeature } from '../index';
+
+afterEach(cleanup);
+
+const common = {
+  version: 1, status: 'proposed', includesSynthetic: true, dataMode: 'test',
+  explanation: { text: '근거 문장', source: 'template' },
+};
+const place = (name: string) => ({ placeId: 'p', name, registeredCategory: null, category: null });
+const timed = {
+  ...common, proposalId: '10000000-0000-4000-8000-000000000001', routineKind: 'commute', mode: 'timed', place: place('회사'),
+  condition: { weekdays: [1, 2, 3, 4, 5], departureLocalTime: '08:05', timeZone: 'Asia/Seoul' }, basis: { confidence: 'frequent' },
+};
+const confirm = { ...timed, proposalId: '10000000-0000-4000-8000-000000000002', mode: 'confirm',
+  condition: { ...timed.condition, departureLocalTime: null }, basis: { confidence: null } };
+const ask = {
+  ...common, proposalId: '10000000-0000-4000-8000-000000000003', routineKind: 'accumulation', mode: 'ask', place: place('마트'),
+  condition: { intervalDays: null, nextDueAt: null, choicesDays: [14, 30, 90], timeZone: 'Asia/Seoul' }, basis: { visitCount: 1 },
+};
+const maintenance = {
+  ...common, proposalId: '10000000-0000-4000-8000-000000000004', routineKind: 'maintenance', mode: 'propose', place: place('정비소'),
+  condition: { item: 'engine_oil', nextDueAt: '2027-05-09T00:00:00.000Z' },
+};
+
+type Answer = () => Response;
+function setup(proposals: unknown[], answers: Answer[] = []) {
+  const posts: { url: string; body: Record<string, unknown> }[] = [];
+  const fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      posts.push({ url: String(url), body: JSON.parse(init.body as string) });
+      return (answers.shift() ?? (() => Response.json({ response: 'approved', approval: { state: 'pending' } })))();
+    }
+    return Response.json({ proposals });
+  }) as unknown as typeof globalThis.fetch;
+  const client = createApiClient({ baseUrl: '/services/context', fetch });
+  const clients = { context: client, automation: client, interaction: client, ai: client };
+  const Page = contextFeature.Component;
+  const HomeEntry = contextFeature.homeCards![0].Component;
+  const wrap = (ui: React.ReactNode) => render(<AppQueryProvider scope="test"><ApiClientsProvider clients={clients}>{ui}</ApiClientsProvider></AppQueryProvider>);
+  return { posts, fetch, renderPage: () => wrap(<Page />), renderHome: () => wrap(<HomeEntry />) };
+}
+
+describe('proposal cards', () => {
+  it('shows what is proposed, why, and that it comes from test data', async () => {
+    setup([timed]).renderPage();
+    expect(await screen.findByText('회사 출근')).toBeVisible();
+    expect(screen.getByText('평일 08:05 출발')).toBeVisible();
+    expect(screen.getByText('근거 문장')).toBeVisible();
+    expect(screen.getByText('시험 자료')).toBeVisible();
+    expect(screen.getByText('자주 있는 일')).toBeVisible();
+  });
+
+  it('says that an approval was recorded, not that the routine exists', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([timed]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '승인' }));
+    await screen.findByText('승인을 기록했어요. 루틴 등록은 진행 중이에요.');
+    expect(posts[0].url).toContain(`/api/v1/context/proposals/${timed.proposalId}/responses`);
+    expect(posts[0].body).toMatchObject({ version: 1, response: 'approved' });
+    expect(posts[0].body.commandId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(posts[0].body).not.toHaveProperty('modification');
+  });
+
+  it('sends only what the user changed', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([timed]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '고치기' }));
+    fireEvent.change(screen.getByLabelText('출발 시각'), { target: { value: '08:30' } });
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ response: 'approved_modified', modification: { departureLocalTime: '08:30' } });
+    expect(posts[0].body.modification).not.toHaveProperty('weekdays');
+  });
+
+  it('does not send a change that changes nothing', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([timed]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '고치기' }));
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    expect(await screen.findByText('바뀐 내용이 없어요.')).toBeVisible();
+    expect(posts).toHaveLength(0);
+  });
+
+  it('asks for a departure time before a confirm card can be approved', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([confirm]);
+    renderPage();
+    await screen.findByText('평일 출발 시각 미정');
+    expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    expect(await screen.findByText('출발 시각을 입력해 주세요.')).toBeVisible();
+    expect(posts).toHaveLength(0);
+  });
+
+  it('lets an ask card answer with one of the offered intervals', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([ask]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '4주' }));
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ response: 'approved_modified', modification: { intervalDays: 30 } });
+  });
+
+  it('rejects an interval outside the allowed range', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([ask]);
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('방문 간격(일)'), { target: { value: '3' } });
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    expect(await screen.findByText('14일에서 365일 사이로 입력해 주세요.')).toBeVisible();
+    expect(posts).toHaveLength(0);
+  });
+
+  it('offers no editing on a maintenance card', async () => {
+    setup([maintenance]).renderPage();
+    await screen.findByText('엔진오일 교체 챙기기');
+    expect(screen.getByText('공식 기준')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '고치기' })).not.toBeInTheDocument();
+  });
+
+  it('reuses the command key after no answer and takes a new one after a server answer', async () => {
+    const user = userEvent.setup();
+    const conflict = () => Response.json({ error: { code: 'CONFLICT', message: 'x', requestId: 'r-1' } }, { status: 409 });
+    const { posts, renderPage } = setup([timed], [() => { throw new TypeError('offline'); }, conflict]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '승인' }));
+    expect(await screen.findByText('네트워크 연결을 확인해주세요.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '승인' }));
+    expect(await screen.findByText('정보가 변경됐어요. 최신 내용을 확인해주세요.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '승인' }));
+    await waitFor(() => expect(posts).toHaveLength(3));
+    expect(posts[1].body.commandId).toBe(posts[0].body.commandId);
+    expect(posts[2].body.commandId).not.toBe(posts[1].body.commandId);
+  });
+
+  it('tells an empty result apart from a failure', async () => {
+    setup([]).renderPage();
+    expect(await screen.findByText('지금은 제안이 없어요')).toBeVisible();
+  });
+});
+
+describe('home card', () => {
+  it('shows how many proposals wait and the first one', async () => {
+    setup([timed, ask]).renderHome();
+    expect(await screen.findByText('2건')).toBeVisible();
+    expect(screen.getByText('회사 출근')).toBeVisible();
+  });
+
+  it('says so when proposals cannot be read', async () => {
+    const client = createApiClient({ baseUrl: '/services/context', fetch: (async () => { throw new TypeError('offline'); }) as never });
+    const HomeEntry = contextFeature.homeCards![0].Component;
+    render(<AppQueryProvider scope="fail"><ApiClientsProvider clients={{ context: client, automation: client, interaction: client, ai: client }}>
+      <HomeEntry /></ApiClientsProvider></AppQueryProvider>);
+    expect(await screen.findByText('확인 실패')).toBeVisible();
+  });
+});

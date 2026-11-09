@@ -4,26 +4,34 @@ import { AppShell, createHomeFeature, defineAppFeatures } from '@ruple/presentat
 import { contextFeature } from '@ruple/context-ui';
 import { automationFeature } from '@ruple/automation-ui';
 import { interactionFeature } from '@ruple/interaction-ui';
+import type { ReactNode } from 'react';
+import { createConfiguredClients } from './lib/api';
+import { AppProviders } from './providers';
+
+// Feature cards read through the injected clients; static rendering sends no request.
+const markup = (ui: ReactNode) => renderToStaticMarkup(
+  <AppProviders device="phone" cacheScope="test" clients={createConfiguredClients()}>{ui}</AppProviders>,
+);
 
 describe('standalone track shells', () => {
   it('renders track A without track B features or a server connection', () => {
-    const html = renderToStaticMarkup(<AppShell features={[contextFeature]} />);
+    const html = markup(<AppShell features={[contextFeature]} />);
     expect(html).toContain('근거와 제안');
     expect(html).not.toContain('루틴 관리');
   });
   it('renders track B without track A features or a server connection', () => {
-    const html = renderToStaticMarkup(<AppShell features={[automationFeature, interactionFeature]} />);
+    const html = markup(<AppShell features={[automationFeature, interactionFeature]} />);
     expect(html).toContain('루틴 관리');
     expect(html).toContain('실행과 알림');
     expect(html).not.toContain('근거와 제안');
   });
   it('shows only the home cards of the features in each track', () => {
     const { Component: TrackA } = createHomeFeature([contextFeature]);
-    const trackA = renderToStaticMarkup(<TrackA />);
+    const trackA = markup(<TrackA />);
     expect(trackA).toContain('근거와 제안 열기');
     expect(trackA).not.toContain('루틴 관리 열기');
     const { Component: TrackB } = createHomeFeature([automationFeature, interactionFeature]);
-    const trackB = renderToStaticMarkup(<TrackB />);
+    const trackB = markup(<TrackB />);
     expect(trackB).toContain('루틴 관리 열기');
     expect(trackB).toContain('실행과 알림 열기');
     expect(trackB).not.toContain('근거와 제안 열기');
@@ -33,7 +41,7 @@ describe('standalone track shells', () => {
     const app = defineAppFeatures(features);
     expect(app.map((feature) => feature.id)).toEqual(['home', 'context', 'automation', 'interaction']);
     const [{ Component: Home }] = app;
-    const links = [...renderToStaticMarkup(<Home />).matchAll(/href="#([^"]+)"/g)].map((match) => match[1]);
+    const links = [...markup(<Home />).matchAll(/href="#([^"]+)"/g)].map((match) => match[1]);
     expect(links.sort()).toEqual(features.map((feature) => feature.path).sort());
   });
 });
