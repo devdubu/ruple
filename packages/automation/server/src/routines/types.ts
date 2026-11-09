@@ -97,6 +97,13 @@ export interface OutboxRecord {
   payload: Record<string, unknown>;
   createdAt: Date;
 }
+/** 발행 대기 중인 outbox 줄. 발행 워커가 읽고 결과를 기록합니다. */
+export interface StoredOutbox extends OutboxRecord {
+  id: string;
+  attempts: number;
+  publishedAt: Date | null;
+  lastError: string | null;
+}
 
 /** 한 트랜잭션 안에서 쓰는 저장 작업. 명령 영수증과 상태 변경이 같은 트랜잭션에 들어가야 합니다. */
 export interface RoutineUnitOfWork {
@@ -120,6 +127,10 @@ export interface RoutineUnitOfWork {
   /** 전이 이력을 at 오름차순으로. 화면 타임라인용 */
   listExecutionEvents(executionIds: string[]): Promise<ExecutionEvent[]>;
   appendOutbox(record: OutboxRecord): Promise<void>;
+  /** 아직 발행하지 않은 사건을 오래된 순으로. DB 구현은 잠근 줄을 건너뛰어 워커 둘이 같은 줄을 집지 않게 합니다. */
+  claimOutbox(limit: number): Promise<StoredOutbox[]>;
+  markOutboxPublished(id: string, at: Date, note?: string | null): Promise<void>;
+  markOutboxFailed(id: string, error: string): Promise<void>;
 }
 
 export interface StoredPolicy {

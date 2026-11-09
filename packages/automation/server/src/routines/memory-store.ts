@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import type { ExecutionEvent, ExecutionState } from '../domain/execution';
 import {
-  OPEN_EXECUTION_STATUSES, type ExecutionOwner, type OutboxRecord, type RoutineRecord, type RoutineStore, type RoutineUnitOfWork,
-  type RoutineVersionRecord, type SchedulerUnitOfWork, type StoredPolicy, type StoredReceipt, type TestClockRecord,
+  OPEN_EXECUTION_STATUSES, type ExecutionOwner, type RoutineRecord, type RoutineStore, type RoutineUnitOfWork,
+  type RoutineVersionRecord, type SchedulerUnitOfWork, type StoredOutbox, type StoredPolicy, type StoredReceipt, type TestClockRecord,
 } from './types';
 
 // DB 없이 돌리는 저장소. 시험과 DB 없는 로컬 부팅에만 씁니다. 운영에서는 쓰지 않습니다.
@@ -13,7 +14,7 @@ interface State {
   executions: Map<string, ExecutionState & ExecutionOwner>;
   events: ExecutionEvent[];
   receipts: Map<string, StoredReceipt>;
-  outbox: OutboxRecord[];
+  outbox: StoredOutbox[];
   policies: StoredPolicy[];
   testClocks: Map<string, TestClockRecord>;
 }
@@ -142,7 +143,20 @@ export class MemoryRoutineStore implements RoutineStore {
         return s.events.filter((e) => ids.has(e.executionId))
           .sort((a, b) => a.at.getTime() - b.at.getTime() || a.receivedAt.getTime() - b.receivedAt.getTime()).map(clone);
       },
-      async appendOutbox(record) { s.outbox.push(clone(record)); },
+      async appendOutbox(record) { s.outbox.push(clone({ id: randomUUID(), attempts: 0, publishedAt: null, lastError: null, ...record })); },
+      async claimOutbox(limit) {
+        return s.outbox.filter((o) => o.publishedAt === null).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).slice(0, limit).map(clone);
+      },
+      async markOutboxPublished(id, at, note = null) {
+        const row = s.outbox.find((o) => o.id === id);
+        if (!row) throw new Error('outbox row not found');
+        row.publishedAt = at; row.lastError = note;
+      },
+      async markOutboxFailed(id, error) {
+        const row = s.outbox.find((o) => o.id === id);
+        if (!row) throw new Error('outbox row not found');
+        row.attempts += 1; row.lastError = error;
+      },
       async listActiveRoutines() {
         return [...s.routines.values()].filter((r) => r.status === 'active')
           .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())

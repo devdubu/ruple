@@ -3,9 +3,10 @@ import {
   type Type,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { ExecutionService, RoutineError, type Clock, type ReceiptResult, type RoutineStore } from '@ruple/automation-server';
+import { requestContext } from '@ruple/platform-server';
+import { ExecutionService, RoutineError, type Clock, type ExecutionReportInput, type ReceiptResult, type RoutineStore } from '@ruple/automation-server';
 import { actorOf, type Reply, type Request } from '../routines/routines.module';
-import { ExecutionCommandDto } from './executions.dto';
+import { ExecutionCommandDto, ExecutionReportDto } from './executions.dto';
 
 // M4·M6 실행 건 API. /api/v1/executions 아래. 조회는 "오늘"과 "지난 실행" 두 보기이고, 명령은 루틴 API와 같은 command_ref 규칙을 씁니다.
 // 응답 202는 "차량에 취소 요청을 보냈다"이지 취소됐다는 뜻이 아닙니다.
@@ -75,6 +76,22 @@ export class ExecutionsController {
   @Post(':id/cancel')
   cancel(@Req() request: Request, @Res({ passthrough: true }) reply: Reply, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: ExecutionCommandDto) {
     return respond(reply, this.executions.cancel(actorOf(request), id, body));
+  }
+
+  /**
+   * interaction이 전해 주는 차량 보고·전달 결과. 🚧 서버 사이 신원은 공통 결정 대기라, 개발 신원으로 부르면 본문 subjectRef를
+   * 소유자로 쓰고 그 밖은 토큰 사용자와 같아야 합니다. 차량 보고의 조합(kind·status)이 맞지 않으면 400.
+   */
+  @Post(':id/reports')
+  report(@Req() request: Request, @Res({ passthrough: true }) reply: Reply, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: ExecutionReportDto) {
+    const actor = actorOf(request);
+    const owner = requestContext(request).principal?.source === 'development' ? { ...actor, subjectRef: body.subjectRef } : actor;
+    if (owner.subjectRef !== body.subjectRef) throw new BadRequestException();
+    const vehicle = ['accepted', 'in_progress', 'succeeded', 'failed', 'cancelled'];
+    const delivery = ['delivered', 'undelivered'];
+    if (!(body.kind === 'vehicle_report' ? vehicle : delivery).includes(body.status)) throw new BadRequestException();
+    const input = { reportRef: body.reportRef, kind: body.kind, status: body.status, reportedAt: body.reportedAt, detail: body.detail } as ExecutionReportInput;
+    return respond(reply, Promise.resolve().then(() => this.executions.applyReport(owner, id, input)));
   }
 
   @Post(':id/retry')

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Module, type OnApplicationBootstrap, type OnApplicationShutdown, type Type } from '@nestjs/common';
-import { runEvaluationCycle, type Clock, type CycleSummary, type RoutineStore } from '@ruple/automation-server';
+import { publishOutbox, runEvaluationCycle, type Clock, type CycleSummary, type PeerClient, type PublishSummary, type RoutineStore } from '@ruple/automation-server';
 
 // M4 판정 루프를 주기적으로 돌립니다. 🚧 1차는 프로세스 안 타이머입니다. pg-boss 작업 큐로 옮기는 것은 후속.
 // 한 번에 한 사이클만 돕니다. 앞 사이클이 끝나지 않았으면 다음 틱은 건너뜁니다.
@@ -7,6 +7,9 @@ import { runEvaluationCycle, type Clock, type CycleSummary, type RoutineStore } 
 export interface SchedulerOptions {
   store: RoutineStore;
   clock: Clock;
+  /** interaction-api로 outbox를 보내는 클라이언트. 없으면 사건이 outbox에 남고 발행하지 않습니다(로그로 알림). */
+  interaction?: PeerClient;
+  onPublish?: (summary: PublishSummary) => void;
   /** 밀리초. 0이면 자동 실행하지 않습니다(시험·수동 실행용). */
   intervalMs: number;
   onCycle?: (summary: CycleSummary) => void;
@@ -34,11 +37,15 @@ export class SchedulerRunner implements OnApplicationBootstrap, OnApplicationShu
     await this.running?.catch(() => undefined);
   }
 
-  /** 지금 한 사이클을 돌립니다. 이미 도는 중이면 그 결과를 기다립니다. */
+  /** 지금 한 사이클을 돌립니다(판정 뒤 outbox 발행). 이미 도는 중이면 그 결과를 기다립니다. */
   tick(): Promise<CycleSummary> {
     if (!this.running) {
       this.running = runEvaluationCycle(this.options.store, this.options.clock)
-        .then((summary) => { this.options.onCycle?.(summary); return summary; })
+        .then(async (summary) => {
+          this.options.onCycle?.(summary);
+          if (this.options.interaction) this.options.onPublish?.(await publishOutbox(this.options.store, this.options.interaction, this.options.clock));
+          return summary;
+        })
         .catch((error: unknown) => { this.options.onError?.(error); throw error; })
         .finally(() => { this.running = undefined; });
     }

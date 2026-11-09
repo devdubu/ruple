@@ -43,6 +43,16 @@ export interface ExecutionView {
 export interface PastPage { items: ExecutionView[]; nextCursor: string | null }
 export interface ExecutionCommandInput { commandRef: string }
 
+/**
+ * interaction(M5·M6)이 전해 주는 보고. 차량 보고는 길안내 건의 접수·시작·종료·실패·취소, 전달 결과는 알림 건의 전달됨·전달 못 함.
+ * reportRef는 보고 하나의 ID(차량 보고 ID 또는 전달 ID)이며 같은 값이 다시 오면 처음과 같게 처리합니다.
+ */
+export type ExecutionReportInput =
+  | { reportRef: string; kind: 'vehicle_report'; status: 'accepted' | 'in_progress' | 'succeeded' | 'failed' | 'cancelled'; reportedAt?: string; detail?: string }
+  | { reportRef: string; kind: 'delivery_receipt'; status: 'delivered' | 'undelivered'; reportedAt?: string; detail?: string };
+
+const REPORT_REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
 /** 🚧 화면 시간대. 로그인 설계가 기기 시간대를 주면 그 값을 씁니다. */
 export const DEFAULT_TIME_ZONE = 'Asia/Seoul';
 export const PAST_PAGE_SIZE = 20;
@@ -139,6 +149,32 @@ export class ExecutionService {
     return this.command(actor, executionId, input, async (uow, now, execution, version, policy) => {
       await this.requireActiveRoutine(uow, actor, execution);
       const result = transition(execution, { type: 'retry', commandRef: input.commandRef }, { now, actionType: version.action.type, policy });
+      if (!result.ok) throw new RoutineError('state_conflict', result.code);
+      await uow.updateExecution(result.execution, result.event);
+      return { status: 200, body: await this.view(uow, { ...execution, ...result.execution }, now) };
+    });
+  }
+
+  /**
+   * interaction이 넘긴 보고를 실행 건 상태에 반영합니다. 사용자 명령이 아니라 명령 영수증 대신 reportRef로 중복을 막습니다.
+   * 순서가 어긋난 보고(시작 전에 종료 등)는 409이고 저장하지 않습니다. 보고 시각이 있으면 전이 시각으로, 받은 시각은 따로 남깁니다.
+   */
+  async applyReport(actor: Actor, executionId: string, input: ExecutionReportInput): Promise<ReceiptResult> {
+    if (typeof input.reportRef !== 'string' || !REPORT_REF.test(input.reportRef)) throw new RoutineError('invalid', 'reportRef');
+    const reportedAt = input.reportedAt === undefined ? undefined : new Date(input.reportedAt);
+    if (reportedAt && Number.isNaN(reportedAt.getTime())) throw new RoutineError('invalid', 'reportedAt');
+    return this.store.schedulerTransaction(async (uow) => {
+      const now = await this.subjectTime(uow, actor);
+      const execution = await this.load(uow, actor, executionId);
+      const version = await uow.findVersion(execution.routineId, execution.routineVersion);
+      if (!version) throw new RoutineError('not_found', 'routine version is missing');
+      const events = await uow.listExecutionEvents([execution.id]);
+      if (events.some((e) => e.reportRef === input.reportRef)) return { status: 200, body: await this.view(uow, execution, now) };
+      const policy = resolvePolicy(await uow.findPolicy(actor.subjectRef, execution.routineId));
+      const command = input.kind === 'vehicle_report'
+        ? { type: 'vehicle_report' as const, status: input.status, reportRef: input.reportRef, reportedAt, errorDetail: input.detail }
+        : { type: 'delivery_receipt' as const, status: input.status, reportRef: input.reportRef, detail: input.detail };
+      const result = transition(execution, command, { now, actionType: version.action.type, policy });
       if (!result.ok) throw new RoutineError('state_conflict', result.code);
       await uow.updateExecution(result.execution, result.event);
       return { status: 200, body: await this.view(uow, { ...execution, ...result.execution }, now) };

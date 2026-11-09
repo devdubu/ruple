@@ -136,4 +136,22 @@ describe.skipIf(!url)('ExecutionService against ruple_automation', () => {
     expect(second.items.map((e) => e.dueAt)).toEqual(['2026-10-30T09:30:00.000Z']);
     expect(second.nextCursor).toBeNull();
   });
+
+  it('claims unpublished outbox rows oldest first and records published and failed outcomes', async () => {
+    const owner: Actor = { ...actor, subjectRef: `vitest-outbox-${randomUUID()}` };
+    await routines.create(owner, {
+      commandRef: 'cmd-outbox-1', kind: 'movement', source: 'manual', approvedFrom: 'phone', action: { type: 'navigate' },
+      target: { poiId: 'TEST-POI-0002', name: '회사', address: '서울특별시 시험구 시험로 2' },
+      schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:30', tz: 'Asia/Seoul' },
+    });
+    const claimed = await store.transaction((uow) => uow.claimOutbox(50));
+    const mine = claimed.filter((o) => (o.payload as { subjectRef?: string }).subjectRef === owner.subjectRef);
+    expect(mine.map((o) => o.eventType)).toEqual(['RoutineStateChanged']);
+    expect(mine[0]).toMatchObject({ attempts: 0, publishedAt: null, lastError: null });
+    await store.transaction((uow) => uow.markOutboxFailed(mine[0].id, 'no answer'));
+    const again = (await store.transaction((uow) => uow.claimOutbox(50))).find((o) => o.id === mine[0].id);
+    expect(again).toMatchObject({ attempts: 1, lastError: 'no answer' });
+    await store.transaction((uow) => uow.markOutboxPublished(mine[0].id, new Date('2026-11-03T09:01:00.000Z'), 'no consumer'));
+    expect((await store.transaction((uow) => uow.claimOutbox(50))).some((o) => o.id === mine[0].id)).toBe(false);
+  });
 });

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { DatabaseResource } from '@ruple/platform-server';
 import * as schema from '../db/schema';
 import type { ExecutionEvent, ExecutionState } from '../domain/execution';
 import type { Schedule } from '../domain/schedule';
 import {
   OPEN_EXECUTION_STATUSES, type RoutineAction, type RoutineRecord, type RoutineStore, type RoutineTarget, type RoutineUnitOfWork,
-  type RoutineVersionRecord, type SchedulerUnitOfWork, type StoredExecution, type StoredReceipt,
+  type RoutineVersionRecord, type SchedulerUnitOfWork, type StoredExecution, type StoredOutbox, type StoredReceipt,
 } from './types';
 
 // ruple_automation에 저장하는 구현. 한 transaction() 호출이 PostgreSQL 트랜잭션 하나입니다.
@@ -126,6 +126,20 @@ function unitOfWork(tx: Tx): SchedulerUnitOfWork {
     },
     async appendOutbox(record) {
       await tx.insert(schema.outbox).values({ id: randomUUID(), ...record });
+    },
+    async claimOutbox(limit) {
+      const rows = await tx.select().from(schema.outbox).where(isNull(schema.outbox.publishedAt))
+        .orderBy(asc(schema.outbox.createdAt)).limit(limit).for('update', { skipLocked: true });
+      return rows.map((row) => ({
+        id: row.id, aggregateKind: row.aggregateKind as StoredOutbox['aggregateKind'], aggregateId: row.aggregateId, eventType: row.eventType,
+        payload: row.payload as Record<string, unknown>, createdAt: row.createdAt, attempts: row.attempts, publishedAt: row.publishedAt, lastError: row.lastError,
+      }));
+    },
+    async markOutboxPublished(id, at, note = null) {
+      await tx.update(schema.outbox).set({ publishedAt: at, lastError: note }).where(eq(schema.outbox.id, id));
+    },
+    async markOutboxFailed(id, error) {
+      await tx.update(schema.outbox).set({ attempts: sql`${schema.outbox.attempts} + 1`, lastError: error }).where(eq(schema.outbox.id, id));
     },
     async listActiveRoutines() {
       const rows = await tx.select({ routine: schema.routine, version: schema.routineVersion }).from(schema.routine)

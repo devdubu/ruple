@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { MemoryRoutineStore } from '@ruple/automation-server';
+import { MemoryRoutineStore, runEvaluationCycle } from '@ruple/automation-server';
 import { createApp } from './app';
 
 const development = { ...process.env, AUTH_MODE: 'development', DEV_USER_ID: 'dev-user', DEV_DEVICE_ID: 'dev-phone', DEV_VEHICLE_ID: 'dev-vehicle' };
@@ -163,6 +163,21 @@ describe('automation-api executions', () => {
     const past = await app.inject({ method: 'GET', url: '/api/v1/executions?view=past&limit=5' });
     expect(past.statusCode).toBe(200);
     expect(past.json()).toEqual({ items: [], nextCursor: null });
+
+    // interaction의 보고: 다음 날 07:30 건을 차량에 요청한 뒤 접수·시작 보고가 들어옵니다.
+    await app.inject({ method: 'POST', url: '/api/v1/routines', payload: { ...commute('cmd-2'), target: { ...commute('cmd-2').target, poiId: 'TEST-POI-0003', name: '헬스장' } } });
+    nowIso = '2026-11-03T22:25:00.000Z';
+    await runEvaluationCycle(store, { now: () => new Date(nowIso) });
+    const requested = store.snapshot().executions.find((e) => e.status === 'requested')!;
+    const report = (payload: Record<string, unknown>) => app!.inject({ method: 'POST', url: `/api/v1/executions/${requested.id}/reports`, payload: { subjectRef: 'dev-user', kind: 'vehicle_report', ...payload } });
+    const accepted = await report({ reportRef: 'report-1', status: 'accepted', reportedAt: '2026-11-03T22:25:02.000Z' });
+    expect(accepted.statusCode).toBe(200);
+    expect(accepted.json()).toMatchObject({ status: 'accepted', timeline: expect.arrayContaining([{ status: 'accepted', at: '2026-11-03T22:25:02.000Z', source: 'vehicle_report' }]) });
+    expect((await report({ reportRef: 'report-1', status: 'accepted' })).json().status).toBe('accepted');
+    expect((await report({ reportRef: 'report-2', status: 'succeeded' })).statusCode).toBe(409);
+    expect((await report({ reportRef: 'report-3', status: 'delivered' })).statusCode).toBe(400);
+    expect((await report({ reportRef: 'report-4', kind: 'delivery_receipt', status: 'delivered' })).statusCode).toBe(409);
+    expect((await app.inject({ method: 'POST', url: `/api/v1/executions/${requested.id}/reports`, payload: { subjectRef: 'someone-else', reportRef: 'report-5', kind: 'vehicle_report', status: 'in_progress' } })).statusCode).toBe(404);
 
     expect((await app.inject({ method: 'GET', url: '/api/v1/executions?view=nope' })).statusCode).toBe(400);
     expect((await app.inject({ method: 'GET', url: '/api/v1/executions?view=today&limit=5' })).statusCode).toBe(400);

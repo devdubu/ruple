@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruple:contract:automation-executions:0.1.0",
+  "$id": "urn:ruple:contract:automation-executions:0.2.0",
   "title": "DRAFT automation-executions",
   "description": "M4·M6 실행 건 API(automation-api /api/v1/executions)의 응답과 명령 본문. 오늘 목록·지난 실행 목록·한 건 조회, 연기·취소·다시 시도·지금 출발. 공통 오류 응답은 platform-http@1.0.0을 그대로 씁니다.",
   "oneOf": [
     { "$ref": "#/$defs/execution" },
     { "$ref": "#/$defs/todayList" },
     { "$ref": "#/$defs/pastPage" },
-    { "$ref": "#/$defs/executionCommand" }
+    { "$ref": "#/$defs/executionCommand" },
+    { "$ref": "#/$defs/executionReport" }
   ],
   "$defs": {
     "commandRef": {
@@ -124,6 +125,24 @@
       "required": ["commandRef"],
       "additionalProperties": false,
       "properties": { "commandRef": { "$ref": "#/$defs/commandRef" } }
+    },
+    "executionReport": {
+      "description": "POST /executions/{id}/reports. interaction(M5·M6)이 전해 주는 차량 보고 또는 전달 결과. reportRef가 같으면 한 번만 반영합니다. 200 + execution.",
+      "type": "object",
+      "required": ["reportRef", "subjectRef", "kind", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "reportRef": { "description": "보고 ID(차량 보고 ID 또는 전달 ID)", "$ref": "#/$defs/commandRef" },
+        "subjectRef": { "description": "실행 건의 사용자. 🚧 서버 사이 신원 결정 전까지 개발 신원에서만 소유자로 씀", "type": "string", "minLength": 1, "maxLength": 200 },
+        "kind": { "enum": ["vehicle_report", "delivery_receipt"] },
+        "status": { "enum": ["accepted", "in_progress", "succeeded", "failed", "cancelled", "delivered", "undelivered"] },
+        "reportedAt": { "description": "보고 시각. 없으면 받은 시각", "$ref": "#/$defs/instant" },
+        "detail": { "description": "실패 이유·전달 못 한 이유", "type": "string", "maxLength": 500 }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "vehicle_report" } } }, "then": { "properties": { "status": { "enum": ["accepted", "in_progress", "succeeded", "failed", "cancelled"] } } } },
+        { "if": { "properties": { "kind": { "const": "delivery_receipt" } } }, "then": { "properties": { "status": { "enum": ["delivered", "undelivered"] } } } }
+      ]
     }
   }
 }

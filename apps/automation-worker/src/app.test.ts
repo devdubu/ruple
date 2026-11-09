@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { MemoryRoutineStore, RoutineService } from '@ruple/automation-server';
+import { MemoryRoutineStore, RoutineService, type PeerClient } from '@ruple/automation-server';
 import { createApp } from './app';
 import { SchedulerRunner } from './scheduler.module';
 
@@ -44,5 +44,32 @@ describe('automation-worker standalone HTTP application', () => {
     expect(first).toMatchObject({ routines: 1, due: 1, requested: 1 });
     expect(summaries).toHaveLength(1);
     expect(store.snapshot().outbox.map((o) => o.eventType)).toContain('VehicleActionRequest');
+  });
+
+  it('publishes the outbox to the interaction client after each cycle and keeps unanswered events', async () => {
+    const store = new MemoryRoutineStore();
+    let nowIso = '2026-11-03T09:00:00.000Z';
+    const clock = { now: () => new Date(nowIso) };
+    await new RoutineService(store, clock).create({ subjectRef: 'dev-user', deviceRef: null, vehicleRef: 'dev-vehicle', dataMode: 'test' }, {
+      commandRef: 'cmd-1', kind: 'movement', source: 'manual', approvedFrom: 'phone', action: { type: 'navigate' },
+      target: { poiId: 'TEST-POI-0002', name: '회사', address: '서울특별시 시험구 시험로 2' },
+      schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:30', tz: 'Asia/Seoul' },
+    });
+    const sent: string[] = [];
+    let answer: number | null = null;
+    const interaction: PeerClient = { async send(route) { if (answer === null) throw new Error('no answer'); sent.push(route.path); return { status: answer }; } };
+    const published: unknown[] = [];
+    app = await createApp({ store, clock, intervalMs: 0, interaction, onPublish: (summary) => published.push(summary) });
+    await app.init();
+    const runner = app.get(SchedulerRunner);
+    nowIso = '2026-11-03T22:20:00.000Z';
+    await runner.tick();
+    expect(published[0]).toMatchObject({ failed: 1, noConsumer: 1 });
+    expect(sent).toEqual([]);
+    answer = 201;
+    await runner.tick();
+    expect(published[1]).toMatchObject({ claimed: 1, published: 1 });
+    expect(sent).toEqual(['/api/v1/vehicle-actions']);
+    expect(store.snapshot().outbox.filter((o) => o.publishedAt === null)).toHaveLength(0);
   });
 });

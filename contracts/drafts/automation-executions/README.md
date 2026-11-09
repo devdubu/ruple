@@ -1,7 +1,7 @@
 # automation-executions 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
-- 검토 버전: `0.1.0`. 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.2.0`(2026-11-09, interaction의 보고 수신 `POST /executions/{id}/reports` 추가). 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: automation-api (M4 조건 판정·실행 조정, 트랙 B). 실행 건 상태는 `ruple_automation`의 `execution`이 정본
 - 소비 서비스·화면: 트랙 B 화면(interaction-ui "실행과 알림", automation-ui 홈 카드, 폰·차량 프로필)
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 B 담당자 작성(2026-11-07) / 🚧 검토 전 / 🚧 프로젝트 책임자 확인 전
@@ -17,8 +17,8 @@
 
 | 항목 | 결정 내용 |
 | --- | --- |
-| 호출 또는 이벤트 | HTTP, `/api/v1/executions` 아래. `GET /executions?view=today\|past&tz=&cursor=&limit=`, `GET /executions/{id}`, `POST /executions/{id}/snooze`, `/confirm-now`, `/cancel`, `/retry` |
-| 입력·정상 출력 | 명령 본문 `executionCommand`(예시 `command`). 출력 `todayList`(`today-planned-and-in-progress`, `today-empty`), `pastPage`(`past-page-with-more`, `past-page-last`), `execution`(`execution-snoozed`, `execution-failed-retryable`) |
+| 호출 또는 이벤트 | HTTP, `/api/v1/executions` 아래. `GET /executions?view=today\|past&tz=&cursor=&limit=`, `GET /executions/{id}`, `POST /executions/{id}/snooze`, `/confirm-now`, `/cancel`, `/retry`. interaction 전용 `POST /executions/{id}/reports` |
+| 입력·정상 출력 | 명령 본문 `executionCommand`(예시 `command`), 보고 본문 `executionReport`(`report-vehicle-accepted`, `report-vehicle-failed`, `report-delivery-delivered`). 출력 `todayList`(`today-planned-and-in-progress`, `today-empty`), `pastPage`(`past-page-with-more`, `past-page-last`), `execution`(`execution-snoozed`, `execution-failed-retryable`) |
 | 정상 응답 코드·접수 의미 | 조회 200. 명령은 상태가 바뀌었으면 200. 취소인데 이미 차량에 요청한 건이면 **202**이고 상태는 그대로입니다. 차량에 취소 요청을 보냈다는 뜻이지 취소됐다는 뜻이 아닙니다 |
 | 인증·인가 | 공통 가드가 확인한 신원의 `userId`를 소유자로 씁니다. 다른 사용자의 실행 건은 404 |
 | 사용자·기기·차량 맥락 | 신원의 `deviceId`는 명령 영수증에 기록. 차량은 쓰지 않습니다 |
@@ -36,6 +36,27 @@
 - `timeline`: 전이 이력(at 오름차순, `source`로 누가 바꿨는지). 차량 보고 시각이 있으면 그 시각입니다.
 - `routineName`·`target`: 실행 당시 루틴 버전의 값. 루틴을 수정·삭제해도 지난 기록은 그대로입니다.
 - `lastError`: 차량·전달이 보고한 원문. 화면에는 "실패"만 보여주고 원문은 보여주지 않습니다.
+
+## interaction의 보고 수신
+
+M4는 차량 작업 요청(`VehicleActionRequest`)과 표시 요청(`PresentationRequest`)을 자기 outbox에 쌓고, automation-worker가 사이클마다 interaction-api(`POST /api/v1/vehicle-actions`, `/presentations`, `/vehicle-actions/cancel-requests`)로 보냅니다. 본문에는 사건 ID(`eventId`)가 들어가 재전달을 한 번으로 처리하게 합니다. 답이 없으면 다음 사이클에 다시 보내고, 4xx는 답한 것으로 보고 다시 보내지 않습니다. `RoutineStateChanged`는 소비자가 없어 기록만 남깁니다.
+
+반대 방향은 interaction이 `POST /executions/{id}/reports`로 전해 줍니다.
+
+| `kind` | `status` | 실행 건 전이 |
+| --- | --- | --- |
+| `vehicle_report` | `accepted` | requested → accepted |
+| | `in_progress` | requested·accepted → in_progress |
+| | `succeeded` | in_progress → succeeded(길안내 종료. 도착이 아님) |
+| | `failed` | requested·accepted·in_progress → failed, `detail`을 `lastError`로 |
+| | `cancelled` | requested·accepted·in_progress → cancelled(차량이 취소를 확인) |
+| `delivery_receipt` | `delivered` | 알림 건 requested → succeeded(화면에 전달됨) |
+| | `undelivered` | 알림 건 requested → failed |
+
+- 길안내 건은 차량 보고로만, 알림 건은 전달 결과로만 움직입니다. 바꿔 보내면 409.
+- 순서가 어긋난 보고(시작 전에 종료 등)는 409이고 저장하지 않습니다. 같은 `reportRef`가 다시 오면 상태를 바꾸지 않고 200으로 현재 건을 돌려줍니다.
+- `reportedAt`이 있으면 타임라인의 전이 시각으로 쓰고 받은 시각은 따로 남깁니다. 차량 시계가 틀릴 수 있어 둘을 구분합니다.
+- 🚧 호출 신원: 서버 사이 인증은 공통 결정 대기. 개발 신원으로 부르면 본문 `subjectRef`를 소유자로 쓰고, 그 밖은 토큰 사용자와 같아야 합니다(다르면 400). 다른 사용자의 실행 건은 404.
 
 ## 변경·동시성·시간
 

@@ -1,5 +1,5 @@
 import { loadConfig, runService } from '@ruple/platform-server';
-import { DrizzleRoutineStore, MemoryRoutineStore, createDatabase, type RoutineStore } from '@ruple/automation-server';
+import { DrizzleRoutineStore, MemoryRoutineStore, createDatabase, createHttpPeerClient, type PeerClient, type RoutineStore } from '@ruple/automation-server';
 import { service, serviceOptions } from './app';
 
 // 워커는 automation-api와 같은 ruple_automation 계정을 씁니다. 없으면 개발·시험 환경에서만 메모리 저장소로 뜹니다.
@@ -11,7 +11,16 @@ function selectStore(): RoutineStore {
   return new MemoryRoutineStore();
 }
 
+// outbox 발행 대상. 격리 개발에서는 INTERACTION_API_URL=http://127.0.0.1:3003 처럼 넘깁니다. 없으면 사건이 outbox에 남습니다.
+function selectInteraction(): PeerClient | undefined {
+  const url = process.env.INTERACTION_API_URL;
+  if (!url) { console.info(JSON.stringify({ event: 'outbox.publisher.disabled', service: service.service })); return undefined; }
+  return createHttpPeerClient({ baseUrl: url });
+}
+
 void runService(serviceOptions({
   store: selectStore(),
+  interaction: selectInteraction(),
   onCycle: (summary) => console.info(JSON.stringify({ event: 'scheduler.cycle.completed', service: service.service, ...summary })),
+  onPublish: (summary) => console.info(JSON.stringify({ event: 'outbox.publish.completed', service: service.service, ...summary })),
 }));

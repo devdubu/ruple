@@ -146,6 +146,36 @@
     {
       "name": "command",
       "value": { "commandRef": "cmd-7d1e2c4a-5b6f-4a8e-9c0d-1e2f3a4b5c6d" }
+    },
+    {
+      "name": "report-vehicle-accepted",
+      "value": {
+        "reportRef": "7c1f3a2e-9b4d-4c5e-8f60-1a2b3c4d5e6f",
+        "subjectRef": "dev-user",
+        "kind": "vehicle_report",
+        "status": "accepted",
+        "reportedAt": "2026-11-03T22:25:02.000Z"
+      }
+    },
+    {
+      "name": "report-vehicle-failed",
+      "value": {
+        "reportRef": "7c1f3a2e-9b4d-4c5e-8f60-1a2b3c4d5e70",
+        "subjectRef": "dev-user",
+        "kind": "vehicle_report",
+        "status": "failed",
+        "reportedAt": "2026-11-03T22:31:00.000Z",
+        "detail": "NAV_UNAVAILABLE"
+      }
+    },
+    {
+      "name": "report-delivery-delivered",
+      "value": {
+        "reportRef": "delivery:2d8e5c1a-7f3b-4a9c-b6d0-4e5f6a7b8c9d",
+        "subjectRef": "dev-user",
+        "kind": "delivery_receipt",
+        "status": "delivered"
+      }
     }
   ],
   "invalid": [
@@ -232,6 +262,23 @@
     {
       "name": "past-page-with-numeric-cursor",
       "value": { "items": [], "nextCursor": 5 }
+    },
+    {
+      "name": "report-vehicle-with-delivery-status",
+      "value": {
+        "reportRef": "7c1f3a2e-9b4d-4c5e-8f60-1a2b3c4d5e71",
+        "subjectRef": "dev-user",
+        "kind": "vehicle_report",
+        "status": "delivered"
+      }
+    },
+    {
+      "name": "report-without-subject",
+      "value": {
+        "reportRef": "7c1f3a2e-9b4d-4c5e-8f60-1a2b3c4d5e72",
+        "kind": "vehicle_report",
+        "status": "accepted"
+      }
     }
   ]
 }
