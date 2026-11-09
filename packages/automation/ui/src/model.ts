@@ -2,7 +2,10 @@
 // 저장소가 mock이든 API든 화면은 이 모양만 본다.
 
 export interface Place {
-  poiId: string;
+  /** 트랙 A 장소 ID. 제안에서 온 장소만 */
+  placeId?: string;
+  /** 내비 POI. 트랙 A가 모르면 null(알림 루틴만) */
+  poiId: string | null;
   name: string;
   address: string;
   category?: 'HOME' | 'OFFICE' | 'OTHER';
@@ -12,6 +15,8 @@ export interface Place {
 export interface StateTarget { subject: string }
 export type RoutineTarget = Place | StateTarget;
 export const isPlace = (target: RoutineTarget): target is Place => 'poiId' in target;
+/** 목록 key·선택 비교용. 트랙 A 장소 ID, 내비 POI, 이름+주소 순으로 쓴다. */
+export const placeKey = (place: Place) => place.placeId ?? place.poiId ?? `${place.name}|${place.address}`;
 
 /** days는 ISO 요일(1=월 … 7=일). 서버·트랙 A 제안과 같은 표기. */
 export interface WeeklySchedule { type: 'weekly'; days: number[]; time: string; tz: string }
@@ -42,28 +47,42 @@ export interface Routine {
 export interface RoutineDraft { name: string; place: Place; days: number[]; time: string }
 export const isEditable = (routine: Routine): boolean => routine.kind === 'movement' && routine.schedule.type === 'weekly' && isPlace(routine.target);
 
-// 트랙 A 제안. 장소에 주소·poiId가 없고(등록 장소 ID만), 승인 결과의 루틴 등록은 트랙 A가 서버 간 호출로 한다.
+// 트랙 A 제안(context-routine-proposal 0.2). 장소에 주소·poiId가 없고(등록 장소 ID만), 승인 결과의 루틴 등록은 트랙 A가 서버 간 호출로 한다.
+// 제안 카드 본편은 트랙 A(M2) 화면 소유. 이 패키지의 제안 탭은 트랙 B 단독 실행용 임시 대역이라 출근 제안만 응답하고,
+// 장주기·정비 제안은 목록이 깨지지 않게 설명만 보여준다.
 export type ProposalStatus = 'proposed' | 'approved' | 'rejected' | 'superseded' | 'withdrawn';
 export type RegisteredCategory = 'HOME' | 'OFFICE' | 'EV_CHARGING_STATION' | 'DEFAULT' | null;
-export interface Proposal {
+export interface ProposalPlace { placeId: string; name: string | null; registeredCategory: RegisteredCategory }
+interface ProposalBase {
   proposalId: string;
   version: number;
+  status: ProposalStatus;
+  explanation: { text: string; source: 'template' | 'ai' };
+  includesSynthetic: boolean;
+  dataMode: 'test' | 'real';
+  createdAt: string;
+}
+/** 장주기(세차장 등)·정비(엔진오일) 제안. 조건·근거 모양은 종류마다 달라 이 화면에서는 읽지 않는다. */
+export interface OtherProposal extends ProposalBase {
+  routineKind: 'accumulation' | 'maintenance';
+  /** ask: 간격을 묻는 카드. propose: 기록·공식 기준으로 챙길지 묻는 제안 */
+  mode: 'ask' | 'propose';
+  place: ProposalPlace | null;
+}
+export interface CommuteProposal extends ProposalBase {
   routineKind: 'commute';
   /** timed: 시각까지 제안. confirm: 등록 장소만 있어 사용자가 시각을 정해야 함 */
   mode: 'timed' | 'confirm';
-  status: ProposalStatus;
-  place: { placeId: string; name: string | null; registeredCategory: RegisteredCategory };
+  place: ProposalPlace;
   condition: { weekdays: number[]; departureLocalTime: string | null; timeZone: string };
   checkItems: ('departure_time' | 'weekdays')[];
   basis: {
     registered: boolean; observedDays: number; matchedDays: number; windowStart: string; windowEnd: string;
     confidence: 'frequent' | 'sometimes' | null; evidenceCount: { primary: number; supporting: number };
   };
-  explanation: { text: string; source: 'template' | 'ai' };
-  includesSynthetic: boolean;
-  dataMode: 'test' | 'real';
-  createdAt: string;
 }
+export type Proposal = CommuteProposal | OtherProposal;
+export const isCommuteProposal = (proposal: Proposal): proposal is CommuteProposal => proposal.routineKind === 'commute';
 export type ProposalResponseKind = 'approved' | 'approved_modified' | 'rejected' | 'postponed';
 export interface ProposalModification { departureLocalTime?: string; weekdays?: number[] }
 export interface ProposalResult {
@@ -130,13 +149,16 @@ export function formatTarget(target: RoutineTarget): string {
 }
 
 const categoryNames: Record<Exclude<RegisteredCategory, null>, string> = { HOME: '집', OFFICE: '회사', EV_CHARGING_STATION: '충전소', DEFAULT: '등록 장소' };
-export function proposalPlaceName(place: Proposal['place']): string {
-  return place.name?.trim() || (place.registeredCategory ? categoryNames[place.registeredCategory] : '장소');
+export function proposalPlaceName(place: ProposalPlace | null): string {
+  return place?.name?.trim() || (place?.registeredCategory ? categoryNames[place.registeredCategory] : '장소');
 }
-export const proposalRoutineName = (proposal: Proposal) => `${proposalPlaceName(proposal.place)}까지 길안내`;
+export const proposalRoutineName = (proposal: CommuteProposal) => `${proposalPlaceName(proposal.place)}까지 길안내`;
+/** 장주기·정비 제안의 제목. 본문 카드는 트랙 A 화면이 맡으므로 종류만 알린다. */
+export const otherProposalTitle = (proposal: OtherProposal) =>
+  (proposal.routineKind === 'maintenance' ? '엔진오일 정비 알림' : `${proposalPlaceName(proposal.place)} 방문 알림`);
 
 /** 관측 구간을 주 단위로. 근거 한 줄에 쓴다. */
-export function basisLabel(basis: Proposal['basis']): string {
+export function basisLabel(basis: CommuteProposal['basis']): string {
   if (!basis.observedDays) return basis.registered ? '등록한 장소 기준' : '관측 기록 없음';
   const weeks = Math.max(1, Math.round((Date.parse(basis.windowEnd) - Date.parse(basis.windowStart)) / 604800000));
   return `최근 ${weeks}주, ${basis.observedDays}일 중 ${basis.matchedDays}일 일치`;

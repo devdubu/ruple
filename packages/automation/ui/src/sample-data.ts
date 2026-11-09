@@ -1,5 +1,5 @@
 // 목업 저장소의 고정 샘플. 서버·차량 연결 없음. 장소 필드는 Share/pleos-sdk NaviHelper 즐겨찾기 모양을 따른다.
-import { routineName, type Place, type Proposal, type Routine } from './model';
+import { routineName, type CommuteProposal, type Place, type Routine } from './model';
 
 export const samplePlaces = {
   home: { name: '집', address: '서울특별시 시험구 시험로 1', category: 'HOME', poiId: 'TEST-POI-0001' },
@@ -20,7 +20,7 @@ export const OFFICE_PLACE_ID = '4a04cf72-c86c-5d9c-af7b-9f574659fead';
 export const proposalPlaces: Record<string, Place> = { [OFFICE_PLACE_ID]: samplePlaces.office };
 
 // 트랙 A 제안 계약(context-routine-proposal 초안)의 유효 예시와 같은 모양. 합성 자료라 includesSynthetic·dataMode: test.
-export const sampleProposals: Proposal[] = [{
+export const sampleProposals: CommuteProposal[] = [{
   proposalId: 'f2275c27-efda-5c8a-a960-d531fadf7a7f',
   version: 1,
   routineKind: 'commute',

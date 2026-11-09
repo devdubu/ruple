@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createApiClient } from '@ruple/platform-client';
 import { describe, expect, it } from 'vitest';
 import { decodeExecution, decodePastPage, decodeTodayList } from './decode';
+import { sampleExecutions } from './sample-data';
 import { createApiExecutionSource } from './sources';
 
 // 계약 초안의 유효 예시를 그대로 해석할 수 있어야 한다. 계약이 바뀌면 여기서 먼저 깨진다.
@@ -80,5 +81,14 @@ describeWithContract('execution api source', () => {
   it('turns an error envelope into an http error', async () => {
     const { client } = fakeApi(() => ({ status: 409, body: { error: { code: 'CONFLICT', message: 'state', requestId: 'req-1' } } }));
     await expect(createApiExecutionSource(client, 'phone').command('x', 'retry')).rejects.toMatchObject({ kind: 'http', status: 409, code: 'CONFLICT' });
+  });
+});
+
+describe('execution decoder', () => {
+  it('reads a reminder whose place has a track A id but no navigation poi', () => {
+    const target = { placeId: '1e36f671-3abb-5efd-9eaf-380f2fb69813', poiId: null, name: '합성 세차장', address: '분당구 정자동' };
+    const decoded = decodeExecution({ ...sampleExecutions[2], target, timeline: null });
+    expect(decoded.target).toEqual(target);
+    expect(() => decodeExecution({ ...sampleExecutions[2], target: { ...target, poiId: 7 } })).toThrow(/poiId/);
   });
 });

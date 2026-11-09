@@ -5,7 +5,8 @@
 export type ExecutionStatus =
   'planned' | 'due' | 'snoozed' | 'requested' | 'accepted' | 'in_progress' | 'succeeded' | 'failed' | 'unconfirmed' | 'cancelled' | 'expired';
 
-export interface Place { poiId: string; name: string; address: string; category?: 'HOME' | 'OFFICE' | 'OTHER'; latitude?: number; longitude?: number }
+/** 목적지 사본. placeId는 트랙 A 장소 ID(제안에서 온 장소만), poiId는 내비 POI(모르면 null, 알림 루틴만). */
+export interface Place { placeId?: string; poiId: string | null; name: string; address: string; category?: 'HOME' | 'OFFICE' | 'OTHER'; latitude?: number; longitude?: number }
 export type ExecutionTarget = Place | { subject: string };
 export const isPlace = (target: ExecutionTarget): target is Place => 'poiId' in target;
 export type ExecutionAction = { type: 'navigate' } | { type: 'notify'; message?: string };

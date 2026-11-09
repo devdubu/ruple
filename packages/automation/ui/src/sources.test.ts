@@ -2,6 +2,7 @@ import { ApiError, createApiClient } from '@ruple/platform-client';
 import { describe, expect, it } from 'vitest';
 import { createApiProposalSource, createApiRoutineSource } from './sources';
 import { sampleProposals, sampleRoutines } from './sample-data';
+import { accumulationAskExample, accumulationProposeExample, maintenanceProposeExample } from './track-a-examples';
 
 // 가짜 fetch로 요청 경로·본문과 응답 해석만 확인한다. 서버 쪽 검증은 apps/automation-api 시험이 맡는다.
 interface Call { method: string; path: string; body?: unknown }
@@ -85,5 +86,34 @@ describe('proposal api source', () => {
     expect(response.approval).toEqual({ state: 'pending', updatedAt: '2026-11-02T00:10:00.000Z' });
     await source.respond(proposals[0], 'rejected');
     expect(calls[2].body).not.toHaveProperty('modification');
+  });
+
+  it('reads accumulation and maintenance proposals with only their common fields and allows a place-less proposal', async () => {
+    const proposals = [...sampleProposals, accumulationProposeExample, accumulationAskExample, { ...maintenanceProposeExample, place: null }];
+    const { client } = fakeApi(() => ({ body: { proposals } }));
+    const list = await createApiProposalSource(client).list();
+    expect(list.map((p) => [p.routineKind, p.mode])).toEqual([['commute', 'timed'], ['accumulation', 'propose'], ['accumulation', 'ask'], ['maintenance', 'propose']]);
+    expect(list[1]).not.toHaveProperty('condition');
+    expect(list[1].place).toEqual({ placeId: '1e36f671-3abb-5efd-9eaf-380f2fb69813', name: '합성 세차장', registeredCategory: null });
+    expect(list[3].place).toBeNull();
+    expect(list[3].explanation.text).toMatch(/엔진오일/);
+  });
+
+  it('rejects a proposal kind outside the contract and a commute proposal without a place', async () => {
+    const unknownKind = fakeApi(() => ({ body: { proposals: [{ ...accumulationProposeExample, routineKind: 'fuel' }] } }));
+    await expect(createApiProposalSource(unknownKind.client).list()).rejects.toMatchObject({ kind: 'invalid-response' });
+    const noPlace = fakeApi(() => ({ body: { proposals: [{ ...sampleProposals[0], place: null }] } }));
+    await expect(createApiProposalSource(noPlace.client).list()).rejects.toMatchObject({ kind: 'invalid-response' });
+  });
+
+  it('reads a reminder routine whose place has a track A id but no navigation poi', async () => {
+    const reminder = {
+      ...routineBody, id: '2f0c6a4e-8d0b-4c1e-9f5a-6b7c8d9e0f11', name: '합성 세차장 알림', action: { type: 'notify' },
+      target: { placeId: '1e36f671-3abb-5efd-9eaf-380f2fb69813', poiId: null, name: '합성 세차장', address: '분당구 정자동', latitude: 37.367, longitude: 127.108 },
+      schedule: { type: 'interval', every: { days: 35 }, anchor: '2026-08-01', time: '14:10', tz: 'Asia/Seoul' },
+    };
+    const { client } = fakeApi(() => ({ body: { items: [reminder] } }));
+    const [routine] = await createApiRoutineSource(client, 'phone').list();
+    expect(routine.target).toEqual(reminder.target);
   });
 });

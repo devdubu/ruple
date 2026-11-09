@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockSources } from './data';
 import { AutomationPage, ProposalCard, ProposalPage } from './index';
 import { basisLabel, formatDays, formatSchedule, nextRun, routineName } from './model';
+import { decodeProposalList } from './decode';
 import { sampleProposals } from './sample-data';
+import { accumulationAskExample, accumulationProposeExample, maintenanceProposeExample } from './track-a-examples';
 
 afterEach(() => { cleanup(); mockSources.reset(); });
 const renderWith = (device: DeviceProfile, ...pages: React.ReactNode[]) => render(
@@ -72,6 +74,18 @@ describe('routine management on the mock source', () => {
     expect(await screen.findByText('다음에 다시 보여드릴게요.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('proposal-card')).not.toBeInTheDocument());
     expect(mockSources.snapshot().proposals).toHaveLength(1);
+  });
+
+  it('keeps the list when track A mixes in accumulation and maintenance proposals and only answers the commute card', async () => {
+    mockSources.seedProposals(decodeProposalList({ proposals: [...sampleProposals, accumulationProposeExample, accumulationAskExample, maintenanceProposeExample] }));
+    renderWith('phone', <ProposalPage key="proposals" />);
+    expect(await screen.findAllByTestId('proposal-card')).toHaveLength(4);
+    expect(screen.getByRole('heading', { name: '합성 세차장 방문 알림' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '합성 단골 마트 방문 알림' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '엔진오일 정비 알림' })).toBeInTheDocument();
+    expect(screen.getByText(/5주쯤마다 오셨어요/)).toBeInTheDocument();
+    expect(screen.getAllByText('이 종류의 제안은 아직 여기서 응답할 수 없어요.')).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: '승인' })).toHaveLength(1);
   });
 
   it('asks for a departure time when the proposal has none and approves it as modified', async () => {

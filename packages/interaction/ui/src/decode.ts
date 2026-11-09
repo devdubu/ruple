@@ -36,7 +36,8 @@ function decodeTarget(value: unknown): ExecutionTarget {
   const v = rec(value, 'target');
   if ('subject' in v) return { subject: str(v.subject, 'subject') };
   return {
-    poiId: str(v.poiId, 'poiId'), name: str(v.name, 'name'), address: str(v.address, 'address'),
+    ...(v.placeId === undefined ? {} : { placeId: str(v.placeId, 'placeId') }),
+    poiId: nullableStr(v.poiId, 'poiId'), name: str(v.name, 'name'), address: str(v.address, 'address'),
     category: optional(v.category, (c) => oneOf(c, 'category', ['HOME', 'OFFICE', 'OTHER'] as const)),
     latitude: optional(v.latitude, (n) => num(n, 'latitude')), longitude: optional(v.longitude, (n) => num(n, 'longitude')),
   };

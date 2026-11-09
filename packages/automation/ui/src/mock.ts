@@ -1,12 +1,14 @@
 // DB·서버 없이 도는 목업 저장소. 제안을 승인하면 루틴 목록에 바로 생긴다(실제로는 트랙 A가 서버 간 호출로 등록). 새로고침하면 샘플로 돌아간다.
 import { ApiError } from '@ruple/platform-client';
-import { nextRun, proposalPlaceName, randomId, routineName, type Place, type Proposal, type ProposalResult, type Routine, type RoutineDraft } from './model';
+import { isCommuteProposal, nextRun, proposalPlaceName, randomId, routineName, type Place, type Proposal, type ProposalResult, type Routine, type RoutineDraft } from './model';
 import { proposalPlaces, sampleProposals, sampleRoutines } from './sample-data';
 import type { AutomationSources } from './sources';
 
 export interface MockSources extends AutomationSources {
   reset(): void;
   snapshot(): { routines: Routine[]; proposals: Proposal[] };
+  /** 시험용. 다음 reset까지 이 제안 목록을 쓴다. */
+  seedProposals(items: Proposal[]): void;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -15,7 +17,7 @@ const notFound = () => new ApiError('http', { status: 404, code: 'NOT_FOUND' });
 
 export function createMockSources(): MockSources {
   let routines = clone(sampleRoutines);
-  let proposals = clone(sampleProposals);
+  let proposals: Proposal[] = clone(sampleProposals);
   let created = 0;
   const now = () => new Date().toISOString();
   const find = (id: string) => {
@@ -81,6 +83,8 @@ export function createMockSources(): MockSources {
         if (response === 'postponed') return { ...base, proposalStatus: 'proposed', approval: null } satisfies ProposalResult;
         proposals = proposals.filter((item) => item.proposalId !== current.proposalId);
         if (response === 'rejected') return { ...base, proposalStatus: 'rejected', approval: null } satisfies ProposalResult;
+        // 장주기·정비 승인은 트랙 A 화면 몫. 이 대역은 출근 제안만 루틴으로 만든다.
+        if (!isCommuteProposal(current)) throw new ApiError('http', { status: 400, code: 'INVALID_REQUEST' });
         const time = modification?.departureLocalTime ?? current.condition.departureLocalTime;
         if (!time) throw new ApiError('http', { status: 400, code: 'INVALID_REQUEST' });
         const days = modification?.weekdays ?? current.condition.weekdays;
@@ -97,5 +101,6 @@ export function createMockSources(): MockSources {
     },
     reset() { routines = clone(sampleRoutines); proposals = clone(sampleProposals); created = 0; },
     snapshot() { return { routines: clone(routines), proposals: clone(proposals) }; },
+    seedProposals(items) { proposals = clone(items); },
   };
 }

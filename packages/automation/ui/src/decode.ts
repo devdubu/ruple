@@ -1,7 +1,7 @@
 // API 응답을 화면 모양으로 확인한다. 모양이 다르면 던지고, 클라이언트가 invalid-response로 바꾼다.
 // 🚧 interaction-ui에 같은 도우미가 있다. 공통으로 올릴지 진민과 상의.
 import type {
-  Place, Proposal, ProposalModification, ProposalResult, Routine, RoutineAction, RoutineTarget, Schedule,
+  Place, Proposal, ProposalModification, ProposalPlace, ProposalResult, Routine, RoutineAction, RoutineTarget, Schedule,
 } from './model';
 
 type Rec = Record<string, unknown>;
@@ -35,7 +35,8 @@ const optional = <T>(value: unknown, read: (v: unknown) => T): T | undefined => 
 export function decodePlace(value: unknown): Place {
   const v = rec(value, 'place');
   return {
-    poiId: str(v.poiId, 'poiId'), name: str(v.name, 'name'), address: str(v.address, 'address'),
+    ...(v.placeId === undefined ? {} : { placeId: str(v.placeId, 'placeId') }),
+    poiId: nullableStr(v.poiId, 'poiId'), name: str(v.name, 'name'), address: str(v.address, 'address'),
     category: optional(v.category, (c) => oneOf(c, 'category', ['HOME', 'OFFICE', 'OTHER'] as const)),
     latitude: optional(v.latitude, (n) => num(n, 'latitude')), longitude: optional(v.longitude, (n) => num(n, 'longitude')),
   };
@@ -100,21 +101,33 @@ function decodeModification(value: unknown): ProposalModification | null {
   };
 }
 
+function decodeProposalPlace(value: unknown): ProposalPlace {
+  const place = rec(value, 'place');
+  return {
+    placeId: str(place.placeId, 'placeId'), name: nullableStr(place.name, 'place name'),
+    registeredCategory: oneOf(place.registeredCategory, 'registeredCategory', ['HOME', 'OFFICE', 'EV_CHARGING_STATION', 'DEFAULT', null] as const),
+  };
+}
+
+// 출근 제안만 조건·근거까지 읽는다. 장주기·정비는 공통 필드만 읽어 목록이 깨지지 않게 한다(카드 본편은 트랙 A 화면).
 export function decodeProposal(value: unknown): Proposal {
   const v = rec(value, 'proposal');
-  const place = rec(v.place, 'place');
+  const explanation = rec(v.explanation, 'explanation');
+  const base = {
+    proposalId: str(v.proposalId, 'proposalId'), version: num(v.version, 'version'), status: oneOf(v.status, 'status', proposalStatuses),
+    explanation: { text: str(explanation.text, 'explanation text'), source: oneOf(explanation.source, 'explanation source', ['template', 'ai'] as const) },
+    includesSynthetic: bool(v.includesSynthetic, 'includesSynthetic'), dataMode: oneOf(v.dataMode, 'dataMode', ['test', 'real'] as const),
+    createdAt: str(v.createdAt, 'createdAt'),
+  };
+  const routineKind = oneOf(v.routineKind, 'routineKind', ['commute', 'accumulation', 'maintenance'] as const);
+  if (routineKind !== 'commute') {
+    return { ...base, routineKind, mode: oneOf(v.mode, 'mode', ['ask', 'propose'] as const), place: v.place === null ? null : decodeProposalPlace(v.place) };
+  }
   const condition = rec(v.condition, 'condition');
   const basis = rec(v.basis, 'basis');
   const count = rec(basis.evidenceCount, 'evidenceCount');
-  const explanation = rec(v.explanation, 'explanation');
   return {
-    proposalId: str(v.proposalId, 'proposalId'), version: num(v.version, 'version'),
-    routineKind: oneOf(v.routineKind, 'routineKind', ['commute'] as const), mode: oneOf(v.mode, 'mode', ['timed', 'confirm'] as const),
-    status: oneOf(v.status, 'status', proposalStatuses),
-    place: {
-      placeId: str(place.placeId, 'placeId'), name: nullableStr(place.name, 'place name'),
-      registeredCategory: oneOf(place.registeredCategory, 'registeredCategory', ['HOME', 'OFFICE', 'EV_CHARGING_STATION', 'DEFAULT', null] as const),
-    },
+    ...base, routineKind, mode: oneOf(v.mode, 'mode', ['timed', 'confirm'] as const), place: decodeProposalPlace(v.place),
     condition: {
       weekdays: arr(condition.weekdays, 'weekdays', (d) => num(d, 'weekday')),
       departureLocalTime: nullableStr(condition.departureLocalTime, 'departureLocalTime'), timeZone: str(condition.timeZone, 'timeZone'),
@@ -126,9 +139,6 @@ export function decodeProposal(value: unknown): Proposal {
       confidence: oneOf(basis.confidence, 'confidence', ['frequent', 'sometimes', null] as const),
       evidenceCount: { primary: num(count.primary, 'primary'), supporting: num(count.supporting, 'supporting') },
     },
-    explanation: { text: str(explanation.text, 'explanation text'), source: oneOf(explanation.source, 'explanation source', ['template', 'ai'] as const) },
-    includesSynthetic: bool(v.includesSynthetic, 'includesSynthetic'), dataMode: oneOf(v.dataMode, 'dataMode', ['test', 'real'] as const),
-    createdAt: str(v.createdAt, 'createdAt'),
   };
 }
 

@@ -6,9 +6,9 @@ import {
 } from '@ruple/presentation';
 import { proposalsKey, routinesKey, useAutomationSources, useCommandRunner, useProposals, useRoutines } from './data';
 import {
-  WEEKDAYS, basisLabel, dayLabels, formatDateTime, formatDays, formatSchedule, formatTarget, isEditable, isPlace, pad2, proposalRoutineName,
-  repeatLabel, routineName, scheduleTime, type Place, type Proposal, type ProposalModification, type ProposalResponseKind, type ProposalResult,
-  type Routine, type RoutineDraft,
+  WEEKDAYS, basisLabel, dayLabels, formatDateTime, formatDays, formatSchedule, formatTarget, isCommuteProposal, isEditable, isPlace,
+  otherProposalTitle, pad2, placeKey, proposalRoutineName, repeatLabel, routineName, scheduleTime, type CommuteProposal, type OtherProposal,
+  type Place, type Proposal, type ProposalModification, type ProposalResponseKind, type ProposalResult, type Routine, type RoutineDraft,
 } from './model';
 import { clearNotice, useNotice } from './notice';
 import { recentPlaces, savedPlaces } from './sample-data';
@@ -179,7 +179,7 @@ export type RespondToProposal = (proposal: Proposal, response: ProposalResponseK
 const DEFAULT_DEPARTURE = '08:00';
 
 // 트랙 A 제안 카드. 설명·근거 문장은 트랙 A가 준 것을 그대로 쓴다. confirm 모드(시각 없음)는 사용자가 시각을 정해야 승인할 수 있다.
-export function ProposalCard({ proposal, onRespond }: { proposal: Proposal; onRespond: RespondToProposal }) {
+export function ProposalCard({ proposal, onRespond }: { proposal: CommuteProposal; onRespond: RespondToProposal }) {
   const proposed = proposal.condition.departureLocalTime;
   const [time, setTime] = useState(proposed ?? DEFAULT_DEPARTURE);
   const [error, setError] = useState<string>();
@@ -246,8 +246,8 @@ function PlaceList({ label, items, selected, onSelect }: {
     <p className="text-xs text-muted-foreground">{label}</p>
     <ul className="divide-y">
       {items.map((item) => {
-        const active = item.poiId === selected.poiId;
-        return <li key={item.poiId}>
+        const active = placeKey(item) === placeKey(selected);
+        return <li key={placeKey(item)}>
           <button type="button" aria-pressed={active} onClick={() => onSelect(item)}
             className="flex min-h-[var(--control-height)] w-full items-center justify-between gap-3 py-2 text-left">
             <span className="grid gap-0.5">
@@ -451,7 +451,7 @@ export function RoutineRow({ routine, commands }: { routine: Routine; commands: 
 }
 
 // 차량에서는 시간 휠·장소 검색을 쓰지 않는다. 제안된 시간 그대로 승인하거나 거절만 한다. 시각이 없는 제안은 폰에서 정한다.
-function CarProposalCard({ proposal, onRespond }: { proposal: Proposal; onRespond: RespondToProposal }) {
+function CarProposalCard({ proposal, onRespond }: { proposal: CommuteProposal; onRespond: RespondToProposal }) {
   const time = proposal.condition.departureLocalTime;
   const danger = 'bg-primary-pressed text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed';
   return <Card data-testid="proposal-card" role="group" aria-labelledby={`${proposal.proposalId}-title`}
@@ -493,9 +493,21 @@ function CarRoutineRow({ routine, commands }: { routine: Routine; commands: Rout
   </li>;
 }
 
+// 장주기·정비 제안 카드는 트랙 A(M2) 화면이 맡는다. 트랙 B 단독 실행용 임시 탭에서는 목록이 깨지지 않게 설명만 보여준다.
+function OtherProposalCard({ proposal }: { proposal: OtherProposal }) {
+  const car = useDeviceProfile() === 'car';
+  return <Card data-testid="proposal-card" data-kind={proposal.routineKind} role="group" aria-labelledby={`${proposal.proposalId}-title`}
+    className={car ? 'grid gap-4 border-0 p-10' : 'grid gap-3 p-6'}>
+    <h3 id={`${proposal.proposalId}-title`} className={car ? 'text-3xl font-semibold tracking-tight' : 'text-xl font-semibold tracking-tight'}>{otherProposalTitle(proposal)}</h3>
+    <p className={car ? 'text-xl text-muted-foreground' : 'text-sm leading-relaxed text-muted-foreground'}>{proposal.explanation.text}</p>
+    <p className={car ? 'text-lg text-muted-foreground' : 'text-sm text-muted-foreground'}>이 종류의 제안은 아직 여기서 응답할 수 없어요.</p>
+  </Card>;
+}
+
 function approvalNotice(proposal: Proposal, result: ProposalResult): string {
   if (result.response === 'rejected') return '제안을 거절했어요.';
   if (result.response === 'postponed') return '다음에 다시 보여드릴게요.';
+  if (!isCommuteProposal(proposal)) return '승인했어요.';
   const name = proposalRoutineName(proposal);
   const time = result.modification?.departureLocalTime ?? proposal.condition.departureLocalTime ?? '';
   switch (result.approval?.state) {
@@ -522,9 +534,12 @@ export function ProposalPage() {
   const list = <AsyncContent data={visible} isPending={query.isPending} isError={query.isError} fetchStatus={query.fetchStatus}
     isEmpty={(items) => items.length === 0} errorMessage={failure.message} requestId={failure.requestId} onRetry={() => void query.refetch()}
     emptyTitle="새 제안이 없어요" emptyDescription="이동 기록이 쌓이면 여기서 제안해요.">
-    {(items) => items.map((proposal) => (device === 'car'
-      ? <CarProposalCard key={proposal.proposalId} proposal={proposal} onRespond={respond} />
-      : <ProposalCard key={proposal.proposalId} proposal={proposal} onRespond={respond} />))}
+    {(items) => items.map((proposal) => {
+      if (!isCommuteProposal(proposal)) return <OtherProposalCard key={proposal.proposalId} proposal={proposal} />;
+      return device === 'car'
+        ? <CarProposalCard key={proposal.proposalId} proposal={proposal} onRespond={respond} />
+        : <ProposalCard key={proposal.proposalId} proposal={proposal} onRespond={respond} />;
+    })}
   </AsyncContent>;
   if (device === 'car') return <div className="grid gap-8 break-keep"><Toast />{list}</div>;
   return <div className="grid gap-10 break-keep">
