@@ -2,15 +2,19 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: ruple-dev
 resources:
-- ../../base
-- ingress.yaml
+  - ../../base
+  - ingress.yaml
 # "unpublished" fails the pull on purpose; deployment replaces each entry with newName and digest.
 images:
-- name: ruple-web
-  newTag: unpublished
-- name: ruple-context-api
-  newTag: unpublished
-- name: ruple-automation-api
-  newTag: unpublished
-- name: ruple-interaction-api
-  newTag: unpublished
+  - name: ruple-web
+    newName: 100.70.114.6:5050/external-project/ruple/web
+    digest: sha256:2dfb297bc8fa52ab91d6fe82ab4764f4cdba54b0863fecf2f230f18153447868
+  - name: ruple-context-api
+    newName: 100.70.114.6:5050/external-project/ruple/context-api
+    digest: sha256:d7791f969417629a52b5111e47f88c73bd2d0669b6bccc9b39fb82e4253586f1
+  - name: ruple-automation-api
+    newName: 100.70.114.6:5050/external-project/ruple/automation-api
+    digest: sha256:669dbfad1563f09328ae6a4fd1b18ce21a88f69fba7733dcd2d6cdc4c1006e6b
+  - name: ruple-interaction-api
+    newName: 100.70.114.6:5050/external-project/ruple/interaction-api
+    digest: sha256:ad51606a8b8be87074933fe29ffe65a10937bad65ab610cf17370bc5d99f0f57
