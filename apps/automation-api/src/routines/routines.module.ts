@@ -5,7 +5,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { requestContext } from '@ruple/platform-server';
 import { RoutineError, RoutineService, type Actor, type Clock, type ReceiptResult, type RoutineStore } from '@ruple/automation-server';
-import { CreateRoutineDto, DeleteRoutineDto, SkipNextDto, ToggleRoutineDto, UpdateRoutineDto } from './routines.dto';
+import { ApproveRoutineDto, CreateRoutineDto, DeleteRoutineDto, SkipNextDto, ToggleRoutineDto, UpdateRoutineDto } from './routines.dto';
 
 // M3 루틴 관리 API. 경로는 /api/v1/routines 아래이고 공통 인증 가드가 그대로 적용됩니다.
 // 응답 상태와 본문은 서비스가 정합니다. 같은 command_ref의 재요청은 처음과 같은 상태·본문을 돌려줍니다.
@@ -60,6 +60,17 @@ export class RoutinesController {
   @Post()
   create(@Req() request: Request, @Res({ passthrough: true }) reply: Reply, @Body() body: CreateRoutineDto) {
     return respond(reply, this.routines.create(actorOf(request), body));
+  }
+
+  /**
+   * 트랙 A 서버의 등록 요청. 🚧 서버 사이 신원은 공통 결정 대기라서, 지금은 개발 신원으로 부르면 본문의 userId를 소유자로 쓰고
+   * 그 밖의 신원은 토큰의 사용자와 본문 userId가 같아야 합니다. 서비스 신원이 생기면 이 자리를 그쪽 검사로 바꿉니다.
+   */
+  @Post('approvals')
+  approve(@Req() request: Request, @Res({ passthrough: true }) reply: Reply, @Body() body: ApproveRoutineDto) {
+    const actor = actorOf(request);
+    const owner = requestContext(request).principal?.source === 'development' ? { ...actor, subjectRef: body.userId } : actor;
+    return respond(reply, this.routines.approve(owner, body));
   }
 
   @Patch(':id')

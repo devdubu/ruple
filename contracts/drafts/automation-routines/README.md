@@ -1,11 +1,11 @@
 # automation-routines 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
-- 검토 버전: `0.1.0`. 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.2.0`(2026-11-09, 트랙 A 등록 요청 `POST /routines/approvals`와 장소의 `placeId`·`poiId: null` 추가). 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: automation-api (M3 루틴 관리, 트랙 B)
-- 소비 서비스·화면: 트랙 B 화면(automation-ui, 폰·차량 프로필). 트랙 A(context-api)는 제안 승인을 기록한 뒤 `POST /routines`로 루틴 등록을 요청하고 그 결과를 `approval.state`에 반영함(아래 "트랙 A 승인 등록")
-- 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 B 담당자 작성(2026-11-04) / 🚧 트랙 A 검토 전 / 🚧 프로젝트 책임자 확인 전
-- 관련 흐름·요구사항: `contracts/flows/commute-routine.md` 4단계(M3 루틴 저장), `docs/architecture/functional-modules.md`의 `ApproveOrCreateRoutine`·`RoutineApprovalResult`, 트랙 A 초안 `context-proposal-response`, 트랙 B DB 설계(`Share/track-b-db.md`)
+- 소비 서비스·화면: 트랙 B 화면(automation-ui, 폰·차량 프로필). 트랙 A(context-api)는 제안 승인을 기록한 뒤 `POST /routines/approvals`로 루틴 등록을 요청하고 그 결과를 `approval.state`에 반영함(아래 "트랙 A 승인 등록")
+- 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 B 담당자 작성(2026-11-04, 0.2.0은 2026-11-09) / 🚧 트랙 A 검토 전 / 🚧 프로젝트 책임자 확인 전
+- 관련 흐름·요구사항: `contracts/flows/commute-routine.md` 4단계(M3 루틴 저장), `docs/architecture/functional-modules.md`의 `ApproveOrCreateRoutine`·`RoutineApprovalResult`, 트랙 A 초안 `context-proposal-response`·`context-routine-approval-request`(등록 요청 본문의 원안)·`context-baseline-updated`, 트랙 B DB 설계(`Share/track-b-db.md`)
 
 ## 목적과 경계
 
@@ -17,8 +17,8 @@
 
 | 항목 | 결정 내용 |
 | --- | --- |
-| 호출 또는 이벤트 | HTTP, `/api/v1/routines` 아래. `GET /routines`, `GET /routines/{id}`, `POST /routines`, `PATCH /routines/{id}`, `POST /routines/{id}/toggle`, `POST /routines/{id}/delete`, `POST /routines/{id}/skip-next` |
-| 입력·정상 출력 | 입력 `createRoutine`·`updateRoutine`·`toggleRoutine`·`deleteRoutine`·`skipNext`, 출력 `routine`·`routineList`·`deleted`. 예시 `create-from-proposal`, `routine-active` 등 |
+| 호출 또는 이벤트 | HTTP, `/api/v1/routines` 아래. `GET /routines`, `GET /routines/{id}`, `POST /routines`, `PATCH /routines/{id}`, `POST /routines/{id}/toggle`, `POST /routines/{id}/delete`, `POST /routines/{id}/skip-next`. 트랙 A 서버 전용 `POST /routines/approvals` |
+| 입력·정상 출력 | 입력 `createRoutine`·`updateRoutine`·`toggleRoutine`·`deleteRoutine`·`skipNext`·`approvalRequest`, 출력 `routine`·`routineList`·`deleted`·`approvalResult`. 예시 `create-from-proposal`, `routine-active`, `approve-commute-request` 등 |
 | 정상 응답 코드·접수 의미 | 생성 201, 그 외 200. 응답은 "저장됨"을 뜻합니다. 차량 전달·실행은 뜻하지 않습니다 |
 | 인증·인가 | 공통 가드가 확인한 신원의 `userId`를 소유자로 씁니다. 다른 사용자의 루틴은 404. 클라이언트 신원 헤더는 쓰지 않습니다 |
 | 사용자·기기·차량 맥락 | 신원의 `deviceId`는 명령 영수증에, `vehicleId`는 루틴·실행 건에 기록. 🚧 ID 형식은 공통 계약 미정, 문자열로 보관 |
@@ -30,7 +30,7 @@
 
 - `commandRef`: 명령 중복 방지 키. 사용자 범위에서 고유. 같은 키·같은 내용은 처음 응답 재생, 같은 키·다른 내용은 409.
 - `seenVersion`: 사용자가 보고 있던 버전 번호. 수정·켜기끄기·삭제에 필수. 현재 버전과 다르면 409이고 클라이언트는 재조회합니다.
-- `target`: 이동형은 장소(`poiId`·`name`·`address`, 선택 `category`·좌표), 상태형은 `{ subject }`. 승인 시 복사해 저장하므로 트랙 A 장소가 바뀌어도 루틴은 승인한 그대로입니다. 🚧 좌표는 내비가 주면 채움.
+- `target`: 이동형은 장소(`poiId`·`name`·`address`, 선택 `placeId`·`category`·좌표), 상태형은 `{ subject }`. 승인 시 복사해 저장하므로 트랙 A 장소가 바뀌어도 루틴은 승인한 그대로입니다. 트랙 A에서 온 장소는 `placeId`(트랙 A 장소 ID)를 함께 두어 기준점 갱신 사건과 맞춥니다. 내비 POI를 모르면 `poiId: null`이며 알림 루틴에만 허용됩니다(길안내는 POI 필수). 이름·주소 중 하나는 비어 있지 않습니다. 🚧 좌표는 내비가 주면 채움.
 - `schedule`: `weekly`(ISO 요일 1=월~7=일·시각·시간대. 트랙 A 제안 계약과 같은 표기), `interval`(`every.months|days`·기준 날짜·시각·시간대), `once`(시각), `state`(차량 상태 조건 🚧). 시각은 `tz`의 벽시계이고 서버가 UTC로 바꿉니다.
 - `action`: `navigate`(길안내, 이동형만) 또는 `notify`(알림, 선택 `message`).
 - `name`: 1~60자. 비우면 서버가 "{장소명}까지 길안내"를 만듭니다. 🚧 이름 규칙은 미정.
@@ -39,30 +39,31 @@
 
 ## 트랙 A 승인 등록
 
-트랙 A가 `context-proposal-response`로 승인(`approved`·`approved_modified`)을 기록한 뒤, 같은 `POST /routines`로 루틴 등록을 요청합니다. 별도 요청 모양을 두지 않습니다. 트랙 A 쪽 상태 이름은 그 초안의 `approval.state`입니다.
+트랙 A가 `context-proposal-response`로 승인(`approved`·`approved_modified`)을 기록하면, 같은 트랜잭션에서 outbox에 넣은 등록 요청을 트랙 A 서버의 반복 작업이 `POST /routines/approvals`로 보냅니다. 본문 `approvalRequest`는 트랙 A 초안 `context-routine-approval-request` 0.1의 모양을 그대로 받습니다(그 초안의 "경로·메서드·응답은 트랙 B가 정함"에 대한 답). 화면의 `POST /routines`와 따로 둔 이유는 응답 ID·제안 버전·종류별 조건이 들어오고, 응답에 트랙 A가 기록할 루틴 ID·버전을 바로 돌려주기 위해서입니다.
 
-요청에 트랙 A가 채우는 것:
+종류별로 루틴에 이렇게 옮깁니다.
 
-| 필드 | 값 |
-| --- | --- |
-| `commandRef` | 응답 기록의 `commandId`를 그대로. 결과를 못 받아 다시 보내면 같은 값이라 처음 결과를 재생 |
-| `source`, `proposalRef`, `proposalVersion` | `proposal`, 제안 ID, 사용자가 본 제안 버전 |
-| `kind`, `target` | `movement`와 장소. 제안 조회 응답에는 좌표·주소가 없으므로 트랙 A가 자기 `place` 표에서 `poiId`·`name`·`address`·좌표를 채움 |
-| `schedule` | `weekly`. 요일은 제안의 `condition.weekdays`(ISO 1~7) 그대로, 시각은 `departureLocalTime`, `tz`는 `condition.timeZone`. 고쳐서 승인했으면 `modification` 값으로 바꿔서 |
-| `action` | `{ "type": "navigate" }` |
-| `approvedFrom` | `phone` 또는 `car`. 응답한 기기의 종류(신원의 deviceKind) |
-| `userEdited` | `approved_modified`이면 `true` |
+| `routineKind` | 루틴 | 일정 | 이름 기본값 |
+| --- | --- | --- | --- |
+| `commute` | 이동형·길안내. 장소 사본을 `target`으로. `poiId`가 없으면 400 | `weekly`: `condition.weekdays`·`departureLocalTime`·`timeZone` | "{장소명}까지 길안내" |
+| `accumulation` | 이동형·알림. 장소 사본을 `target`으로 | `interval`: 마지막 방문(`lastVisitAt`)의 현지 날짜·시각을 기준으로 `intervalDays`마다. 트랙 A의 `nextDueAt`은 "마지막 방문 + 간격"이어야 하며 서버 계산과 다르면 400 | "{장소명} 알림" |
+| `maintenance` | 상태형·알림. `target`은 `{ subject: "engine_oil" }` | `once`: 트랙 A가 km·개월 중 먼저 오는 쪽으로 정한 `nextDueAt` 그대로 | "엔진오일 정비 알림" |
 
-결과 매핑(`RoutineApprovalResult`):
+- `commandRef`는 트랙 A의 `approval:<처음 응답 ID>`. 같은 키·같은 본문은 처음 결과(201)를 재생하므로 무응답 재시도와 6번 실패 뒤 재승인이 루틴을 두 번 만들지 않습니다. 같은 키·다른 본문은 409.
+- `source: proposal`, `proposalRef`·`proposalVersion`은 `proposal.proposalId`·`version`. `userEdited`는 `approved_modified`일 때 true. 응답 ID·모드·조건 사본은 루틴 버전의 `conditions`에 남깁니다.
+- 🚧 `approvedFrom`(승인한 기기 종류)은 본문에 없어 null로 둡니다. 트랙 A와 필드 추가를 협의합니다.
+- 승인 뒤 장주기·정비 루틴의 기준점이 바뀌면 트랙 A가 `context-baseline-updated` 사건을 보냅니다. 🚧 수신 끝점은 다음 버전에서 정합니다(`placeId`·`routineRef`·`routineVersion`으로 대상 루틴을 찾고 `nextDueAt`을 그대로 씀).
+
+결과 매핑(`RoutineApprovalResult`). 트랙 A는 `2xx` 본문을 읽고, `4xx`는 "답함"으로 보고 다시 보내지 않으며, 그 밖은 답 없음으로 보고 재시도합니다.
 
 | 이 API 응답 | `approval.state` | 트랙 A가 기록하는 것 |
 | --- | --- | --- |
-| 201 `routine` | `succeeded` | `approved_routine_ref` = `id`, `approved_routine_version` = `version`(정수). 제안 상태 `approved` |
-| 409 `CONFLICT`(같은 제안 재승인) | `conflict` | 제안을 다시 조회해 상태 확인. 이미 등록된 루틴이 있으면 `GET /routines`에서 `proposalRef`로 찾음 |
-| 400 `INVALID_REQUEST` | `failed` | 요청 수정 뒤 새 `commandRef`로 |
+| 201 `approvalResult` | `succeeded` | `approved_routine_ref` = `routineRef`, `approved_routine_version` = `routineVersion`(정수. 트랙 A 쪽이 문자열이면 그대로 문자열로 저장). 제안 상태 `approved` |
+| 409 `CONFLICT`(같은 제안 재승인, 같은 키·다른 본문) | `conflict` | 제안을 다시 조회해 상태 확인. 🚧 이미 등록된 루틴 ID를 409 본문에 실을지는 공통 오류 응답 규칙과 함께 정함 |
+| 400 `INVALID_REQUEST`(모양·값 범위·종류 불일치·`userId`/`dataMode` 불일치·길안내에 POI 없음·`nextDueAt` 불일치) | `failed` | 이유를 남기고 제안은 `proposed`로 둠. 본문을 고쳐 새 키로 |
 | 응답 없음·5xx·503 | `unknown` | 같은 `commandRef`로 재시도 |
 
-🚧 호출 신원: 트랙 A 서버가 이 API를 부를 때 사용자 토큰을 그대로 전달할지, 서비스 신원과 본문 `subjectRef`를 쓸지 미정. 지금 구현은 토큰의 `principal.userId`만 소유자로 쓰므로 전자만 동작합니다. 공통 검증기(platform-server) 쪽과 함께 정합니다.
+🚧 호출 신원: 서버 사이 인증은 공통 결정 대기입니다. 지금 구현은 공통 가드가 확인한 신원의 `userId`가 본문 `userId`와 같아야 하고(다르면 400), 개발 신원(`AUTH_MODE=development`)으로 부르면 본문 `userId`를 소유자로 씁니다. 서비스 신원이 생기면 그쪽 검사로 바꿉니다. `vehicleId`는 본문 값을 쓰고 없으면 신원의 차량을 씁니다.
 
 ## 변경·동시성·시간
 

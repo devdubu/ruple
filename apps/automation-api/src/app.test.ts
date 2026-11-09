@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { MemoryRoutineStore } from '@ruple/automation-server';
@@ -80,6 +81,39 @@ describe('automation-api standalone HTTP application', () => {
     expect(badSchedule.statusCode).toBe(400);
     const badId = await app!.inject({ method: 'GET', url: '/api/v1/routines/not-a-uuid' });
     expect(badId.statusCode).toBe(400);
+  });
+});
+
+describe('automation-api track A approvals', () => {
+  let app: NestFastifyApplication | undefined;
+  afterEach(async () => { await app?.close(); });
+  const approval = () => JSON.parse(readFileSync(new URL('../../../contracts/drafts/automation-routines/examples.json', import.meta.url), 'utf8'))
+    .valid.find((e: { name: string }) => e.name === 'approve-commute-request').value as Record<string, unknown>;
+
+  it('registers an approved proposal for the user named in the body under the development identity and replays retries', async () => {
+    const store = new MemoryRoutineStore();
+    app = await createApp({ env: development, store, clock: { now: () => new Date('2026-11-09T09:00:00.000Z') } });
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+
+    const first = await app.inject({ method: 'POST', url: '/api/v1/routines/approvals', payload: approval() });
+    expect(first.statusCode).toBe(201);
+    expect(first.json()).toMatchObject({ outcome: 'succeeded', routineVersion: 1, routine: { source: 'proposal', nextRunAt: '2026-11-09T23:05:00.000Z' } });
+    expect(store.snapshot().routines[0]).toMatchObject({ id: first.json().routineRef, subjectRef: 'synthetic-user-01', dataMode: 'test' });
+
+    const retry = await app.inject({ method: 'POST', url: '/api/v1/routines/approvals', payload: approval() });
+    expect(retry.statusCode).toBe(201);
+    expect(retry.json()).toEqual(first.json());
+
+    const reapproved = await app.inject({ method: 'POST', url: '/api/v1/routines/approvals', payload: { ...approval(), commandRef: 'approval:11111111-2222-4333-8444-555555555555' } });
+    expect(reapproved.statusCode).toBe(409);
+    expect(reapproved.json().error.code).toBe('CONFLICT');
+
+    const detail = { ...approval(), condition: { ...(approval().condition as object), dailyKm: 39.6 } };
+    expect((await app.inject({ method: 'POST', url: '/api/v1/routines/approvals', payload: detail })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/v1/routines/approvals', payload: { ...approval(), dataMode: 'real' } })).statusCode).toBe(400);
+    // 개발 신원(dev-user)의 목록에는 보이지 않습니다. 소유자는 본문의 사용자입니다.
+    expect((await app.inject({ method: 'GET', url: '/api/v1/routines' })).json().items).toEqual([]);
   });
 });
 

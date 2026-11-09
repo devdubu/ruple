@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, MaxLength, Min, ValidateIf } from 'class-validator';
+import { APPROVAL_SCHEMA } from '@ruple/automation-server';
 
 // 입력 모양만 검사합니다. target·schedule·action의 내용은 automation-server의 도메인 검증이 맡습니다.
 // 계약 초안: contracts/drafts/automation-routines
@@ -39,6 +40,42 @@ export class CreateRoutineDto {
 
   @ApiPropertyOptional({ description: '제안을 고쳐서 승인했는지. 직접 등록은 항상 true' })
   @IsOptional() @IsBoolean() userEdited?: boolean;
+}
+
+/** 트랙 A 서버가 보내는 등록 요청. 모양은 트랙 A 초안 context-routine-approval-request 0.1. 중첩 내용은 automation-server가 검사합니다. */
+export class ApproveRoutineDto {
+  @ApiProperty({ enum: [APPROVAL_SCHEMA] })
+  @IsIn([APPROVAL_SCHEMA]) schema!: string;
+
+  @ApiProperty({ pattern: COMMAND_REF_PATTERN.source, description: '트랙 A의 중복 방지 키(approval:<응답 ID>). 재전송도 같은 값' })
+  @IsString() @Matches(COMMAND_REF_PATTERN) commandRef!: string;
+
+  @ApiProperty({ description: '사용자가 처음 승인한 시각(UTC)' })
+  @IsString() requestedAt!: string;
+
+  @ApiProperty({ description: '트랙 A가 확인한 사용자. 호출 신원과 같아야 함' })
+  @IsString() @MaxLength(200) userId!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((o: ApproveRoutineDto) => o.vehicleId !== null) @IsString() @MaxLength(200) vehicleId!: string | null;
+
+  @ApiProperty({ enum: ['test', 'real'] })
+  @IsIn(['test', 'real']) dataMode!: 'test' | 'real';
+
+  @ApiProperty({ type: 'object', additionalProperties: true, description: '제안 ID·버전·종류·모드·응답 ID·응답' })
+  @IsObject() proposal!: Record<string, unknown>;
+
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true, nullable: true, description: '장소 사본. 정비 루틴은 null 가능' })
+  @ValidateIf((o: ApproveRoutineDto) => o.place !== null) @IsObject() place!: Record<string, unknown> | null;
+
+  @ApiProperty({ type: 'object', additionalProperties: true, description: '승인된 조건(commute·accumulation·maintenance)' })
+  @IsObject() condition!: Record<string, unknown>;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 500 })
+  @ValidateIf((o: ApproveRoutineDto) => o.explanation !== null) @IsString() @MaxLength(500) explanation!: string | null;
+
+  @ApiProperty()
+  @IsBoolean() includesSynthetic!: boolean;
 }
 
 export class UpdateRoutineDto {

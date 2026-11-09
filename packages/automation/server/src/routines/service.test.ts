@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryRoutineStore } from './memory-store';
 import { RoutineError, RoutineService, type Actor, type CreateRoutineInput } from './service';
@@ -129,5 +130,36 @@ describe('RoutineService', () => {
     const snapshot = store.snapshot();
     expect(snapshot.executions.map((e) => e.status)).toEqual(['requested']);
     expect(snapshot.outbox.map((o) => o.eventType)).toEqual(['RoutineStateChanged', 'ExecutionCancelRequested', 'RoutineStateChanged']);
+  });
+
+  describe('track A approvals', () => {
+    const approval = () => JSON.parse(readFileSync(new URL('../../../../../contracts/drafts/automation-routines/examples.json', import.meta.url), 'utf8'))
+      .valid.find((e: { name: string }) => e.name === 'approve-commute-request').value as Record<string, unknown>;
+    const owner: Actor = { ...actor, subjectRef: 'synthetic-user-01' };
+
+    it('registers the routine, answers with its id and version, and replays the same request', async () => {
+      const result = await service.approve(owner, approval());
+      expect(result.status).toBe(201);
+      const body = result.body as { outcome: string; routineRef: string; routineVersion: number; routine: { name: string; nextRunAt: string; target: { placeId: string } } };
+      expect(body).toMatchObject({ outcome: 'succeeded', routineVersion: 1, routine: { name: '합성 회사(42dot 판교)까지 길안내', nextRunAt: '2026-11-03T23:05:00.000Z' } });
+      expect(body.routine.target.placeId).toBe('4a04cf72-c86c-5d9c-af7b-9f574659fead');
+      const snapshot = store.snapshot();
+      expect(snapshot.routines[0]).toMatchObject({ id: body.routineRef, subjectRef: 'synthetic-user-01', source: 'proposal', proposalRef: 'f2275c27-efda-5c8a-a960-d531fadf7a7f', proposalVersion: 1 });
+      expect(snapshot.versions[0]).toMatchObject({ approvedFrom: null, userEdited: false, conditions: { condition: { kind: 'commute' } } });
+      expect(snapshot.executions.map((e) => e.status)).toEqual(['planned']);
+
+      const replay = await service.approve(owner, approval());
+      expect(replay).toEqual(result);
+      expect(store.snapshot().routines).toHaveLength(1);
+    });
+
+    it('rejects a second approval of the same proposal under another command key and keeps the user scope', async () => {
+      await service.approve(owner, approval());
+      const again = { ...approval(), commandRef: 'approval:11111111-2222-4333-8444-555555555555' };
+      expect(await failure(service.approve(owner, again))).toBe('state_conflict');
+      expect(await failure(service.approve(actor, approval()))).toBe('invalid'); // userId가 호출 신원과 다름
+      expect(await failure(service.approve({ ...owner, dataMode: 'real' }, approval()))).toBe('invalid');
+      expect(await service.list(actor)).toEqual([]);
+    });
   });
 });

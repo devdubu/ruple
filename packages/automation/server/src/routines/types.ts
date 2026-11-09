@@ -11,9 +11,13 @@ export type RoutineSource = (typeof ROUTINE_SOURCES)[number];
 export type ApprovedFrom = (typeof APPROVED_FROM)[number];
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
-/** 이동형 루틴의 목적지. 내비 즐겨찾기·최근 목적지 모양을 따르고 승인 시 복사해 둡니다. 🚧 좌표는 내비가 주면 채움 */
+/**
+ * 이동형 루틴의 목적지. 내비 즐겨찾기·최근 목적지 모양을 따르고 승인 시 복사해 둡니다. 🚧 좌표는 내비가 주면 채움
+ * 트랙 A 제안에서 온 장소는 placeId(트랙 A 장소 ID)를 함께 두고, 내비 POI를 모르면 poiId가 null입니다(알림형만 허용).
+ */
 export interface PlaceTarget {
-  poiId: string;
+  placeId?: string;
+  poiId: string | null;
   name: string;
   address: string;
   category?: 'HOME' | 'OFFICE' | 'OTHER';

@@ -3,6 +3,7 @@ import { computeExpiresAt, createPlanned, transition, type ExecutionState } from
 import { DEFAULT_POLICY } from '../domain/policy';
 import { nextDueAt, validateSchedule, type Schedule } from '../domain/schedule';
 import type { Clock } from '../domain/time';
+import { parseApprovalRequest, toCreateInput, type ApprovalResult } from './approvals';
 import { runCommand } from './command-runner';
 import { RoutineError } from './errors';
 import type {
@@ -46,8 +47,11 @@ export interface CreateRoutineInput {
   source: RoutineSource;
   proposalRef?: string;
   proposalVersion?: number;
-  approvedFrom: ApprovedFrom;
+  /** 승인한 기기 종류. 트랙 A 서버가 대신 등록하면 null */
+  approvedFrom: ApprovedFrom | null;
   userEdited?: boolean;
+  /** 승인 당시 조건의 사본(트랙 A 응답 ID·조건). 직접 등록은 없음 */
+  conditions?: unknown;
 }
 
 export interface UpdateRoutineInput {
@@ -91,34 +95,56 @@ export class RoutineService {
     });
   }
 
-  /** 제안 승인 또는 직접 등록. 새 루틴은 버전 1로 켜진 상태이고 다음 실행 건이 바로 잡힙니다. */
+  /** 화면에서 제안 승인 또는 직접 등록. 새 루틴은 버전 1로 켜진 상태이고 다음 실행 건이 바로 잡힙니다. */
   create(actor: Actor, input: CreateRoutineInput): Promise<ReceiptResult> {
-    return this.command(actor, input.commandRef, 'approve_or_create_routine', input, null, async (uow, now) => {
-      const target = validateTarget(input.kind, input.target);
-      const schedule = parseSchedule(input.schedule);
-      const action = validateAction(input.kind, input.action);
-      if (input.source === 'proposal' && !input.proposalRef) throw new RoutineError('invalid', 'proposalRef is required for proposal approvals');
-      if (input.source === 'manual' && input.proposalRef) throw new RoutineError('invalid', 'manual routines do not reference a proposal');
-      if (input.proposalRef && await uow.findRoutineByProposal(actor.subjectRef, input.proposalRef)) {
-        throw new RoutineError('state_conflict', 'proposal already approved');
-      }
-      const name = normalizeName(input.name) ?? defaultName(target);
-      const routine: RoutineRecord = {
-        id: randomUUID(), subjectRef: actor.subjectRef, vehicleRef: actor.vehicleRef, dataMode: actor.dataMode,
-        name, kind: input.kind, currentVersion: 1, status: 'active', source: input.source,
-        proposalRef: input.proposalRef ?? null, proposalVersion: input.proposalVersion ?? null, deletedAt: null,
-        createdAt: now, updatedAt: now,
-      };
-      const version: RoutineVersionRecord = {
-        routineId: routine.id, version: 1, target, schedule, conditions: null, action,
-        approvedAt: now, approvedFrom: input.approvedFrom, userEdited: input.userEdited ?? input.source === 'manual',
-        changeNote: null, commandRef: input.commandRef,
-      };
-      await uow.insertRoutine(routine, version);
-      const planned = await this.plan(uow, routine, version, now, now);
-      await uow.appendOutbox(routineChanged(routine, now));
-      return { status: 201, body: toView(routine, version, planned ? [planned] : []) };
+    return this.command(actor, input.commandRef, 'approve_or_create_routine', input, null, async (uow, now) => ({
+      status: 201, body: await this.register(uow, actor, input, now),
+    }));
+  }
+
+  /**
+   * 트랙 A 서버의 등록 요청(ApproveOrCreateRoutine). 본문의 사용자·자료 모드는 호출 신원과 같아야 합니다.
+   * 같은 commandRef(approval:<응답 ID>)가 다시 오면 처음 결과를 그대로 돌려주므로 트랙 A의 재전송이 루틴을 두 번 만들지 않습니다.
+   * 같은 제안을 다른 commandRef로 다시 승인하면 409(state_conflict)입니다.
+   */
+  async approve(actor: Actor, body: unknown): Promise<ReceiptResult> {
+    const request = parseApprovalRequest(body);
+    if (request.userId !== actor.subjectRef) throw new RoutineError('invalid', 'userId does not match the caller');
+    if (request.dataMode !== actor.dataMode) throw new RoutineError('invalid', 'dataMode does not match the caller');
+    const owner: Actor = { ...actor, vehicleRef: request.vehicleId ?? actor.vehicleRef };
+    return this.command(owner, request.commandRef, 'approve_or_create_routine', request, null, async (uow, now) => {
+      const routine = await this.register(uow, owner, toCreateInput(request), now);
+      const body: ApprovalResult<RoutineView> = { outcome: 'succeeded', routineRef: routine.id, routineVersion: routine.version, routine };
+      return { status: 201, body };
     });
+  }
+
+  private async register(uow: RoutineUnitOfWork, actor: Actor, input: CreateRoutineInput, now: Date): Promise<RoutineView> {
+    const target = validateTarget(input.kind, input.target);
+    const schedule = parseSchedule(input.schedule);
+    const action = validateAction(input.kind, input.action);
+    if (action.type === 'navigate' && 'poiId' in target && !target.poiId) throw new RoutineError('invalid', 'navigation needs a place with poiId');
+    if (input.source === 'proposal' && !input.proposalRef) throw new RoutineError('invalid', 'proposalRef is required for proposal approvals');
+    if (input.source === 'manual' && input.proposalRef) throw new RoutineError('invalid', 'manual routines do not reference a proposal');
+    if (input.proposalRef && await uow.findRoutineByProposal(actor.subjectRef, input.proposalRef)) {
+      throw new RoutineError('state_conflict', 'proposal already approved');
+    }
+    const name = normalizeName(input.name) ?? defaultName(target, action);
+    const routine: RoutineRecord = {
+      id: randomUUID(), subjectRef: actor.subjectRef, vehicleRef: actor.vehicleRef, dataMode: actor.dataMode,
+      name, kind: input.kind, currentVersion: 1, status: 'active', source: input.source,
+      proposalRef: input.proposalRef ?? null, proposalVersion: input.proposalVersion ?? null, deletedAt: null,
+      createdAt: now, updatedAt: now,
+    };
+    const version: RoutineVersionRecord = {
+      routineId: routine.id, version: 1, target, schedule, conditions: input.conditions ?? null, action,
+      approvedAt: now, approvedFrom: input.approvedFrom, userEdited: input.userEdited ?? input.source === 'manual',
+      changeNote: null, commandRef: input.commandRef,
+    };
+    await uow.insertRoutine(routine, version);
+    const planned = await this.plan(uow, routine, version, now, now);
+    await uow.appendOutbox(routineChanged(routine, now));
+    return toView(routine, version, planned ? [planned] : []);
   }
 
   /** 이름·목적지·일정 수정. 새 버전을 만들고 이전 버전의 예정 실행 건은 취소합니다. */
@@ -292,21 +318,25 @@ function normalizeName(name: string | undefined): string | undefined {
   return trimmed;
 }
 
-// 🚧 루틴 이름 규칙은 계약 미정. 기본값은 "{장소명}까지 길안내", 이름 없는 장소는 주소를 씁니다.
-function defaultName(target: RoutineTarget): string {
-  if ('poiId' in target) return `${target.name.trim() || target.address}까지 길안내`;
-  return `${target.subject} 알림`;
+// 🚧 루틴 이름 규칙은 계약 미정. 기본값은 길안내 "{장소명}까지 길안내", 알림 "{장소명} 알림". 이름 없는 장소는 주소를 씁니다.
+function defaultName(target: RoutineTarget, action: RoutineAction): string {
+  if (!('poiId' in target)) return `${target.subject} 알림`;
+  const place = target.name.trim() || target.address;
+  return action.type === 'navigate' ? `${place}까지 길안내` : `${place} 알림`;
 }
 
 function validateTarget(kind: RoutineKind, value: unknown): RoutineTarget {
   if (!value || typeof value !== 'object') throw new RoutineError('invalid', 'target');
   if (kind === 'movement') {
     const t = value as Partial<PlaceTarget>;
-    if (typeof t.poiId !== 'string' || !t.poiId || typeof t.name !== 'string' || typeof t.address !== 'string' || !t.address) throw new RoutineError('invalid', 'target');
+    const poiId = t.poiId === undefined ? null : t.poiId;
+    if ((poiId !== null && (typeof poiId !== 'string' || !poiId)) || typeof t.name !== 'string' || typeof t.address !== 'string') throw new RoutineError('invalid', 'target');
+    if (!t.name.trim() && !t.address.trim()) throw new RoutineError('invalid', 'target needs a name or an address');
+    if (t.placeId !== undefined && (typeof t.placeId !== 'string' || !t.placeId)) throw new RoutineError('invalid', 'target.placeId');
     if (t.category !== undefined && !['HOME', 'OFFICE', 'OTHER'].includes(t.category)) throw new RoutineError('invalid', 'target.category');
     for (const coord of [t.latitude, t.longitude]) if (coord !== undefined && (typeof coord !== 'number' || !Number.isFinite(coord))) throw new RoutineError('invalid', 'target coordinates');
     return {
-      poiId: t.poiId, name: t.name, address: t.address,
+      ...(t.placeId ? { placeId: t.placeId } : {}), poiId, name: t.name, address: t.address,
       ...(t.category ? { category: t.category } : {}),
       ...(t.latitude !== undefined ? { latitude: t.latitude } : {}), ...(t.longitude !== undefined ? { longitude: t.longitude } : {}),
     };
