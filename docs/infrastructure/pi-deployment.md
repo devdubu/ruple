@@ -88,7 +88,7 @@ GitLab Ruple: 코드와 infra/k8s 배포 선언
 ## 선행 조건
 
 - **Runner 격리:** 2026-11-01 확인 결과 `n100a`의 Runner는 docker executor이고 작업 컨테이너에 호스트 Docker 소켓을 넘기며 전용 태그가 없습니다. 같은 호스트에 GitLab이 있습니다. 프로젝트에 push할 수 있는 사람은 CI 작업으로 호스트 권한을 얻어 GitLab과 CI 변수에 닿을 수 있습니다. Protected 전용으로 제한하거나 소켓을 제거하기 전에는 `.gitlab/ci/images.yml`을 연결하지 않습니다. 🚧 Runner의 Protected 설정은 GitLab 서버 쪽 값이라 확인하지 못했습니다.
-- **Auto DevOps:** Ruple 프로젝트에는 루트 `.gitlab-ci.yml`이 없어도 Auto DevOps 파이프라인이 실행됩니다. 2026-11-01 push에서 컨테이너 스캔 작업이 실행된 것을 확인했습니다. 2026-11-02부터 11-05까지 두 트랙 담당자가 작업 브랜치를 push했으므로, 위 Runner 설정이 그대로라면 이미 외부 push가 호스트 Docker 권한을 가진 작업을 실행할 수 있는 상태입니다. 배포 작업보다 먼저 Ruple의 Auto DevOps를 끄고 기존 Runner를 태그 지정 작업만 받게 제한합니다. 🚧 그 기간의 작업이 이 Runner에서 실행됐는지는 확인하지 못했습니다.
+- **Auto DevOps:** Ruple 프로젝트에는 루트 `.gitlab-ci.yml`이 없어도 Auto DevOps 파이프라인이 실행됩니다. 2026-11-01 push에서 컨테이너 스캔 작업이 실행된 것을 확인했습니다. 2026-11-02부터 11-05까지 두 트랙 담당자가 작업 브랜치를 push했으므로, 위 Runner 설정이 그대로라면 이미 외부 push가 호스트 Docker 권한을 가진 작업을 실행할 수 있는 상태입니다. 배포 작업보다 먼저 Ruple의 Auto DevOps를 끄고 Ruple 프로젝트에서 기존 Runner 사용을 끕니다. 기존 Runner 자체를 태그 지정 작업만 받게 바꾸면 태그 없이 실행되는 parasix-os CI가 함께 멈추므로, Runner 전체 설정은 Ruple 전용 Runner를 둔 뒤 정합니다. 🚧 그 기간의 작업이 이 Runner에서 실행됐는지는 확인하지 못했습니다.
 - **평문 구간:** TLS는 n150 Traefik에서 끝나고 n150에서 Pi까지는 LAN 평문입니다. 인증을 연결하기 전에 이 구간의 TLS 또는 사설 터널을 정하고, Pi Traefik이 n150에서만 요청을 받게 제한합니다. n150의 Ruple 라우터에는 `secure-headers@file`과 `rate-limit@file`을 적용합니다.
 - **이미지 고정:** 배포 선언은 다이제스트만 허용합니다. 레지스트리의 태그 보호와 보호 파이프라인 산출물을 다이제스트 출처로 사용합니다.
 - **송신 경로:** 모든 Pod의 송신은 기본 거부이고 DNS와 web에서 API로 가는 경로만 열려 있습니다. DB나 외부 호출을 연결할 때 해당 목적지만 추가합니다.
