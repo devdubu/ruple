@@ -5,6 +5,7 @@
   "type": "commonjs",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "files": ["dist", "db/migrations"],
   "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
   "dependencies": { "@ruple/platform-server": "workspace:*", "drizzle-orm": "0.45.4" }
 }

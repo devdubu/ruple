@@ -22,3 +22,5 @@ playwright-report/
 .env
 .env.*
 !.env.example
+infra/database/developers/
+infra/database/data/

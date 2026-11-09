@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AppShell } from '@ruple/presentation';
+import { AppShell, createHomeFeature, defineAppFeatures } from '@ruple/presentation';
 import { contextFeature } from '@ruple/context-ui';
 import { automationFeature } from '@ruple/automation-ui';
 import { interactionFeature } from '@ruple/interaction-ui';
@@ -16,5 +16,24 @@ describe('standalone track shells', () => {
     expect(html).toContain('루틴 관리');
     expect(html).toContain('실행과 알림');
     expect(html).not.toContain('근거와 제안');
+  });
+  it('shows only the home cards of the features in each track', () => {
+    const { Component: TrackA } = createHomeFeature([contextFeature]);
+    const trackA = renderToStaticMarkup(<TrackA />);
+    expect(trackA).toContain('근거와 제안 열기');
+    expect(trackA).not.toContain('루틴 관리 열기');
+    const { Component: TrackB } = createHomeFeature([automationFeature, interactionFeature]);
+    const trackB = renderToStaticMarkup(<TrackB />);
+    expect(trackB).toContain('루틴 관리 열기');
+    expect(trackB).toContain('실행과 알림 열기');
+    expect(trackB).not.toContain('근거와 제안 열기');
+  });
+  it('registers the home first and links every card to a registered feature', () => {
+    const features = [contextFeature, automationFeature, interactionFeature];
+    const app = defineAppFeatures(features);
+    expect(app.map((feature) => feature.id)).toEqual(['home', 'context', 'automation', 'interaction']);
+    const [{ Component: Home }] = app;
+    const links = [...renderToStaticMarkup(<Home />).matchAll(/href="#([^"]+)"/g)].map((match) => match[1]);
+    expect(links.sort()).toEqual(features.map((feature) => feature.path).sort());
   });
 });

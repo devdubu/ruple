@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
 import { cn } from '../../lib/utils';
 
-const variants = cva(
+export const buttonVariants = cva(
   'inline-flex shrink-0 items-center justify-center gap-3 px-5 py-2 font-semibold leading-snug transition-colors disabled:pointer-events-none motion-reduce:transition-none',
   { variants: {
     variant: {
@@ -19,10 +19,10 @@ const variants = cva(
   }, defaultVariants: { variant: 'primary', size: 'default' } },
 );
 
-export type ButtonProps = ComponentProps<'button'> & VariantProps<typeof variants> & { pending?: boolean };
+export type ButtonProps = ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { pending?: boolean };
 export function Button({ className, variant, size, pending = false, disabled, children, type = 'button', ...props }: ButtonProps) {
   return <button {...props} type={type} disabled={disabled || pending} aria-busy={pending || undefined}
-    className={cn(variants({ variant, size }), className)}>
+    className={cn(buttonVariants({ variant, size }), className)}>
     {pending && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />}
     {children}
   </button>;

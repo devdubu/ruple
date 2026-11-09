@@ -22,7 +22,7 @@ Ruple의 공통 웹·업무 API·워커를 배치할 Raspberry Pi k3s 기반은 
 
 네 노드는 ARM64 Ubuntu와 k3s `v1.36.5+k3s1`을 사용합니다. 현재 CPU 사용 합계는 약 321m이고 메모리 사용 합계는 약 5.7GiB입니다. 이 수치는 조회 시점의 관찰값이며 Ruple에 보장된 자원 예산은 아닙니다.
 
-`pi-3`과 `pi-4`는 상대적으로 메모리 여유가 커서 Ruple의 상태 비저장 웹·API·워커를 우선 검토할 수 있습니다. 실제 node label·taint·affinity와 requests·limits는 기존 워크로드의 예약량을 추가로 확인한 뒤 정합니다. control-plane인 `pi-1`에 일반 워크로드를 우선 배치하지 않습니다.
+`pi-3`과 `pi-4`는 메모리 여유가 크지만 repair 설계에서 DB 전용 노드(`parasix.io/db=true:PreferNoSchedule`)입니다. 2026-11-01 대조로 기존의 우선 후보 판단을 정정합니다. Ruple의 상태 비저장 웹·API는 앱 노드 `pi-2`(`parasix.io/role=app`)에 배치합니다. 기존 워크로드의 requests·limits는 추가로 확인합니다. control-plane인 `pi-1`에 일반 워크로드를 우선 배치하지 않습니다.
 
 ## 저장소
 

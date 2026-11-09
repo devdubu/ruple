@@ -1,0 +1,20 @@
+# Do not include this from the root .gitlab-ci.yml until a Protected-only Runner with a dedicated tag
+# exists: rules limit this job, not jobs other branches define on a Runner that shares the Docker socket.
+# The Runner needs Docker with buildx. Build stages run natively, so arm64 output needs no emulation.
+build_images:
+  stage: build
+  interruptible: false
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_PIPELINE_SOURCE =~ /^(push|web)$/'
+    - when: never
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - infra/deployment/build-images.sh --push "$CI_REGISTRY_IMAGE" "$CI_COMMIT_SHA"
+  after_script:
+    - docker logout "$CI_REGISTRY"
+  artifacts:
+    when: on_success
+    paths:
+      - local-artifacts/deployment/*.metadata.json
+    expire_in: 30 days

@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ruple-dev
+resources:
+- ../../base
+- ingress.yaml
+# "unpublished" fails the pull on purpose; deployment replaces each entry with newName and digest.
+images:
+- name: ruple-web
+  newTag: unpublished
+- name: ruple-context-api
+  newTag: unpublished
+- name: ruple-automation-api
+  newTag: unpublished
+- name: ruple-interaction-api
+  newTag: unpublished

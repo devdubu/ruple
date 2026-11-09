@@ -19,7 +19,7 @@ pnpm dev:b
 
 | 위치 | 제공하는 것 |
 |---|---|
-| packages/presentation | 토큰·컴포넌트·디바이스 프로필·앱 셸·화면 등록 |
+| packages/presentation | 토큰·컴포넌트·디바이스 프로필·앱 셸·공통 홈·화면 등록 |
 | packages/platform | 기존 HTTP 기술 계약의 소비자 타입·응답 검사 |
 | packages/platform-client | API 클라이언트·서비스 주입·Query·캐시 경계 |
 | packages/<도메인>/ui | 담당자가 구현할 기능 화면·서버 상태 연결 |
@@ -40,6 +40,7 @@ Tailwind 4는 presentation, `packages/*/ui/src`, `apps/web/src`를 스캔합니�
 | Button | primary·secondary·ghost·destructive, 기본 type=button, pending 시 차단 |
 | Input·InputField | native 입력, 레이블·필수·도움말·오류의 aria 연결 |
 | Card*·PageHeading | 정보 묶음과 페이지 제목 |
+| HomeCard | 홈 카드의 제목·상태·설명·기능 화면 이동 |
 | Badge | neutral·positive·warning·danger, 문구로도 상태 구분 |
 | Dialog* | Radix 기반 명명·포커스 제한·Escape·트리거 복귀 |
 | LoadingState·EmptyState·ErrorState | 로딩·확인된 빈 결과·실패·재시도 |
@@ -73,7 +74,41 @@ export const exampleFeature: FeatureEntry = {
 };
 ```
 
-자기 UI 패키지에서 export하고 앱 조립부에 등록합니다. 중복 id·path와 잘못된 메타데이터는 시작 시 거부합니다. 현재 경로는 `#/context`, `#/routines`, `#/activity`입니다. hash 라우팅으로 정적 호스팅에서 직접 진입·뒤로가기를 지원하고, 알 수 없는 경로는 오류를 표시합니다. 화면 전환 시 main으로 초점을 이동하고 기능을 새로 마운트합니다. 편집 이탈 확인은 기능별로 추가합니다.
+자기 UI 패키지에서 export하고 앱 조립부에 등록합니다. 중복 id·path와 잘못된 메타데이터는 시작 시 거부합니다. 현재 경로는 `#/home`, `#/context`, `#/routines`, `#/activity`입니다. hash 라우팅으로 정적 호스팅에서 직접 진입·뒤로가기를 지원하고, 알 수 없는 경로는 오류를 표시합니다. 화면 전환 시 main으로 초점을 이동하고 기능을 새로 마운트합니다. 편집 이탈 확인은 기능별로 추가합니다.
+
+## 공통 홈
+
+앱의 첫 화면은 공통 홈입니다. 홈은 배치만 소유하고, 카드의 내용과 조회는 카드를 등록한 기능 패키지가 소유합니다. 2026-11-01 진민이 첫 카드를 다음 이동, 대기 중인 제안, 최근 실행 상태로 정했습니다.
+
+```mermaid
+flowchart LR
+    automation["automation-ui: 다음 이동"] -->|"homeCards"| web["apps/web 조립"]
+    context["context-ui: 대기 중인 제안"] -->|"homeCards"| web
+    interaction["interaction-ui: 최근 실행 상태"] -->|"homeCards"| web
+    web -->|"defineAppFeatures"| gate{"등록 검사"}
+    gate -->|"잘못된 등록"| stop["시작 거부, 앱 오류 화면"]
+    gate -->|"통과"| home["presentation 공통 홈"]
+    home -->|"order 순서로 배치"| boundary["카드별 ScreenBoundary"]
+    boundary -->|"렌더 실패"| failed["해당 카드만 오류·재시도"]
+```
+
+```tsx
+function ExampleCard() {
+  return <HomeCard title="내 카드" status="연결 전" description="설명" href="#/example" actionLabel="내 화면 열기" />;
+}
+export const exampleFeature: FeatureEntry = {
+  id: 'example', path: '/example', label: '내 화면', Component: ExamplePage,
+  homeCards: [{ id: 'example-card', order: 40, Component: ExampleCard }],
+};
+```
+
+`homeCards`는 코드 안의 기능 등록 입력이며 서버·AI 응답으로 전달하지 않으므로 `presentation-feature@1.0.0`의 등록 메타데이터에 포함하지 않습니다. 🚧 이 판단은 계약 책임자의 확인 전입니다. 카드 id는 소문자로 시작하고 소문자·숫자·하이픈으로 이루어진 48자 이내의 고유 값이며 `order`는 유한한 숫자여야 합니다. 트랙별 실행에서는 등록된 기능의 카드만 표시합니다.
+
+잘못된 카드 등록은 시작 시 거부하므로 카드 하나로도 앱이 시작되지 않습니다. 렌더 실패는 해당 카드에만 격리하며 다른 카드는 유지합니다.
+
+세 카드는 업무 계약이 없어 `연결 전`으로 표시합니다. 자료가 없다고 표현하면 확인된 부재로 오해할 수 있으므로 빈 결과 문구를 사용하지 않습니다. 담당 기능은 계약 합의 후 카드 내용과 조회를 연결합니다. 🚧 홈 제목 문구, 카드의 세부 표시 항목, 차량 프로필의 주행 중 허용 정보는 미정입니다.
+
+상단의 화면 테마 선택은 사용자 설정 화면이 없어 앱 셸에 둔 임시 위치입니다. 로그인 기능을 연결할 때 사용자 설정으로 옮깁니다.
 
 ## API·서버 상태
 

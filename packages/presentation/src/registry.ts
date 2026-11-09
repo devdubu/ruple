@@ -1,7 +1,9 @@
 import type { ComponentType } from 'react';
 
 export interface FeatureMetadata { id: string; path: string; label: string; description?: string }
-export interface FeatureEntry extends FeatureMetadata { Component: ComponentType }
+// Home cards are linked in code like Component, so they stay outside the registered metadata contract.
+export interface HomeCardEntry { id: string; order: number; Component: ComponentType }
+export interface FeatureEntry extends FeatureMetadata { Component: ComponentType; homeCards?: HomeCardEntry[] }
 
 export function validateFeatureMetadata(value: unknown): value is FeatureMetadata {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -18,11 +20,19 @@ export function defineFeatures(features: FeatureEntry[]): FeatureEntry[] {
   if (!features.length) throw new Error('At least one feature is required');
   const ids = new Set<string>();
   const paths = new Set<string>();
-  for (const { Component, ...metadata } of features) {
+  const cards = new Set<string>();
+  for (const { Component, homeCards = [], ...metadata } of features) {
     if (!validateFeatureMetadata(metadata) || !Component || ids.has(metadata.id) || paths.has(metadata.path)) {
       throw new Error('Invalid or duplicate feature registration');
     }
     ids.add(metadata.id); paths.add(metadata.path);
+    for (const card of homeCards) {
+      if (typeof card.id !== 'string' || card.id.length > 48 || !/^[a-z][a-z0-9-]*$/.test(card.id)
+        || !Number.isFinite(card.order) || !card.Component || cards.has(card.id)) {
+        throw new Error('Invalid or duplicate home card registration');
+      }
+      cards.add(card.id);
+    }
   }
   return features;
 }
