@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: interaction-api
+  labels:
+    app: interaction-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: interaction-api
+  template:
+    metadata:
+      labels:
+        app: interaction-api
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+      - name: ruple-registry
+      terminationGracePeriodSeconds: 10
+      nodeSelector:
+        parasix.io/role: app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: interaction-api
+        image: ruple-interaction-api
+        env:
+        - name: APP_ENV
+          value: production
+        - name: AUTH_MODE
+          value: deny
+        - name: PORT
+          value: "3003"
+        ports:
+        - name: http
+          containerPort: 3003
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 192Mi
+        # /ready stays 503 while AUTH_MODE=deny; move this probe to /ready when a verifier exists.
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: interaction-api
+  labels:
+    app: interaction-api
+spec:
+  selector:
+    app: interaction-api
+  ports:
+  - name: http
+    port: 3003
+    targetPort: http

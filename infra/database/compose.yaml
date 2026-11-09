@@ -1,0 +1,33 @@
+name: ruple-db
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm@sha256:7d0a41464797aeb9862dfdc0bbf1526b82cfd324cdd8036df19e3545f4a9ccb8
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=60", "-c", "shared_buffers=256MB"]
+    mem_limit: 1g
+    environment:
+      POSTGRES_USER: ruple_admin
+      POSTGRES_PASSWORD: ${RUPLE_ADMIN_PASSWORD:?Run ruple-db.sh init}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "${RUPLE_DB_BIND:?Run ruple-db.sh init}:${RUPLE_DB_PORT:?Run ruple-db.sh init}:5432"
+    volumes:
+      # A path binds that directory; the value "data" uses the named volume below.
+      - ${RUPLE_DB_DATA:?Run ruple-db.sh init}:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    # TCP on purpose: the first-boot temporary server listens only on the socket and must not count as ready.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ruple_admin -d postgres"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+volumes:
+  data:

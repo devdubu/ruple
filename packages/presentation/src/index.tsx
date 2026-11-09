@@ -1,5 +1,6 @@
 export * from './registry';
 export * from './app-shell';
+export * from './home';
 export * from './device';
 export * from './theme';
 export * from './components/ui/button';

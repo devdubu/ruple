@@ -1,0 +1,19 @@
+# TLS ends at the n150 Traefik, so the hop from n150 to the Pi is plain HTTP on the LAN.
+# Close that gap before any credential travels through this route.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: ruple.parasix.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: web
+            port:
+              name: http

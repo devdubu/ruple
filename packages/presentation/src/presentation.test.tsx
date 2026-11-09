@@ -7,8 +7,8 @@ import type { FormEvent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AppShell, AsyncContent, Button, DeviceProvider, Dialog, DialogContent,
-  DialogDescription, DialogTitle, DialogTrigger, InputField, defineFeatures, validateFeatureMetadata,
-  ThemeProvider,
+  DialogDescription, DialogTitle, DialogTrigger, HomeCard, InputField, createHomeFeature, defineFeatures, validateFeatureMetadata,
+  ThemeProvider, type HomeCardEntry,
 } from './index';
 
 afterEach(cleanup);
@@ -91,5 +91,56 @@ describe('feature registry and routing', () => {
     window.location.hash = '/unknown';
     fireEvent(window, new HashChangeEvent('hashchange'));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('화면을 찾을 수 없어요'));
+  });
+});
+
+describe('common home', () => {
+  const card = (title: string) => () => <HomeCard title={title} status="연결 전" description="설명" href="#/first" actionLabel={`${title} 열기`} />;
+  const page = (id: string, homeCards: HomeCardEntry[]) => (
+    { id, path: `/${id}`, label: id, Component: () => <h1>{id}</h1>, homeCards });
+
+  it('shows feature cards by order and keeps the metadata contract unchanged', () => {
+    const features = [page('late', [{ id: 'late-card', order: 20, Component: card('나중 카드') }]),
+      page('early', [{ id: 'early-card', order: 10, Component: card('먼저 카드') }])];
+    const home = createHomeFeature(features);
+    const { Component, homeCards, ...metadata } = home;
+    expect(validateFeatureMetadata(metadata)).toBe(true);
+    expect(validateFeatureMetadata({ ...metadata, homeCards: [] })).toBe(false);
+    expect(homeCards).toBeUndefined();
+    render(<Component />);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['먼저 카드', '나중 카드']);
+    expect(screen.getAllByText('연결 전')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: '먼저 카드 열기' })).toHaveAttribute('href', '#/first');
+  });
+  it('keeps other cards when one card fails and recovers the failed card on retry', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let healthy = false;
+    const recovering = () => {
+      if (!healthy) throw new Error('card failed');
+      return <p>복구된 카드</p>;
+    };
+    const { Component } = createHomeFeature([page('mixed', [
+      { id: 'broken-card', order: 1, Component: recovering },
+      { id: 'working-card', order: 2, Component: card('정상 카드') },
+    ])]);
+    render(<Component />);
+    expect(screen.getByRole('alert')).toHaveTextContent('이 카드를 표시하지 못했어요');
+    expect(screen.getByRole('heading', { name: '정상 카드' })).toBeVisible();
+    healthy = true;
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(screen.getByText('복구된 카드')).toBeVisible();
+    consoleError.mockRestore();
+  });
+  it('shows an empty state without cards and rejects invalid card registration', () => {
+    const { Component } = createHomeFeature([page('plain', [])]);
+    render(<Component />);
+    expect(screen.getByRole('status')).toHaveTextContent('표시할 카드가 없어요');
+    const entry = { id: 'same-card', order: 1, Component: card('카드') };
+    expect(() => defineFeatures([page('one', [entry]), page('two', [entry])])).toThrow('home card');
+    const invalid = [{ ...entry, id: 'Bad Id' }, { ...entry, id: 'x'.repeat(49) }, { ...entry, id: undefined },
+      { ...entry, order: Number.NaN }, { ...entry, order: Number.POSITIVE_INFINITY }, { ...entry, Component: undefined }];
+    for (const value of invalid) {
+      expect(() => defineFeatures([page('bad', [value as unknown as HomeCardEntry])])).toThrow('home card');
+    }
   });
 });

@@ -8,11 +8,11 @@ function subscribe(listener: () => void) {
   return () => window.removeEventListener('hashchange', listener);
 }
 
-class ScreenBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ScreenBoundary extends Component<{ children: ReactNode; title?: string }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
-    return this.state.failed ? <ErrorState title="화면을 표시하지 못했어요" onRetry={() => this.setState({ failed: false })} /> : this.props.children;
+    return this.state.failed ? <ErrorState title={this.props.title ?? '화면을 표시하지 못했어요'} onRetry={() => this.setState({ failed: false })} /> : this.props.children;
   }
 }
 
