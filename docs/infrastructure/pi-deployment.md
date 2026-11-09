@@ -43,7 +43,7 @@ GitLab Ruple: 코드와 infra/k8s 배포 선언
 | `tools/deployment/manifests.test.mjs` | 비루트·권한 제거·메모리 제한·기본 거부 등 선언 규칙 검사 |
 | `.gitlab/ci/images.yml` | 이미지 게시 작업 정의. 루트 `.gitlab-ci.yml`이 불러오며 태그 `k8s` Runner에서 실행 |
 
-워커와 `ai-api`는 첫 배포에서 제외합니다. 워커는 처리할 작업이 없고, `ai-api`는 DGX Spark 대상입니다. 이미지가 네이티브 모듈을 포함하면 빌드가 실패하도록 검사하므로 amd64 Runner에서도 에뮬레이션 없이 ARM64 이미지를 만들 수 있습니다. 🚧 N100 Runner에서의 실제 빌드는 미검증입니다.
+워커와 `ai-api`는 첫 배포에서 제외합니다. 워커는 처리할 작업이 없고, `ai-api`는 DGX Spark 대상입니다. 이미지가 네이티브 모듈을 포함하면 빌드가 실패하도록 검사하므로 amd64 Runner에서도 에뮬레이션 없이 ARM64 이미지를 만들 수 있습니다. 2026-11-09 N100 Runner의 첫 `master` 파이프라인에서 네 이미지를 빌드·게시했습니다(147초). 🚧 이미지가 실제로 Pi에서 실행되는지는 첫 동기화에서 확인합니다.
 
 ## 실측
 
@@ -76,8 +76,8 @@ GitLab Ruple: 코드와 infra/k8s 배포 선언
 ## 첫 배포 절차
 
 1. **Runner 준비:** 2026-11-09 완료. 선행 조건의 Runner 격리를 마치고 Ruple 프로젝트 Runner(태그 `k8s`)를 n100a의 기존 Runner 컨테이너에 등록했습니다. 작업 이미지 `docker:28-cli`의 buildx를 사용합니다.
-2. **이미지 게시:** 루트 `.gitlab-ci.yml`이 `.gitlab/ci/images.yml`을 불러옵니다. 보호된 기본 브랜치 push로 `$CI_REGISTRY_IMAGE`에 게시합니다. 🚧 첫 실행 전입니다.
-3. **이미지 고정:** 게시 작업 산출물 `local-artifacts/deployment/*.metadata.json`을 받아 `node tools/deployment/set-images.mjs <CI_REGISTRY_IMAGE 값>`을 실행하고 커밋합니다.
+2. **이미지 게시:** 루트 `.gitlab-ci.yml`이 `.gitlab/ci/images.yml`을 불러옵니다. 보호된 기본 브랜치 push로 `$CI_REGISTRY_IMAGE`에 게시합니다. 2026-11-09 `8c650b7`의 파이프라인에서 첫 게시를 마쳤습니다.
+3. **이미지 고정:** 게시 작업 산출물 `local-artifacts/deployment/*.metadata.json`을 받아 `node tools/deployment/set-images.mjs <CI_REGISTRY_IMAGE 값>`을 실행하고 커밋합니다. 2026-11-09 `8c650b7` 빌드의 다이제스트로 고정했고, 네 다이제스트가 레지스트리의 같은 태그 다이제스트와 일치하는 것을 확인했습니다.
 4. **repair 반영:** repair 변경(AppProject·네임스페이스·`parasix-k3s`의 레지스트리 HTTP 미러·이미지 받기 자격 실행기)은 2026-11-09 병합했습니다. 이미지를 고정한 뒤 `infra/deployment/render-for-repair.sh <repair 체크아웃>`으로 사본을 만들고 자식 앱과 함께 repair `main`에 올립니다.
 5. **플랫폼 설치:** 2026-11-09 완료. 진민이 repair RUNBOOK 24-1 ~ 24-4를 실행했습니다(`install-host` pi-1·pi-2, `pi-2` 레지스트리 미러와 k3s 재시작, `parasix-cluster apply`, 이미지 받기 자격). 기록은 repair `infra/pi/runs/2026-11-09-ruple-dev.md`에 있습니다.
 6. **봉인:** 진민이 봉인 커밋을 만듭니다. 봉인 키가 있는 기기가 필요합니다.
@@ -102,8 +102,8 @@ GitLab Ruple: 코드와 infra/k8s 배포 선언
 ## 실행 전 미정 사항
 
 - 🚧 인증: 개발 인증은 비운영 루프백에서만 허용합니다. 서버의 API는 `AUTH_MODE=deny`로 시작하며 업무 요청을 거부합니다. 대표 흐름을 서버에서 실행하려면 최소 인증을 먼저 연결해야 합니다. 그때 probe도 `/ready`로 옮기고, 외부 경로에서 `/ready`를 차단합니다.
-- 이미지 저장소: 2026-11-09 진민이 내부 GitLab 레지스트리로 정했습니다. 레지스트리는 n100a의 Tailscale 주소 5050 포트에서 HTTP로 응답하며, 이 구간은 Tailscale(WireGuard)로 암호화됩니다. 근거는 homelab `servers/n100a/docker-compose.yml`의 `registry_external_url` 기록(포트 게시 `b887962`), 2026-11-09 Tailscale 경유 `/v2/` 요청의 401·`registry/2.0` 응답, parasix-os CI가 같은 Runner로 같은 레지스트리에 게시하는 전례입니다. Pi 노드는 Tailscale로 클러스터에 가입해 있어 n150 헤어핀 문제를 거치지 않습니다. containerd는 HTTP 레지스트리에 미러 설정이 필요하므로 repair `parasix-k3s`가 `registries.yaml`을 관리하며, 2026-11-09 `pi-2`에 적용했습니다. 2026-11-09 `pi-2`·`pi-3` 호스트에서 Tailscale 경유 `/v2/` 요청이 401로 응답해 레지스트리까지 닿는 것을 확인했습니다. 같은 날 `pi-2`에서 배포 토큰으로 web 이미지의 pull 토큰 발급이 200으로 응답했습니다. 그때 web 이미지 저장소는 아직 없었습니다. 🚧 containerd의 실제 pull은 미검증입니다. 🚧 `$CI_REGISTRY_IMAGE`에는 내부 주소가 들어가므로, 고정한 overlay를 GitHub 게시 대상에 그대로 둘지 repair 사본에만 둘지 정해야 합니다.
-- 🚧 Runner: 동시 작업은 n100a의 Runner 전체에서 1개라 다른 프로젝트 작업과 차례를 기다립니다. N100에서의 ARM64 빌드와 HTTP 레지스트리 게시는 첫 `master` 파이프라인으로 확인합니다. 지금은 `master`의 모든 커밋이 이미지를 다시 만듭니다.
+- 이미지 저장소: 2026-11-09 진민이 내부 GitLab 레지스트리로 정했습니다. 레지스트리는 n100a의 Tailscale 주소 5050 포트에서 HTTP로 응답하며, 이 구간은 Tailscale(WireGuard)로 암호화됩니다. 근거는 homelab `servers/n100a/docker-compose.yml`의 `registry_external_url` 기록(포트 게시 `b887962`), 2026-11-09 Tailscale 경유 `/v2/` 요청의 401·`registry/2.0` 응답, parasix-os CI가 같은 Runner로 같은 레지스트리에 게시하는 전례입니다. Pi 노드는 Tailscale로 클러스터에 가입해 있어 n150 헤어핀 문제를 거치지 않습니다. containerd는 HTTP 레지스트리에 미러 설정이 필요하므로 repair `parasix-k3s`가 `registries.yaml`을 관리하며, 2026-11-09 `pi-2`에 적용했습니다. 2026-11-09 `pi-2`·`pi-3` 호스트에서 Tailscale 경유 `/v2/` 요청이 401로 응답해 레지스트리까지 닿는 것을 확인했습니다. 같은 날 `pi-2`에서 배포 토큰으로 web 이미지의 pull 토큰 발급이 200으로 응답했습니다. 그때 web 이미지 저장소는 아직 없었습니다. 🚧 containerd의 실제 pull은 미검증입니다. 고정한 overlay에는 `$CI_REGISTRY_IMAGE`의 내부 주소가 들어갑니다. 2026-11-09 진민이 사본 추적을 위해 고정값을 이 저장소 `master`에 커밋하기로 정했습니다. 🚧 GitHub 게시 때 이 overlay를 그대로 공개할지는 게시 작업을 연결할 때 정합니다.
+- 🚧 Runner: 동시 작업은 n100a의 Runner 전체에서 1개라 다른 프로젝트 작업과 차례를 기다립니다. N100에서의 ARM64 빌드와 HTTP 레지스트리 게시는 2026-11-09 첫 `master` 파이프라인에서 성공했습니다. 지금은 문서만 바꾼 커밋을 포함해 `master`의 모든 커밋이 이미지를 다시 만듭니다.
 - 🚧 도메인과 외부 경로: `ruple.parasix.com`은 `*.parasix.com` 와일드카드로 공인 주소에 풀리고, n150 Traefik은 라우터가 없어 기본 인증서로 404를 냅니다(2026-11-09 실측). 라우터는 homelab `traefik/dynamic/routes-remote.yml`에 추가하고 인증서는 n150의 Let's Encrypt HTTP-01로 받습니다. 백엔드를 `pi-2`의 Tailscale 주소로 두면 DHCP 주소 변경 영향을 받지 않고 n150에서 Pi까지 구간도 암호화되므로 이 안을 검토합니다. 2026-11-09 n150에서 `pi-2`의 Tailscale 주소로 `Host: ruple.parasix.com` 요청을 보내 Pi Traefik의 404 응답을 받았습니다(Ingress 적용 전). Pi의 Traefik과 ServiceLB는 `pi-2`에만 떠 있습니다.
 - 🚧 자원: `pi-2`의 메모리 여유는 2026-10-27 기준 약 2.5GiB이고 repair 서버 계획과 공유합니다. 전체 Pod의 requests·limits를 확인해야 합니다.
 - 🚧 DB: 위치는 [NAS 전용 인스턴스](nas-database.md)로 정했습니다. 현재 API는 DB를 사용하지 않으므로 선언에 DB가 없습니다. 연결할 때 비밀 주입과 NAS 송신 경로를 추가합니다. 2026-11-09 `pi-2`·`pi-3` 호스트에서 NAS 5434 포트로 Tailscale·LAN 경로 모두 TCP 연결을 확인했습니다. Pod 송신 경로와 허용 목록에 들어간 주소는 미검증입니다.
