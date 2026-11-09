@@ -113,7 +113,7 @@ node apps/context-api/dist/main.js
 # 다른 Node 서비스도 apps/<서비스>/dist/main.js
 ```
 
-Node 산출물은 현재 외부 의존성을 번들하지 않습니다. 실행에는 해당 앱의 `package.json`·production 의존성, `platform-server/dist`와 사용하는 도메인 `server/dist`가 필요합니다. Nx는 공통 런타임을 서비스보다 먼저 빌드합니다. 서비스별 컨테이너·ARM64 빌드·GHCR 게시·k3s 배포는 후속 작업입니다.
+Node 산출물은 현재 외부 의존성을 번들하지 않습니다. 실행에는 해당 앱의 `package.json`·production 의존성, `platform-server/dist`와 사용하는 도메인 `server/dist`가 필요합니다. Nx는 공통 런타임을 서비스보다 먼저 빌드합니다. 서비스별 컨테이너·ARM64 빌드·GitLab 레지스트리 게시·k3s 배포는 후속 작업입니다.
 
 ## 다음 단계
 
