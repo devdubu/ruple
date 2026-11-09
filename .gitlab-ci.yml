@@ -1,0 +1,7 @@
+# Ruple root pipeline. Only the image publish job exists for now; it runs on protected default-branch pushes.
+# Deploy and GitHub publish jobs are not connected yet (docs/development/gitlab-delivery.md).
+stages:
+  - build
+
+include:
+  - local: /.gitlab/ci/images.yml
