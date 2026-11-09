@@ -112,6 +112,15 @@ describe('automation-api track A approvals', () => {
     const detail = { ...approval(), condition: { ...(approval().condition as object), dailyKm: 39.6 } };
     expect((await app.inject({ method: 'POST', url: '/api/v1/routines/approvals', payload: detail })).statusCode).toBe(400);
     expect((await app.inject({ method: 'POST', url: '/api/v1/routines/approvals', payload: { ...approval(), dataMode: 'real' } })).statusCode).toBe(400);
+    const examples = JSON.parse(readFileSync(new URL('../../../contracts/drafts/automation-routines/examples.json', import.meta.url), 'utf8')).valid as { name: string; value: Record<string, unknown> }[];
+    const carwash = await app.inject({ method: 'POST', url: '/api/v1/routines/approvals', payload: examples.find((e) => e.name === 'approve-accumulation-request')!.value });
+    expect(carwash.statusCode).toBe(201);
+    const baseline = { ...examples.find((e) => e.name === 'baseline-visit-event')!.value, routineRef: carwash.json().routineRef };
+    const applied = await app.inject({ method: 'POST', url: '/api/v1/routines/baselines', payload: baseline });
+    expect(applied.statusCode).toBe(200);
+    expect(applied.json()).toMatchObject({ outcome: 'applied', routineVersion: 2, routine: { nextRunAt: '2026-12-19T02:00:00.000Z' } });
+    expect((await app.inject({ method: 'POST', url: '/api/v1/routines/baselines', payload: { ...baseline, commandRef: 'baseline:tire:1', item: 'tire' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/v1/routines/baselines', payload: { ...baseline, commandRef: 'baseline:x:y', placeId: '7bde3b94-654a-5239-8419-c6d11226560c' } })).statusCode).toBe(409);
     // 개발 신원(dev-user)의 목록에는 보이지 않습니다. 소유자는 본문의 사용자입니다.
     expect((await app.inject({ method: 'GET', url: '/api/v1/routines' })).json().items).toEqual([]);
   });

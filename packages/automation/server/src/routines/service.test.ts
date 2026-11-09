@@ -153,6 +153,27 @@ describe('RoutineService', () => {
       expect(store.snapshot().routines).toHaveLength(1);
     });
 
+    it('applies a baseline update to an approved visit routine as a new version and replans the next run', async () => {
+      const read = (name: string) => JSON.parse(readFileSync(new URL('../../../../../contracts/drafts/automation-routines/examples.json', import.meta.url), 'utf8'))
+        .valid.find((e: { name: string }) => e.name === name).value as Record<string, unknown>;
+      const carwashOwner: Actor = { ...actor, subjectRef: 'synthetic-user-02' };
+      const approved = (await service.approve(carwashOwner, read('approve-accumulation-request'))).body as { routineRef: string; routine: { nextRunAt: string } };
+      expect(approved.routine.nextRunAt).toBe('2026-11-14T05:10:00.000Z'); // 8/1 14:10 KST + 35일 × 3
+      const event = { ...read('baseline-visit-event'), routineRef: approved.routineRef };
+      nowIso = '2026-11-14T15:00:00.000Z';
+      const result = await service.applyBaseline(carwashOwner, event);
+      expect(result.status).toBe(200);
+      expect(result.body).toMatchObject({ outcome: 'applied', routineRef: approved.routineRef, routineVersion: 2, routine: { version: 2, nextRunAt: '2026-12-19T02:00:00.000Z', schedule: { anchor: '2026-11-14', time: '11:00' } } });
+      const snapshot = store.snapshot();
+      expect(snapshot.versions.map((v) => [v.version, v.changeNote])).toEqual([[1, null], [2, 'baseline_updated']]);
+      expect(snapshot.versions[1].conditions).toMatchObject({ condition: { kind: 'accumulation' }, baseline: { item: 'visit' } });
+      expect(snapshot.executions.map((e) => e.status).sort()).toEqual(['cancelled', 'planned']);
+      expect(await service.applyBaseline(carwashOwner, event)).toEqual(result);
+      expect(await failure(service.applyBaseline(carwashOwner, { ...event, commandRef: 'baseline:11111111-2222-4333-8444-555555555555:11111111-2222-4333-8444-555555555556', routineVersion: '3' }))).toBe('state_conflict');
+      expect(await failure(service.applyBaseline(actor, event))).toBe('invalid');
+      expect(await failure(service.applyBaseline(carwashOwner, { ...event, commandRef: 'baseline:unknown-routine', routineRef: '00000000-0000-4000-8000-000000000000' }))).toBe('not_found');
+    });
+
     it('rejects a second approval of the same proposal under another command key and keeps the user scope', async () => {
       await service.approve(owner, approval());
       const again = { ...approval(), commandRef: 'approval:11111111-2222-4333-8444-555555555555' };

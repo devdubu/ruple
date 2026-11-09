@@ -5,7 +5,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { requestContext } from '@ruple/platform-server';
 import { RoutineError, RoutineService, type Actor, type Clock, type ReceiptResult, type RoutineStore } from '@ruple/automation-server';
-import { ApproveRoutineDto, CreateRoutineDto, DeleteRoutineDto, SkipNextDto, ToggleRoutineDto, UpdateRoutineDto } from './routines.dto';
+import { ApproveRoutineDto, BaselineUpdateDto, CreateRoutineDto, DeleteRoutineDto, SkipNextDto, ToggleRoutineDto, UpdateRoutineDto } from './routines.dto';
 
 // M3 루틴 관리 API. 경로는 /api/v1/routines 아래이고 공통 인증 가드가 그대로 적용됩니다.
 // 응답 상태와 본문은 서비스가 정합니다. 같은 command_ref의 재요청은 처음과 같은 상태·본문을 돌려줍니다.
@@ -24,6 +24,12 @@ export function actorOf(request: Request): Actor {
     // 🚧 개발 신원은 시험 자료로 둡니다. 실제 사용자·시험 프로필 구분은 인증 제공자가 정해진 뒤 맞춥니다.
     dataMode: principal.source === 'development' ? 'test' : 'real',
   };
+}
+
+/** 트랙 A 서버가 대신 부르는 요청의 행위자. 개발 신원이면 본문의 userId를 소유자로 씁니다(🚧 서비스 신원이 생기면 교체). */
+function serverActorOf(request: Request, userId: string): Actor {
+  const actor = actorOf(request);
+  return requestContext(request).principal?.source === 'development' ? { ...actor, subjectRef: userId } : actor;
 }
 
 async function respond(reply: Reply, work: Promise<ReceiptResult>) {
@@ -68,9 +74,13 @@ export class RoutinesController {
    */
   @Post('approvals')
   approve(@Req() request: Request, @Res({ passthrough: true }) reply: Reply, @Body() body: ApproveRoutineDto) {
-    const actor = actorOf(request);
-    const owner = requestContext(request).principal?.source === 'development' ? { ...actor, subjectRef: body.userId } : actor;
-    return respond(reply, this.routines.approve(owner, body));
+    return respond(reply, this.routines.approve(serverActorOf(request, body.userId), body));
+  }
+
+  /** 트랙 A 서버의 기준점 갱신 사건. 승인 요청과 같은 신원 규칙입니다. 2xx면 트랙 A는 "받았다"로 보고 끝냅니다. */
+  @Post('baselines')
+  baseline(@Req() request: Request, @Res({ passthrough: true }) reply: Reply, @Body() body: BaselineUpdateDto) {
+    return respond(reply, this.routines.applyBaseline(serverActorOf(request, body.userId), body));
   }
 
   @Patch(':id')

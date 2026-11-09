@@ -13,7 +13,9 @@
     { "$ref": "#/$defs/skipNext" },
     { "$ref": "#/$defs/deleted" },
     { "$ref": "#/$defs/approvalRequest" },
-    { "$ref": "#/$defs/approvalResult" }
+    { "$ref": "#/$defs/approvalResult" },
+    { "$ref": "#/$defs/baselineUpdate" },
+    { "$ref": "#/$defs/baselineResult" }
   ],
   "$defs": {
     "commandRef": {
@@ -307,6 +309,46 @@
       "additionalProperties": false,
       "properties": {
         "outcome": { "const": "succeeded" },
+        "routineRef": { "$ref": "#/$defs/uuid" },
+        "routineVersion": { "$ref": "#/$defs/version" },
+        "routine": { "$ref": "#/$defs/routine" }
+      }
+    },
+    "baselineUpdate": {
+      "description": "POST /routines/baselines. 트랙 A가 승인된 장주기·정비 루틴의 기준점(마지막 방문)을 다시 잡았을 때 보내는 사건. 모양은 트랙 A 초안 context-baseline-updated 0.1과 같고 routineRef는 이 API가 준 루틴 ID. 200 + baselineResult.",
+      "type": "object",
+      "required": ["schema", "commandRef", "updatedAt", "userId", "dataMode", "routineRef", "routineVersion", "item", "placeId", "baselineAt", "baselineOdometerKm", "thresholdDays", "thresholdKm", "thresholdSource", "nextDueAt", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "ruple.context.baseline-updated/0.1-draft" },
+        "commandRef": { "description": "baseline:<기준점 ID>:<새 기준 방문 ID>. 재전송도 같은 값", "$ref": "#/$defs/commandRef" },
+        "updatedAt": { "$ref": "#/$defs/instant" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "dataMode": { "enum": ["test", "real"] },
+        "routineRef": { "description": "등록 결과의 routineRef", "$ref": "#/$defs/uuid" },
+        "routineVersion": { "description": "등록 결과의 routineVersion을 문자열로. 현재 버전보다 크면 409", "type": "string", "pattern": "^[1-9]\\d{0,8}$" },
+        "item": { "description": "visit: 방문 간격 루틴, engine_oil: 엔진오일. tire·other는 1차 범위 밖(400)", "enum": ["visit", "engine_oil", "tire", "other"] },
+        "placeId": { "description": "승인 요청 때 보낸 장소 사본의 placeId. 루틴의 장소와 다르면 409", "$ref": "#/$defs/uuid" },
+        "baselineAt": { "description": "새 기준 방문의 도착 시각. 방문 루틴의 interval 기준일·시각이 됨", "$ref": "#/$defs/instant" },
+        "baselineOdometerKm": { "type": ["number", "null"], "minimum": 0 },
+        "thresholdDays": { "description": "방문 루틴은 필수(간격). 둘 중 하나는 있어야 함", "type": ["integer", "null"], "minimum": 1, "maximum": 366 },
+        "thresholdKm": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "thresholdSource": { "enum": ["official", "user", "history"] },
+        "nextDueAt": { "description": "방문: 기준 방문 + 간격이어야 함(서버가 확인). 정비: 그대로 once 일정. null이면 시각 일정 없음", "oneOf": [{ "$ref": "#/$defs/instant" }, { "type": "null" }] },
+        "reason": { "const": "new_visit" }
+      },
+      "anyOf": [
+        { "properties": { "thresholdDays": { "type": "integer" } } },
+        { "properties": { "thresholdKm": { "type": "number" } } }
+      ]
+    },
+    "baselineResult": {
+      "description": "기준점 갱신 결과. 루틴은 새 버전이 되고 이전 예정 실행 건은 취소된 뒤 다시 잡힙니다.",
+      "type": "object",
+      "required": ["outcome", "routineRef", "routineVersion", "routine"],
+      "additionalProperties": false,
+      "properties": {
+        "outcome": { "const": "applied" },
         "routineRef": { "$ref": "#/$defs/uuid" },
         "routineVersion": { "$ref": "#/$defs/version" },
         "routine": { "$ref": "#/$defs/routine" }

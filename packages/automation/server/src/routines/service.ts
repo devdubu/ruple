@@ -4,6 +4,7 @@ import { DEFAULT_POLICY } from '../domain/policy';
 import { nextDueAt, validateSchedule, type Schedule } from '../domain/schedule';
 import type { Clock } from '../domain/time';
 import { parseApprovalRequest, toCreateInput, type ApprovalResult } from './approvals';
+import { baselineSchedule, parseBaselineUpdate, type BaselineResult } from './baselines';
 import { runCommand } from './command-runner';
 import { RoutineError } from './errors';
 import type {
@@ -119,6 +120,26 @@ export class RoutineService {
     });
   }
 
+  /**
+   * 트랙 A의 기준점 갱신 사건. 승인된 장주기·정비 루틴의 일정을 새 기준 방문에 맞춰 새 버전으로 바꿉니다.
+   * 사건의 루틴 버전이 현재 버전보다 크면(우리가 모르는 버전) 409, 작거나 같으면 적용합니다. "마지막 방문" 사실은 버전과 무관하기 때문입니다.
+   */
+  async applyBaseline(actor: Actor, body: unknown): Promise<ReceiptResult> {
+    const event = parseBaselineUpdate(body);
+    if (event.userId !== actor.subjectRef) throw new RoutineError('invalid', 'userId does not match the caller');
+    if (event.dataMode !== actor.dataMode) throw new RoutineError('invalid', 'dataMode does not match the caller');
+    return this.command(actor, event.commandRef, 'update_routine', event, event.routineRef, async (uow, now) => {
+      const { routine, version: current } = await this.load(uow, actor, event.routineRef);
+      if (event.routineVersion > routine.currentVersion) throw new RoutineError('state_conflict', 'unknown routine version');
+      const schedule = baselineSchedule(current, event);
+      const conditions = { ...(current.conditions && typeof current.conditions === 'object' ? current.conditions : {}), baseline: event };
+      const { version, open } = await this.revise(uow, routine, { ...current, schedule, conditions }, 'baseline_updated', event.commandRef, now);
+      const routineView = toView(routine, version, open);
+      const result: BaselineResult<RoutineView> = { outcome: 'applied', routineRef: routine.id, routineVersion: version.version, routine: routineView };
+      return { status: 200, body: result };
+    });
+  }
+
   private async register(uow: RoutineUnitOfWork, actor: Actor, input: CreateRoutineInput, now: Date): Promise<RoutineView> {
     const target = validateTarget(input.kind, input.target);
     const schedule = parseSchedule(input.schedule);
@@ -156,29 +177,15 @@ export class RoutineService {
       const schedule = input.schedule === undefined ? current.schedule : parseSchedule(input.schedule);
       const name = normalizeName(input.name);
       const definitionChanged = input.target !== undefined || input.schedule !== undefined;
-      let version = current;
-      if (definitionChanged) {
-        version = {
-          routineId: routine.id, version: routine.currentVersion + 1, target, schedule, conditions: current.conditions, action: current.action,
-          approvedAt: now, approvedFrom: null, userEdited: true, changeNote: input.changeNote ?? null, commandRef: input.commandRef,
-        };
-        await uow.insertVersion(version);
-        routine.currentVersion = version.version;
-      } else if (name === undefined || name === routine.name) {
-        throw new RoutineError('invalid', 'nothing to update');
-      }
+      if (!definitionChanged && (name === undefined || name === routine.name)) throw new RoutineError('invalid', 'nothing to update');
       if (name !== undefined) routine.name = name;
-      routine.updatedAt = now;
-      await uow.updateRoutine(routine);
-      let open = await uow.listOpenExecutions([routine.id]);
-      if (definitionChanged) {
-        open = await this.cancelOpen(uow, open, 'routine_changed', now);
-        if (routine.status === 'active') {
-          const planned = await this.plan(uow, routine, version, now, now);
-          if (planned) open = [...open, planned];
-        }
+      if (!definitionChanged) {
+        routine.updatedAt = now;
+        await uow.updateRoutine(routine);
+        await uow.appendOutbox(routineChanged(routine, now));
+        return { status: 200, body: toView(routine, current, await uow.listOpenExecutions([routine.id])) };
       }
-      await uow.appendOutbox(routineChanged(routine, now));
+      const { version, open } = await this.revise(uow, routine, { ...current, target, schedule, userEdited: true }, input.changeNote ?? null, input.commandRef, now);
       return { status: 200, body: toView(routine, version, open) };
     });
   }
@@ -250,6 +257,28 @@ export class RoutineService {
     const version = await uow.findVersion(routine.id, routine.currentVersion);
     if (!version) throw new RoutineError('not_found', 'current version is missing');
     return { routine, version };
+  }
+
+  /** 정의(목적지·일정·조건)가 바뀐 새 버전을 만들고, 이전 버전의 예정 실행 건을 취소한 뒤 켜져 있으면 다음 회차를 다시 잡습니다. */
+  private async revise(
+    uow: RoutineUnitOfWork, routine: RoutineRecord, next: Pick<RoutineVersionRecord, 'target' | 'schedule' | 'conditions' | 'action'> & { userEdited?: boolean },
+    changeNote: string | null, commandRef: string, now: Date,
+  ): Promise<{ version: RoutineVersionRecord; open: ExecutionState[] }> {
+    const version: RoutineVersionRecord = {
+      routineId: routine.id, version: routine.currentVersion + 1, target: next.target, schedule: next.schedule, conditions: next.conditions, action: next.action,
+      approvedAt: now, approvedFrom: null, userEdited: next.userEdited ?? false, changeNote, commandRef,
+    };
+    await uow.insertVersion(version);
+    routine.currentVersion = version.version;
+    routine.updatedAt = now;
+    await uow.updateRoutine(routine);
+    let open = await this.cancelOpen(uow, await uow.listOpenExecutions([routine.id]), 'routine_changed', now);
+    if (routine.status === 'active') {
+      const planned = await this.plan(uow, routine, version, now, now);
+      if (planned) open = [...open, planned];
+    }
+    await uow.appendOutbox(routineChanged(routine, now));
+    return { version, open };
   }
 
   /** after 이후 첫 예정 시각에 planned 실행 건을 만듭니다. 시간 일정이 아니거나 남은 회차가 없으면 만들지 않습니다. */

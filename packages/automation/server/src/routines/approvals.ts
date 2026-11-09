@@ -148,8 +148,15 @@ export function parseApprovalRequest(value: unknown): ApprovalRequest {
   return request;
 }
 
-const SUBJECT_LABELS: Record<ApprovalCondition['kind'] | 'engine_oil', string> = { commute: '출근', accumulation: '방문', maintenance: '정비', engine_oil: '엔진오일' };
 const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** 어떤 순간의 현지 날짜(YYYY-MM-DD)와 시각(HH:MM). interval 일정의 기준점으로 씁니다. */
+export function localAnchor(instant: Date, timeZone: string): { anchor: string; time: string } {
+  const wall = wallClock(instant, timeZone);
+  return { anchor: `${wall.year}-${pad2(wall.month)}-${pad2(wall.day)}`, time: `${pad2(wall.hour)}:${pad2(wall.minute)}` };
+}
+
+const SUBJECT_LABELS: Record<ApprovalCondition['kind'] | 'engine_oil', string> = { commute: '출근', accumulation: '방문', maintenance: '정비', engine_oil: '엔진오일' };
 
 function placeTarget(place: ApprovalPlace): PlaceTarget {
   return {
@@ -179,11 +186,7 @@ export function toCreateInput(request: ApprovalRequest): CreateRoutineInput {
       return { ...base, kind: 'movement', target: placeTarget(place!), action: { type: 'navigate' }, schedule: { type: 'weekly', days: condition.weekdays, time: condition.departureLocalTime, tz: condition.timeZone } };
     }
     case 'accumulation': {
-      const last = wallClock(new Date(condition.lastVisitAt), condition.timeZone);
-      const schedule = {
-        type: 'interval' as const, every: { days: condition.intervalDays }, anchor: `${last.year}-${pad2(last.month)}-${pad2(last.day)}`,
-        time: `${pad2(last.hour)}:${pad2(last.minute)}`, tz: condition.timeZone,
-      };
+      const schedule = { type: 'interval' as const, every: { days: condition.intervalDays }, ...localAnchor(new Date(condition.lastVisitAt), condition.timeZone), tz: condition.timeZone };
       const expected = nextDueAt(schedule, new Date(condition.lastVisitAt));
       if (!expected || expected.getTime() !== Date.parse(condition.nextDueAt)) invalid('condition.nextDueAt must equal lastVisitAt plus intervalDays');
       return { ...base, kind: 'movement', target: placeTarget(place!), action: { type: 'notify' }, schedule };

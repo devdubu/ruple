@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, MaxLength, Min, ValidateIf } from 'class-validator';
-import { APPROVAL_SCHEMA } from '@ruple/automation-server';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Matches, MaxLength, Min, ValidateIf } from 'class-validator';
+import { APPROVAL_SCHEMA, BASELINE_SCHEMA } from '@ruple/automation-server';
 
 // 입력 모양만 검사합니다. target·schedule·action의 내용은 automation-server의 도메인 검증이 맡습니다.
 // 계약 초안: contracts/drafts/automation-routines
@@ -76,6 +76,30 @@ export class ApproveRoutineDto {
 
   @ApiProperty()
   @IsBoolean() includesSynthetic!: boolean;
+}
+
+/** 트랙 A 서버가 보내는 기준점 갱신 사건. 모양은 트랙 A 초안 context-baseline-updated 0.1. 값 범위는 automation-server가 검사합니다. */
+export class BaselineUpdateDto {
+  @ApiProperty({ enum: [BASELINE_SCHEMA] })
+  @IsIn([BASELINE_SCHEMA]) schema!: string;
+
+  @ApiProperty({ pattern: COMMAND_REF_PATTERN.source, description: '트랙 A의 중복 방지 키(baseline:<기준점 ID>:<방문 ID>)' })
+  @IsString() @Matches(COMMAND_REF_PATTERN) commandRef!: string;
+
+  @ApiProperty() @IsString() updatedAt!: string;
+  @ApiProperty() @IsString() @MaxLength(200) userId!: string;
+  @ApiProperty({ enum: ['test', 'real'] }) @IsIn(['test', 'real']) dataMode!: 'test' | 'real';
+  @ApiProperty({ description: '등록 결과로 돌려준 루틴 ID' }) @IsString() @MaxLength(200) routineRef!: string;
+  @ApiProperty({ description: '등록 결과로 돌려준 루틴 버전(문자열)' }) @IsString() @MaxLength(50) routineVersion!: string;
+  @ApiProperty({ enum: ['visit', 'engine_oil', 'tire', 'other'] }) @IsIn(['visit', 'engine_oil', 'tire', 'other']) item!: string;
+  @ApiProperty({ description: '트랙 A 장소 ID. 승인 요청의 장소 사본과 같은 값' }) @IsString() @MaxLength(64) placeId!: string;
+  @ApiProperty({ description: '새 기준 방문의 도착 시각(UTC)' }) @IsString() baselineAt!: string;
+  @ApiPropertyOptional({ nullable: true }) @ValidateIf((o: BaselineUpdateDto) => o.baselineOdometerKm !== null) @IsNumber() baselineOdometerKm!: number | null;
+  @ApiPropertyOptional({ nullable: true }) @ValidateIf((o: BaselineUpdateDto) => o.thresholdDays !== null) @IsInt() thresholdDays!: number | null;
+  @ApiPropertyOptional({ nullable: true }) @ValidateIf((o: BaselineUpdateDto) => o.thresholdKm !== null) @IsNumber() thresholdKm!: number | null;
+  @ApiProperty({ enum: ['official', 'user', 'history'] }) @IsIn(['official', 'user', 'history']) thresholdSource!: string;
+  @ApiPropertyOptional({ nullable: true, description: '다음 예상 시점. 그대로 씀' }) @ValidateIf((o: BaselineUpdateDto) => o.nextDueAt !== null) @IsString() nextDueAt!: string | null;
+  @ApiProperty({ enum: ['new_visit'] }) @IsIn(['new_visit']) reason!: string;
 }
 
 export class UpdateRoutineDto {
