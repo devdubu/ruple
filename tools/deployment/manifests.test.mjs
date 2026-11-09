@@ -40,6 +40,12 @@ test('every workload meets the restricted pod profile and has a memory limit', (
   }
 });
 
+test('every workload pulls with the ruple-registry secret the cluster keeps', () => {
+  for (const deployment of byKind('Deployment')) {
+    assert.deepEqual(deployment.spec.template.spec.imagePullSecrets, [{ name: 'ruple-registry' }], deployment.metadata.name);
+  }
+});
+
 test('services stay closed: production mode, deny auth, no stored secrets', () => {
   assert.equal(byKind('Secret').length, 0);
   assert.equal(apis.length, 3);

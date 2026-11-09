@@ -16,6 +16,8 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      imagePullSecrets:
+      - name: ruple-registry
       terminationGracePeriodSeconds: 10
       nodeSelector:
         parasix.io/role: app
