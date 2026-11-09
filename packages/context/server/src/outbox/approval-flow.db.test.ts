@@ -44,7 +44,8 @@ describe.skipIf(!url)('approval flow on the local database', () => {
   async function withScenarios(work: (tx: Db) => Promise<void>) {
     try {
       await resource.db.transaction(async (tx) => {
-        await clearSubjects(tx, [carWashScenario.subjectRef, singleVisitScenario.subjectRef, s4.subjectRef]);
+        // Delivery takes every due event, so earlier local runs of any synthetic user are cleared too.
+        await clearSubjects(tx, ['synthetic-user-01', carWashScenario.subjectRef, singleVisitScenario.subjectRef, s4.subjectRef]);
         for (const { rows } of buildCoreScenarios()) await loadScenario(tx, rows);
         for (const subject of [carWashScenario.subjectRef, singleVisitScenario.subjectRef, s4.subjectRef]) {
           await runVisitJudgment(tx, subject, 'test', judgedAt);

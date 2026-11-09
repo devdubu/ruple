@@ -5,7 +5,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ContextError, type ProposalService, type ResponseRequest } from '@ruple/context-server';
 import { requestContext } from '@ruple/platform-server';
-import { ListProposalsQuery, RespondToProposalDto } from './proposals.dto';
+import { ListProposalsQuery, RecordRoutineReactionDto, RespondToProposalDto } from './proposals.dto';
 
 // Proposal query and response API under /api/v1/context/proposals. The shared auth guard applies.
 // The owner is always the server-verified identity; user values in the request are never used.
@@ -61,6 +61,20 @@ class ProposalsController {
   }
 }
 
+// Track B reports what happened to an approved routine, so later proposals can respect it.
+@ApiTags('context-routine-reactions')
+@ApiBearerAuth()
+@Controller('context/routine-reactions')
+class RoutineReactionsController {
+  constructor(@Inject(PROPOSALS) private readonly proposals: ProposalService) {}
+
+  @Post()
+  @HttpCode(200)
+  record(@Req() request: Request, @Body() body: RecordRoutineReactionDto) {
+    return answer(this.proposals.recordReaction(principalOf(request), body));
+  }
+}
+
 class ProposalsLifetime implements OnApplicationShutdown {
   constructor(@Inject(SHUTDOWN) private readonly shutdown: () => Promise<void>) {}
   onApplicationShutdown() { return this.shutdown(); }
@@ -68,7 +82,7 @@ class ProposalsLifetime implements OnApplicationShutdown {
 
 export function createProposalsModule(proposals: ProposalService, shutdown: () => Promise<void> = async () => {}): Type {
   @Module({
-    controllers: [ProposalsController],
+    controllers: [ProposalsController, RoutineReactionsController],
     providers: [{ provide: PROPOSALS, useValue: proposals }, { provide: SHUTDOWN, useValue: shutdown }, ProposalsLifetime],
   })
   class ProposalsModule {}

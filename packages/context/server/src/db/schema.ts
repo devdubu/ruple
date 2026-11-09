@@ -374,6 +374,32 @@ export const proposalResponse = app.table('proposal_response', {
     sql.raw(`"approval_state" IS NULL OR "response" IN ('approved', 'approved_modified')`)),
 ]);
 
+// What the user's reactions mean for one proposal. Always rebuilt from proposal_response and user_feedback, so a
+// changed rule or a removed reaction only needs a recalculation (design v0.1 D3).
+export const routineTuning = app.table('routine_tuning', {
+  proposalId: uuid('proposal_id').primaryKey(),
+  subjectRef: text('subject_ref').notNull(),
+  dataMode: text('data_mode').notNull(),
+  suppressedUntil: at('suppressed_until'),
+  // No end date: only the user can lift it.
+  blocked: boolean('blocked').notNull(),
+  reason: text('reason'),
+  rejectCount: integer('reject_count').notNull(),
+  postponeStreak: integer('postpone_streak').notNull(),
+  skipStreak: integer('skip_streak').notNull(),
+  snoozeCount: integer('snooze_count').notNull(),
+  userValue: jsonb('user_value'),
+  adjustment: text('adjustment'),
+  lastReactionAt: at('last_reaction_at').notNull(),
+  methodVersion: text('method_version').notNull(),
+  computedAt: at('computed_at').notNull(),
+}, (t) => [
+  index('routine_tuning_subject_idx').on(t.subjectRef),
+  oneOf('routine_tuning', 'data_mode', v.dataModes),
+  oneOf('routine_tuning', 'reason', v.tuningReasons),
+  oneOf('routine_tuning', 'adjustment', v.tuningAdjustments),
+]);
+
 // ── After approval ──────────────────────────────────────────────────────
 
 // Baseline of an approved accumulation or maintenance routine. Track A keeps it and tells track B on every change

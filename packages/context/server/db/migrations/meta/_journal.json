@@ -15,6 +15,13 @@
       "when": 1793867598011,
       "tag": "0001_track_a_core_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794215630065,
+      "tag": "0002_routine_reactions",
+      "breakpoints": true
     }
   ]
 }

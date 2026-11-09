@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
 import type { DataMode, Db } from '../runtime-types';
+import { proposalSlot, recomputeTuning } from '../tuning/tuning-store';
 import {
   ACCUMULATION_METHOD_VERSION, accumulationRule, judgeAccumulation, type AccumulationInput,
   type Decision, type MaintenanceAnswerInput, type MaintenanceDecision,
@@ -153,8 +154,8 @@ async function visitEvidenceIds(tx: Db, visitIds: string[]) {
 }
 
 /**
- * Saves the pattern and proposal for a decision. Like the commute slice, version 1 only: once the proposal exists
- * later judgments write nothing (new versions come with step 5).
+ * Saves the pattern and proposal for a decision. Like the commute slice, once the proposal exists later judgments
+ * write nothing unless the user's reactions allow a new version (proposalSlot).
  */
 export async function saveAccumulationDecision(db: Db, subjectRef: string, dataMode: DataMode, decision: Decision,
   now: Date, bookmarkEvidenceId: string | null) {
@@ -162,9 +163,9 @@ export async function saveAccumulationDecision(db: Db, subjectRef: string, dataM
   return db.transaction(async (tx) => {
     // Two judgments of the same subject at once take turns here, so the second sees the first proposal (review #8).
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accumulation-proposal:${proposalId}`}, 0))`);
-    const [existing] = await tx.select({ id: schema.routineProposal.proposalId }).from(schema.routineProposal)
-      .where(eq(schema.routineProposal.proposalId, proposalId));
-    if (existing) return { proposalId, proposalCreated: false };
+    const slot = await proposalSlot(tx, proposalId, now);
+    if (!slot.write) return { proposalId, proposalCreated: false };
+    const { version } = slot;
 
     const visitIds = decision.routineKind === 'maintenance' ? [decision.visitId] : decision.visitIds;
     const visitEvidence = await visitEvidenceIds(tx, visitIds);
@@ -202,7 +203,7 @@ export async function saveAccumulationDecision(db: Db, subjectRef: string, dataM
 
     const maintenance = decision.routineKind === 'maintenance' ? decision as MaintenanceDecision : null;
     await tx.insert(schema.routineProposal).values({
-      proposalId, version: 1, subjectRef, dataMode,
+      proposalId, version, subjectRef, dataMode,
       proposalType: maintenance ? 'state' : 'movement', routineKind: decision.routineKind, mode: decision.mode,
       placeId: decision.placeId, stateTarget: maintenance ? 'engine_oil' : null, patternId,
       estimatedCondition: condition(decision), checkItems: maintenance ? ['threshold'] : ['interval_days'],
@@ -219,7 +220,7 @@ export async function saveAccumulationDecision(db: Db, subjectRef: string, dataM
     ];
     const unique = [...new Map(links.map((l) => [l.evidenceId, l])).values()];
     if (unique.length) {
-      await tx.insert(schema.proposalEvidence).values(unique.map((l) => ({ proposalId, version: 1, ...l })))
+      await tx.insert(schema.proposalEvidence).values(unique.map((l) => ({ proposalId, version, ...l })))
         .onConflictDoNothing();
     }
     return { proposalId, patternId, proposalCreated: true };
@@ -234,6 +235,7 @@ async function odometerTimes(tx: Db, evidenceIds: string[]) {
 
 /** Reads, judges and saves the subject's accumulation and maintenance proposals. */
 export async function runAccumulationJudgment(db: Db, subjectRef: string, dataMode: DataMode, now: Date) {
+  await recomputeTuning(db, subjectRef, now);
   const input = await readAccumulationInput(db, subjectRef, dataMode, now);
   const decisions = judgeAccumulation(input);
   const saved = [];

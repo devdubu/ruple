@@ -20,6 +20,7 @@ export async function clearSubjects(tx: Db, subjects: string[]) {
     .where(inArray(schema.placeVisit.subjectRef, subjects));
 
   // Children before parents (foreign keys).
+  await tx.delete(schema.routineTuning).where(inArray(schema.routineTuning.subjectRef, subjects));
   await tx.delete(schema.outboxEvent).where(inArray(schema.outboxEvent.subjectRef, subjects));
   await tx.delete(schema.accumulationBaseline).where(inArray(schema.accumulationBaseline.subjectRef, subjects));
   await tx.delete(schema.proposalResponse).where(inArray(schema.proposalResponse.subjectRef, subjects));

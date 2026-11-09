@@ -13,6 +13,7 @@ import { respondToProposal, type ResponseRequest } from './proposal/respond-to-p
 import { buildCommuteScenario, commuteScenario, stableId } from './synthetic/commute-scenario';
 import { draftExamples, expectShape } from './testing/draft-contracts';
 import { loadScenario } from './synthetic/load';
+import { clearSubjects } from './testing/clear-subjects';
 import { type Clock, ContextError, type Db, type Principal } from './runtime-types';
 
 const url = process.env.CONTEXT_DATABASE_URL;
@@ -47,6 +48,8 @@ describe.skipIf(!url)('commute slice on the local database', () => {
   async function inRolledBackTransaction(work: (tx: Db) => Promise<void>) {
     try {
       await resource.db.transaction(async (tx) => {
+        // What earlier local runs left behind must not change the result.
+        await clearSubjects(tx, [s.subjectRef, stranger.userId]);
         await loadScenario(tx, buildCommuteScenario());
         await work(tx);
         throw new RolledBack();

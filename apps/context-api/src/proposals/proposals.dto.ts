@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { proposalStatuses, type ProposalStatus } from '@ruple/context-server';
+import { proposalStatuses, routineReactions, type ProposalStatus, type RoutineReactionKind } from '@ruple/context-server';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsUUID, Matches, Max, Min, Validate, ValidateIf, ValidateNested,
@@ -50,4 +50,21 @@ export class RespondToProposalDto {
 
   @ApiPropertyOptional({ type: ModificationDto, description: 'approved_modified일 때만 보냅니다.' })
   @IfPresent() @Validate(HasChange) @ValidateNested() @Type(() => ModificationDto) modification?: ModificationDto;
+}
+
+export class RecordRoutineReactionDto {
+  @ApiProperty({ format: 'uuid', description: '중복 방지 키. 다시 보낼 때는 같은 값을 씁니다.' })
+  @IsUUID() eventId!: string;
+
+  @ApiProperty({ format: 'uuid', description: '트랙 B가 돌려준 루틴 ID' })
+  @IsUUID() routineId!: string;
+
+  @ApiPropertyOptional({ minimum: 1 })
+  @IfPresent() @IsInt() @Min(1) routineVersion?: number;
+
+  @ApiProperty({ enum: routineReactions })
+  @IsIn(routineReactions) reaction!: RoutineReactionKind;
+
+  @ApiProperty({ description: 'UTC RFC 3339 시각' })
+  @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|\+00:00)$/) occurredAt!: string;
 }

@@ -1,6 +1,6 @@
 // Follows contracts/drafts/context-proposal-response (unreviewed draft).
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { conditionForB, enqueue, payloadSchemas, placeCopy } from '../outbox/events';
 import { type Clock, ContextError, type DataMode, type Db, type Principal, requestDigest } from '../runtime-types';
@@ -35,6 +35,8 @@ const sameWeekdays = (a: number[], b: number[]) => [...a].sort().join() === [...
 const DAY = 86_400_000;
 /** M7: "not this time" hides the proposal for 30 days. */
 export const POSTPONE_DAYS = 30;
+/** Design v0.1 D2: "not this time" twice in a row hides the proposal for longer. */
+export const REPEATED_POSTPONE_DAYS = 90;
 /** Interval the user may pick on an ask card (D6 range). */
 const INTERVAL_RANGE = { min: 14, max: 365 } as const;
 
@@ -184,7 +186,12 @@ export async function respondToProposal(
 
     let status = latest.status;
     if (request.response === 'postponed') {
-      await tx.update(schema.routineProposal).set({ hiddenUntil: new Date(respondedAt.getTime() + POSTPONE_DAYS * DAY) })
+      const [earlier] = await tx.select({ response: schema.proposalResponse.response }).from(schema.proposalResponse)
+        .where(and(eq(schema.proposalResponse.proposalId, proposalId), eq(schema.proposalResponse.subjectRef, subjectRef),
+          ne(schema.proposalResponse.id, responseId)))
+        .orderBy(desc(schema.proposalResponse.respondedAt)).limit(1);
+      const hiddenDays = earlier?.response === 'postponed' ? REPEATED_POSTPONE_DAYS : POSTPONE_DAYS;
+      await tx.update(schema.routineProposal).set({ hiddenUntil: new Date(respondedAt.getTime() + hiddenDays * DAY) })
         .where(and(eq(schema.routineProposal.proposalId, proposalId), eq(schema.routineProposal.version, latest.version)));
     }
     if (request.response === 'rejected') {

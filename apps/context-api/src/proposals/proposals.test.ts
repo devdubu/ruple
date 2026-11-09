@@ -13,6 +13,7 @@ function stubService(overrides: Partial<ProposalService> = {}) {
     list: vi.fn(async () => ({ proposals: [] })),
     get: vi.fn(async () => ({ proposalId }) as never),
     respond: vi.fn(async () => ({ responseId: 'r', proposalStatus: 'proposed' }) as never),
+    recordReaction: vi.fn(async () => ({ eventId: commandId, matched: true, receivedAt: '2026-11-09T00:00:00.000Z' })),
     ...overrides,
   } satisfies ProposalService;
 }
@@ -89,6 +90,26 @@ describe('context proposals HTTP API', () => {
     expect(response.statusCode).toBe(status);
     expect(response.json().error.code).toBe(code);
     expect(response.body).not.toContain('internal detail');
+  });
+
+  it('records what track B reports about a routine', async () => {
+    const proposals = stubService();
+    const payload = { eventId: commandId, routineId: proposalId, reaction: 'routine_deleted', occurredAt: '2026-11-09T00:00:00Z' };
+    const response = await (await start(proposals)).inject({ method: 'POST', url: '/api/v1/context/routine-reactions', payload });
+    expect(response.statusCode).toBe(200);
+    expect(proposals.recordReaction).toHaveBeenCalledWith(expect.objectContaining({ userId: 'synthetic-user-01' }), payload);
+  });
+
+  it.each([
+    ['an unknown reaction', { reaction: 'liked' }],
+    ['a local time offset', { occurredAt: '2026-11-09T09:00:00+09:00' }],
+    ['a routine ID that is not a UUID', { routineId: 'x' }],
+  ])('rejects a routine reaction with %s', async (_name, change) => {
+    const proposals = stubService();
+    const payload = { eventId: commandId, routineId: proposalId, reaction: 'routine_deleted', occurredAt: '2026-11-09T00:00:00Z', ...change };
+    const response = await (await start(proposals)).inject({ method: 'POST', url: '/api/v1/context/routine-reactions', payload });
+    expect(response.statusCode).toBe(400);
+    expect(proposals.recordReaction).not.toHaveBeenCalled();
   });
 
   it('closes what it owns when the service stops', async () => {

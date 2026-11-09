@@ -16,7 +16,7 @@
 | `approved` | 후보 그대로 승인 | 루틴 등록이 끝나면 `approved` |
 | `approved_modified` | 고쳐서 승인(출근은 출발 시각·요일, 장주기는 방문 간격) | 루틴 등록이 끝나면 `approved` |
 | `rejected` | 다시 보지 않기(거절) | 바로 `rejected` |
-| `postponed` | 이번엔 아니요 | 바뀌지 않음(`proposed`). 30일 동안 조회 목록에서 숨김 |
+| `postponed` | 이번엔 아니요 | 바뀌지 않음(`proposed`). 30일 동안 조회 목록에서 숨김. 연속 두 번째부터 90일 |
 
 승인된 루틴을 저장하는 일은 트랙 B(M3)가 소유합니다. 트랙 A는 승인 응답을 기록한 뒤 M3에 등록을 요청하고(`ApproveOrCreateRoutine`, 🚧 B 소유 계약), 그 결과(`RoutineApprovalResult`)를 받아 `approval.state`와 후보 상태를 바꿉니다. 이 계약은 사용자 응답과 그 기록만 다루며 M3와 주고받는 형식은 정하지 않습니다. 트랙 A가 M3에 보낼 내용의 제안안은 별도 문서로 B에 전달합니다.
 

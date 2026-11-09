@@ -29,7 +29,7 @@ export const evidenceKinds = [
   'bookmark_list', 'recent_destination_list', 'current_destination', 'visit',
   'vehicle_state', 'user_declaration', 'user_feedback',
 ] as const;
-export const evidenceSources = ['navihelper', 'vehicle', 'fused_location', 'user'] as const;
+export const evidenceSources = ['navihelper', 'vehicle', 'fused_location', 'user', 'automation'] as const;
 // intended: the user chose the destination in the navigation app; it says where they meant to go, not that they went.
 export const evidenceBases = ['observed', 'registered', 'user_confirmed', 'inferred', 'intended'] as const;
 export const evidenceStatuses = ['present', 'confirmed_absent', 'fetch_failed', 'unsupported'] as const;
@@ -56,7 +56,12 @@ export const declarationKeys = [
 /** value_text of a maintenance_item_done declaration. */
 export const maintenanceItemAnswers = ['engine_oil', 'tire', 'other', 'unknown'] as const;
 
-export const feedbackKinds = ['viewed', 'completed', 'visit_confirmed', 'resolved_observed'] as const;
+/** What track B reports about an approved routine. */
+export const routineReactions = [
+  'routine_deleted', 'routine_disabled', 'routine_enabled', 'execution_skipped', 'alert_snoozed',
+  'execution_succeeded', 'execution_failed', 'execution_unconfirmed', 'execution_expired',
+] as const;
+export const feedbackKinds = ['viewed', 'completed', 'visit_confirmed', 'resolved_observed', ...routineReactions] as const;
 export const feedbackTargetKinds = ['proposal', 'routine', 'execution', 'place', 'place_visit'] as const;
 
 // ── Visits ──────────────────────────────────────────────────────────────
@@ -86,6 +91,10 @@ export const proposalResponses = ['approved', 'approved_modified', 'rejected', '
 export const approvalStates = ['pending', 'succeeded', 'failed', 'conflict', 'unknown'] as const;
 /** Outcome of one evidence ingest event (contracts/drafts/context-evidence-ingest). */
 export const ingestResults = ['created', 'unchanged'] as const;
+
+/** Why proposals of one kind and place are held back (design v0.1 D2). */
+export const tuningReasons = ['rejected', 'rejected_twice', 'postponed_twice', 'routine_deleted', 'routine_disabled'] as const;
+export const tuningAdjustments = ['repeated_skips', 'repeated_snoozes'] as const;
 
 // ── After approval ──────────────────────────────────────────────────────
 

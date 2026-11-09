@@ -3,8 +3,7 @@
 //        [--now 2026-11-02T00:00:00+09:00] [--subject synthetic-user-01]
 // `--now` is the injected clock; the default matches the synthetic scenario's judgment time.
 import { createDatabase } from '../index';
-import { readCommuteInput, saveCommuteDecision } from './commute-store';
-import { judgeCommute } from './judge-commute';
+import { runCommuteJudgment } from './commute-store';
 
 function arg(name: string, fallback: string): string {
   const index = process.argv.indexOf(`--${name}`);
@@ -20,9 +19,7 @@ async function main() {
 
   const resource = createDatabase(url);
   try {
-    const input = await readCommuteInput(resource.db, subjectRef, 'test', now);
-    const decision = judgeCommute(input);
-    const saved = await saveCommuteDecision(resource.db, subjectRef, 'test', decision);
+    const { decision, saved } = await runCommuteJudgment(resource.db, subjectRef, 'test', now);
     const { days, evidenceIds, ...summary } = decision;
     console.info(JSON.stringify({ ...summary, dayCount: days.length, evidenceCount: evidenceIds.length, saved }, null, 2));
   } finally {

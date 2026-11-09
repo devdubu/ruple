@@ -1,0 +1,101 @@
+{
+  "valid": [
+    {
+      "name": "request-routine-deleted",
+      "value": {
+        "eventId": "7a2c44b0-1f6e-4a33-9b57-2d10c8e4f001",
+        "routineId": "4c9e7d1a-0b32-4f18-8a6d-91e2f7c3ab20",
+        "routineVersion": 1,
+        "reaction": "routine_deleted",
+        "occurredAt": "2026-11-09T00:00:00.000Z"
+      }
+    },
+    {
+      "name": "request-execution-skipped-without-version",
+      "value": {
+        "eventId": "7a2c44b0-1f6e-4a33-9b57-2d10c8e4f001",
+        "routineId": "4c9e7d1a-0b32-4f18-8a6d-91e2f7c3ab20",
+        "reaction": "execution_skipped",
+        "occurredAt": "2026-11-09T00:00:00.000Z"
+      }
+    },
+    {
+      "name": "result-matched",
+      "value": {
+        "eventId": "7a2c44b0-1f6e-4a33-9b57-2d10c8e4f001",
+        "matched": true,
+        "receivedAt": "2026-11-09T00:00:01.000Z"
+      }
+    },
+    {
+      "name": "result-manual-routine",
+      "value": {
+        "eventId": "7a2c44b0-1f6e-4a33-9b57-2d10c8e4f001",
+        "matched": false,
+        "receivedAt": "2026-11-09T00:00:01.000Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown-reaction",
+      "value": {
+        "eventId": "7a2c44b0-1f6e-4a33-9b57-2d10c8e4f001",
+        "routineId": "4c9e7d1a-0b32-4f18-8a6d-91e2f7c3ab20",
+        "routineVersion": 1,
+        "reaction": "liked",
+        "occurredAt": "2026-11-09T00:00:00.000Z"
+      }
+    },
+    {
+      "name": "local-time-offset",
+      "value": {
+        "eventId": "7a2c44b0-1f6e-4a33-9b57-2d10c8e4f001",
+        "routineId": "4c9e7d1a-0b32-4f18-8a6d-91e2f7c3ab20",
+        "routineVersion": 1,
+        "reaction": "routine_deleted",
+        "occurredAt": "2026-11-09T09:00:00+09:00"
+      }
+    },
+    {
+      "name": "missing-event-id",
+      "value": {
+        "routineId": "4c9e7d1a-0b32-4f18-8a6d-91e2f7c3ab20",
+        "routineVersion": 1,
+        "reaction": "routine_deleted",
+        "occurredAt": "2026-11-09T00:00:00.000Z"
+      }
+    },
+    {
+      "name": "routine-id-not-uuid",
+      "value": {
+        "eventId": "7a2c44b0-1f6e-4a33-9b57-2d10c8e4f001",
+        "routineId": "routine-1",
+        "routineVersion": 1,
+        "reaction": "routine_deleted",
+        "occurredAt": "2026-11-09T00:00:00.000Z"
+      }
+    },
+    {
+      "name": "undefined-field",
+      "value": {
+        "eventId": "7a2c44b0-1f6e-4a33-9b57-2d10c8e4f001",
+        "routineId": "4c9e7d1a-0b32-4f18-8a6d-91e2f7c3ab20",
+        "routineVersion": 1,
+        "reaction": "routine_deleted",
+        "occurredAt": "2026-11-09T00:00:00.000Z",
+        "userId": "someone-else"
+      }
+    },
+    {
+      "name": "version-zero",
+      "value": {
+        "eventId": "7a2c44b0-1f6e-4a33-9b57-2d10c8e4f001",
+        "routineId": "4c9e7d1a-0b32-4f18-8a6d-91e2f7c3ab20",
+        "routineVersion": 0,
+        "reaction": "routine_deleted",
+        "occurredAt": "2026-11-09T00:00:00.000Z"
+      }
+    }
+  ]
+}

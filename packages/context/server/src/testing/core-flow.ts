@@ -15,7 +15,7 @@ export const coreJudgedAt = new Date('2026-11-02T00:00:00+09:00');
 export const coreSubjects = [carWashScenario.subjectRef, singleVisitScenario.subjectRef, maintenanceScenario.subjectRef];
 
 export async function prepareCoreFlow(tx: Db) {
-  await clearSubjects(tx, [...coreSubjects, 'synthetic-user-06']);
+  await clearSubjects(tx, ['synthetic-user-01', ...coreSubjects, 'synthetic-user-06']);
   for (const { rows } of buildCoreScenarios()) await loadScenario(tx, rows);
   for (const subject of coreSubjects) await runVisitJudgment(tx, subject, 'test', coreJudgedAt);
   const s4 = maintenanceScenario;

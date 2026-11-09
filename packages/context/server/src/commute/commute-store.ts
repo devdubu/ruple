@@ -2,7 +2,8 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
 import type { DataMode, Db } from '../runtime-types';
-import { COMMUTE_METHOD_VERSION, commuteRule, type CommuteDecision, type CommuteInput, type VisitInput } from './judge-commute';
+import { proposalSlot, recomputeTuning } from '../tuning/tuning-store';
+import { COMMUTE_METHOD_VERSION, commuteRule, judgeCommute, type CommuteDecision, type CommuteInput, type VisitInput } from './judge-commute';
 
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const TIME_ZONE = 'Asia/Seoul';
@@ -60,8 +61,8 @@ function explanation(decision: CommuteDecision): string {
 
 /**
  * Saves the pattern and proposal for a decision. Returns the IDs written (existing rows are kept).
- * 1st prototype: one proposal per subject and place, version 1 only (Share/db/tables.md). Once it exists, later
- * judgments write nothing, so no pattern row is left without a proposal. New versions come after the 11/6 checkpoint.
+ * One proposal per subject and place. Once it exists, later judgments write nothing unless the user's reactions
+ * allow a new version (proposalSlot), so no pattern row is left without a proposal.
  */
 export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: DataMode, decision: CommuteDecision) {
   if (decision.outcome === 'observing' || !decision.placeId) return {};
@@ -73,9 +74,9 @@ export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: 
   const proposalId = stableId(`proposal:${subjectRef}:commute:${placeId}`);
 
   return db.transaction(async (tx) => {
-    const [existing] = await tx.select({ patternId: schema.routineProposal.patternId }).from(schema.routineProposal)
-      .where(and(eq(schema.routineProposal.proposalId, proposalId), eq(schema.routineProposal.version, 1)));
-    if (existing) return { patternId: existing.patternId ?? undefined, proposalId, proposalCreated: false };
+    const slot = await proposalSlot(tx, proposalId, now);
+    if (!slot.write) return { patternId: slot.patternId ?? undefined, proposalId, proposalCreated: false };
+    const { version } = slot;
 
     let patternId: string | undefined;
     if (decision.observedDays > 0) {
@@ -96,7 +97,7 @@ export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: 
     }
 
     const inserted = await tx.insert(schema.routineProposal).values({
-      proposalId, version: 1, subjectRef, dataMode, proposalType: 'movement', routineKind: 'commute',
+      proposalId, version, subjectRef, dataMode, proposalType: 'movement', routineKind: 'commute',
       mode: timed ? 'timed' : 'confirm', confidenceLevel: timed ? decision.confidence ?? null : null, placeId, patternId,
       estimatedCondition: { kind: 'commute', weekdays: WEEKDAYS, departure: decision.departure ?? null, timeZone: TIME_ZONE },
       checkItems: timed ? ['departure_time', 'weekdays'] : ['departure_time'],
@@ -104,10 +105,17 @@ export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: 
     }).onConflictDoNothing().returning({ proposalId: schema.routineProposal.proposalId });
     if (inserted.length) {
       await tx.insert(schema.proposalEvidence).values([
-        ...registrationIds.map((evidenceId) => ({ proposalId, version: 1, evidenceId, role: timed ? 'supporting' : 'primary' })),
-        ...usedIds.map((evidenceId) => ({ proposalId, version: 1, evidenceId, role: 'primary' })),
+        ...registrationIds.map((evidenceId) => ({ proposalId, version, evidenceId, role: timed ? 'supporting' : 'primary' })),
+        ...usedIds.map((evidenceId) => ({ proposalId, version, evidenceId, role: 'primary' })),
       ]).onConflictDoNothing();
     }
     return { patternId, proposalId, proposalCreated: inserted.length > 0 };
   });
+}
+
+/** Reads, judges and saves the subject's commute proposal, after bringing the reaction results up to date. */
+export async function runCommuteJudgment(db: Db, subjectRef: string, dataMode: DataMode, now: Date) {
+  await recomputeTuning(db, subjectRef, now);
+  const decision = judgeCommute(await readCommuteInput(db, subjectRef, dataMode, now));
+  return { decision, saved: await saveCommuteDecision(db, subjectRef, dataMode, decision) };
 }

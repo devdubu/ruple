@@ -4,6 +4,8 @@ export * from './db/schema';
 export * from './proposal/proposal-service';
 export type { Modification, ResponseRequest, ResponseResult } from './proposal/respond-to-proposal';
 export type { ProposalView } from './proposal/read-proposals';
+export type { RoutineReactionKind, RoutineReactionRequest, RoutineReactionResult } from './tuning/record-routine-reaction';
+export { routineReactions } from './db/values';
 export { ContextError, type Clock, type Principal } from './runtime-types';
 
 // Lifecycle and the business schema are owned by this service.
