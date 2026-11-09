@@ -1,0 +1,252 @@
+{
+  "valid": [
+    {
+      "name": "vehicle-action-request",
+      "value": {
+        "eventId": "eeeeeeee-1111-4222-8333-444444444444",
+        "eventType": "VehicleActionRequest",
+        "occurredAt": "2026-11-03T22:25:00.000Z",
+        "executionId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "routineId": "bbbbbbbb-1111-4222-8333-444444444444",
+        "routineVersion": 1,
+        "subjectRef": "dev-user",
+        "vehicleRef": "dev-vehicle",
+        "dataMode": "test",
+        "attempt": 0,
+        "dueAt": "2026-11-03T22:30:00.000Z",
+        "expiresAt": "2026-11-04T01:30:00.000Z",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "routineName": "회사까지 길안내",
+        "vehicleActionRef": "cccccccc-1111-4222-8333-444444444444",
+        "action": {
+          "type": "navigate",
+          "target": {
+            "poiId": "TEST-POI-0002",
+            "name": "회사",
+            "address": "서울특별시 시험구 시험로 2"
+          }
+        }
+      }
+    },
+    {
+      "name": "presentation-request-reminder",
+      "value": {
+        "eventId": "eeeeeeee-1111-4222-8333-444444444445",
+        "eventType": "PresentationRequest",
+        "occurredAt": "2026-11-03T00:50:00.000Z",
+        "executionId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "routineId": "bbbbbbbb-1111-4222-8333-444444444444",
+        "routineVersion": 1,
+        "subjectRef": "dev-user",
+        "vehicleRef": null,
+        "dataMode": "test",
+        "attempt": 0,
+        "dueAt": "2026-11-03T01:00:00.000Z",
+        "expiresAt": "2026-11-03T04:00:00.000Z",
+        "target": {
+          "poiId": "TEST-POI-0005",
+          "name": "시험 세차장",
+          "address": "서울특별시 시험구 시험로 5"
+        },
+        "routineName": "세차 알림",
+        "presentationRef": "dddddddd-1111-4222-8333-444444444444",
+        "kind": "reminder",
+        "message": "세차한 지 3개월이 지났어요",
+        "targetPolicy": "any"
+      }
+    },
+    {
+      "name": "cancel-request",
+      "value": {
+        "eventId": "ffffffff-1111-4222-8333-444444444444",
+        "eventType": "ExecutionCancelRequested",
+        "occurredAt": "2026-11-03T22:26:00.000Z",
+        "executionId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "reason": "user_cancel",
+        "commandRef": "phone-7c1f3a2e-9b4d-4c5e-8f60-1a2b3c4d5e6f",
+        "vehicleActionRef": "cccccccc-1111-4222-8333-444444444444"
+      }
+    },
+    {
+      "name": "receipt-vehicle-action-received",
+      "value": {
+        "vehicleActionId": "cccccccc-1111-4222-8333-444444444444",
+        "executionRef": "aaaaaaaa-1111-4222-8333-444444444444",
+        "status": "received"
+      }
+    },
+    {
+      "name": "cancel-result-forwarded",
+      "value": {
+        "outcome": "forwarded",
+        "vehicleActionId": "cccccccc-1111-4222-8333-444444444444",
+        "status": "sent"
+      }
+    },
+    {
+      "name": "vehicle-action-list-sent",
+      "value": {
+        "items": [
+          {
+            "id": "cccccccc-1111-4222-8333-444444444444",
+            "executionRef": "aaaaaaaa-1111-4222-8333-444444444444",
+            "routineRef": "bbbbbbbb-1111-4222-8333-444444444444",
+            "routineVersion": 1,
+            "attempt": 0,
+            "status": "sent",
+            "routineName": "회사까지 길안내",
+            "dueAt": "2026-11-03T22:30:00.000Z",
+            "expiresAt": "2026-11-04T01:30:00.000Z",
+            "target": {
+              "poiId": "TEST-POI-0002",
+              "name": "회사",
+              "address": "서울특별시 시험구 시험로 2"
+            },
+            "requestedAt": "2026-11-03T22:25:00.000Z",
+            "sentAt": "2026-11-03T22:25:01.000Z",
+            "lastReportAt": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "vehicle-report-in-progress",
+      "value": {
+        "reportRef": "11111111-2222-4333-8444-555555555557",
+        "status": "in_progress",
+        "sdkEvent": "route_started",
+        "reportedAt": "2026-11-03T22:31:00.000Z"
+      }
+    },
+    {
+      "name": "presentation-list-delivered",
+      "value": {
+        "items": [
+          {
+            "id": "99999999-1111-4222-8333-444444444444",
+            "executionRef": "aaaaaaaa-1111-4222-8333-444444444444",
+            "kind": "reminder",
+            "message": "세차한 지 3개월이 지났어요",
+            "routineName": "세차 알림",
+            "dueAt": "2026-11-03T01:00:00.000Z",
+            "target": {
+              "poiId": "TEST-POI-0005",
+              "name": "시험 세차장",
+              "address": "서울특별시 시험구 시험로 5"
+            },
+            "status": "delivered",
+            "receivedAt": "2026-11-03T00:50:01.000Z"
+          }
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unreviewed-input",
+      "value": {}
+    },
+    {
+      "name": "vehicle-action-request-without-event-id",
+      "value": {
+        "eventType": "VehicleActionRequest",
+        "occurredAt": "2026-11-03T22:25:00.000Z",
+        "executionId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "routineId": "bbbbbbbb-1111-4222-8333-444444444444",
+        "routineVersion": 1,
+        "subjectRef": "dev-user",
+        "vehicleRef": "dev-vehicle",
+        "dataMode": "test",
+        "attempt": 0,
+        "dueAt": "2026-11-03T22:30:00.000Z",
+        "expiresAt": "2026-11-04T01:30:00.000Z",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "routineName": "회사까지 길안내",
+        "vehicleActionRef": "cccccccc-1111-4222-8333-444444444444",
+        "action": {
+          "type": "navigate",
+          "target": {
+            "poiId": "TEST-POI-0002",
+            "name": "회사",
+            "address": "서울특별시 시험구 시험로 2"
+          }
+        }
+      }
+    },
+    {
+      "name": "vehicle-action-request-notify",
+      "value": {
+        "eventId": "eeeeeeee-1111-4222-8333-444444444444",
+        "eventType": "VehicleActionRequest",
+        "occurredAt": "2026-11-03T22:25:00.000Z",
+        "executionId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "routineId": "bbbbbbbb-1111-4222-8333-444444444444",
+        "routineVersion": 1,
+        "subjectRef": "dev-user",
+        "vehicleRef": "dev-vehicle",
+        "dataMode": "test",
+        "attempt": 0,
+        "dueAt": "2026-11-03T22:30:00.000Z",
+        "expiresAt": "2026-11-04T01:30:00.000Z",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "routineName": "회사까지 길안내",
+        "vehicleActionRef": "cccccccc-1111-4222-8333-444444444444",
+        "action": {
+          "type": "notify"
+        }
+      }
+    },
+    {
+      "name": "vehicle-report-without-ref",
+      "value": {
+        "status": "accepted"
+      }
+    },
+    {
+      "name": "vehicle-report-delivery-status",
+      "value": {
+        "reportRef": "11111111-2222-4333-8444-555555555557",
+        "status": "delivered"
+      }
+    },
+    {
+      "name": "presentation-request-proposal-kind",
+      "value": {
+        "eventId": "eeeeeeee-1111-4222-8333-444444444445",
+        "eventType": "PresentationRequest",
+        "occurredAt": "2026-11-03T00:50:00.000Z",
+        "executionId": "aaaaaaaa-1111-4222-8333-444444444444",
+        "routineId": "bbbbbbbb-1111-4222-8333-444444444444",
+        "routineVersion": 1,
+        "subjectRef": "dev-user",
+        "vehicleRef": null,
+        "dataMode": "test",
+        "attempt": 0,
+        "dueAt": "2026-11-03T01:00:00.000Z",
+        "expiresAt": "2026-11-03T04:00:00.000Z",
+        "target": {
+          "poiId": "TEST-POI-0005",
+          "name": "시험 세차장",
+          "address": "서울특별시 시험구 시험로 5"
+        },
+        "routineName": "세차 알림",
+        "presentationRef": "dddddddd-1111-4222-8333-444444444444",
+        "kind": "proposal",
+        "message": "세차한 지 3개월이 지났어요",
+        "targetPolicy": "any"
+      }
+    }
+  ]
+}
