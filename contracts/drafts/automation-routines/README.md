@@ -46,7 +46,7 @@
 | `routineKind` | 루틴 | 일정 | 이름 기본값 |
 | --- | --- | --- | --- |
 | `commute` | 이동형·길안내. 장소 사본을 `target`으로. `poiId`가 없으면 400 | `weekly`: `condition.weekdays`·`departureLocalTime`·`timeZone` | "{장소명}까지 길안내" |
-| `accumulation` | 이동형·알림. 장소 사본을 `target`으로 | `interval`: 마지막 방문(`lastVisitAt`)의 현지 날짜·시각을 기준으로 `intervalDays`마다. 트랙 A의 `nextDueAt`은 "마지막 방문 + 간격"이어야 하며 서버 계산과 다르면 400 | "{장소명} 알림" |
+| `accumulation` | 이동형·알림. 장소 사본을 `target`으로 | `once`: 트랙 A가 정한 `nextDueAt` 그대로. 기한이 이미 지났으면 트랙 A가 승인 다음 날 09:00을 보냅니다. 서버는 "마지막 방문 + 간격"을 다시 계산하지 않습니다(트랙 A 요청 B1에 따름, 2026-11-10). 알림 뒤 새 방문의 다음 날짜는 아래 기준점 갱신으로 받습니다 | "{장소명} 알림" |
 | `maintenance` | 상태형·알림. `target`은 `{ subject: "engine_oil" }` | `once`: 트랙 A가 km·개월 중 먼저 오는 쪽으로 정한 `nextDueAt` 그대로 | "엔진오일 정비 알림" |
 
 - `commandRef`는 트랙 A의 `approval:<처음 응답 ID>`. 같은 키·같은 본문은 처음 결과(201)를 재생하므로 무응답 재시도와 6번 실패 뒤 재승인이 루틴을 두 번 만들지 않습니다. 같은 키·다른 본문은 409.
@@ -60,17 +60,17 @@
 | --- | --- | --- |
 | 201 `approvalResult` | `succeeded` | `approved_routine_ref` = `routineRef`, `approved_routine_version` = `routineVersion`(정수. 트랙 A 쪽이 문자열이면 그대로 문자열로 저장). 제안 상태 `approved` |
 | 409 `CONFLICT`(같은 제안 재승인, 같은 키·다른 본문) | `conflict` | 제안을 다시 조회해 상태 확인. 🚧 이미 등록된 루틴 ID를 409 본문에 실을지는 공통 오류 응답 규칙과 함께 정함 |
-| 400 `INVALID_REQUEST`(모양·값 범위·종류 불일치·`userId`/`dataMode` 불일치·길안내에 POI 없음·`nextDueAt` 불일치) | `failed` | 이유를 남기고 제안은 `proposed`로 둠. 본문을 고쳐 새 키로 |
+| 400 `INVALID_REQUEST`(모양·값 범위·종류 불일치·`userId`/`dataMode` 불일치·길안내에 POI 없음) | `failed` | 이유를 남기고 제안은 `proposed`로 둠. 본문을 고쳐 새 키로 |
 | 응답 없음·5xx·503 | `unknown` | 같은 `commandRef`로 재시도 |
 
 🚧 호출 신원: 서버 사이 인증은 공통 결정 대기입니다. 지금 구현은 공통 가드가 확인한 신원의 `userId`가 본문 `userId`와 같아야 하고(다르면 400), 개발 신원(`AUTH_MODE=development`)으로 부르면 본문 `userId`를 소유자로 씁니다. 서비스 신원이 생기면 그쪽 검사로 바꿉니다. `vehicleId`는 본문 값을 쓰고 없으면 신원의 차량을 씁니다.
 
 ## 트랙 A 기준점 갱신
 
-승인된 장주기·정비 루틴은 "기준점(마지막 방문) + 임계값"으로 다음 시점을 정합니다. 트랙 A가 새 방문을 판정해 기준점을 다시 잡으면 `POST /routines/baselines`로 사건을 보냅니다(트랙 A 초안 `context-baseline-updated` 0.1의 "경로·응답은 트랙 B가 정함"에 대한 답). 본문 `baselineUpdate`는 그 초안과 같고, `routineRef`·`routineVersion`은 등록 결과로 돌려준 값입니다.
+승인된 장주기·정비 루틴의 다음 시점은 트랙 A가 "기준점(마지막 방문) + 임계값"으로 정합니다. 트랙 A가 새 방문을 판정해 기준점을 다시 잡으면 `POST /routines/baselines`로 사건을 보냅니다(트랙 A 초안 `context-baseline-updated` 0.1의 "경로·응답은 트랙 B가 정함"에 대한 답). 본문 `baselineUpdate`는 그 초안과 같고, `routineRef`·`routineVersion`은 등록 결과로 돌려준 값입니다.
 
 - 대상 루틴은 `routineRef`로 찾고, `item: visit`이면 루틴 장소의 `placeId`가, `item: engine_oil`이면 상태형 대상이 맞아야 합니다. 다르면 409. 사건의 `routineVersion`이 현재 버전보다 크면 409(모르는 버전), 작거나 같으면 적용합니다. "마지막 방문" 사실은 버전과 무관하기 때문입니다.
-- 방문 루틴: `baselineAt`의 현지 날짜·시각을 기준으로 `thresholdDays`마다인 `interval` 일정으로 바꿉니다. `nextDueAt`은 "기준 방문 + 간격"이어야 하며 서버 계산과 다르면 400.
+- 방문 루틴: `nextDueAt`을 그대로 `once` 일정으로 바꿉니다. 날짜는 트랙 A가 정하므로 `null`이면 400. 알림 뒤에도 방문이 없을 때 새 날짜를 보내는 일도 이 경로를 씁니다(`reason`은 🚧 트랙 A가 정함).
 - 정비 루틴: `nextDueAt`을 그대로 `once` 일정으로 바꿉니다. `null`이면 시각 일정을 두지 않습니다(`nextRunAt: null`, 화면에는 예정 없음).
 - 루틴은 새 버전이 되고(`changeNote: baseline_updated`, 사건 사본은 `conditions.baseline`), 이전 버전의 예정 실행 건은 취소된 뒤 켜져 있으면 다음 회차를 다시 잡습니다. 이미 차량에 보낸 건은 취소 요청만 남깁니다.
 - 같은 `commandRef`(`baseline:<기준점 ID>:<방문 ID>`)는 처음 결과(200)를 재생합니다. 트랙 A는 `2xx`를 "받았다"로 보고 배달을 끝내며, `4xx`는 답한 것으로 보고 다시 보내지 않습니다. 🚧 타이어·기타 항목은 1차 범위 밖이라 400.

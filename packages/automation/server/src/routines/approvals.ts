@@ -1,5 +1,4 @@
-import { nextDueAt } from '../domain/schedule';
-import { isValidTimeZone, wallClock } from '../domain/time';
+import { isValidTimeZone } from '../domain/time';
 import { RoutineError } from './errors';
 import type { CreateRoutineInput } from './service';
 import type { PlaceTarget } from './types';
@@ -148,14 +147,6 @@ export function parseApprovalRequest(value: unknown): ApprovalRequest {
   return request;
 }
 
-const pad2 = (n: number) => String(n).padStart(2, '0');
-
-/** 어떤 순간의 현지 날짜(YYYY-MM-DD)와 시각(HH:MM). interval 일정의 기준점으로 씁니다. */
-export function localAnchor(instant: Date, timeZone: string): { anchor: string; time: string } {
-  const wall = wallClock(instant, timeZone);
-  return { anchor: `${wall.year}-${pad2(wall.month)}-${pad2(wall.day)}`, time: `${pad2(wall.hour)}:${pad2(wall.minute)}` };
-}
-
 const SUBJECT_LABELS: Record<ApprovalCondition['kind'] | 'engine_oil', string> = { commute: '출근', accumulation: '방문', maintenance: '정비', engine_oil: '엔진오일' };
 
 function placeTarget(place: ApprovalPlace): PlaceTarget {
@@ -168,8 +159,9 @@ function placeTarget(place: ApprovalPlace): PlaceTarget {
 /**
  * 승인 요청을 루틴 생성 입력으로 바꿉니다.
  * - 출근: 이동형·길안내. 요일·출발 시각을 weekly 일정으로. 길안내에는 내비 POI가 필요하므로 poiId 없는 장소는 거부합니다.
- * - 장주기(세차장 등): 이동형·알림. 마지막 방문을 기준으로 intervalDays마다. 트랙 A의 nextDueAt은 "마지막 방문 + 간격"이어야 하며,
- *   우리 계산과 다르면 거부해 두 쪽 규칙이 어긋난 것을 바로 드러냅니다. 그 뒤 기준점은 트랙 A의 기준점 갱신 사건으로 바뀝니다 🚧(수신부 미구현).
+ * - 장주기(세차장 등): 이동형·알림. 알릴 날짜는 트랙 A가 정합니다(nextDueAt). 기한이 이미 지났으면 트랙 A가 승인 다음 날 아침으로 보내므로
+ *   그 값을 once 일정으로 그대로 씁니다. "마지막 방문 + 간격"을 여기서 다시 계산하지 않습니다(트랙 A 요청 B1, 2026-11-10).
+ *   알림 뒤 새 방문이 판정되면 트랙 A의 기준점 갱신 사건이 다음 날짜를 가져옵니다(baselines.ts).
  * - 정비(엔진오일): 상태형·알림. 다음 시점은 트랙 A가 km·개월 중 먼저 오는 쪽으로 정하므로 그 값을 once 일정으로 그대로 씁니다.
  */
 export function toCreateInput(request: ApprovalRequest): CreateRoutineInput {
@@ -185,12 +177,8 @@ export function toCreateInput(request: ApprovalRequest): CreateRoutineInput {
       if (!place!.poiId) invalid('place.poiId is required for navigation');
       return { ...base, kind: 'movement', target: placeTarget(place!), action: { type: 'navigate' }, schedule: { type: 'weekly', days: condition.weekdays, time: condition.departureLocalTime, tz: condition.timeZone } };
     }
-    case 'accumulation': {
-      const schedule = { type: 'interval' as const, every: { days: condition.intervalDays }, ...localAnchor(new Date(condition.lastVisitAt), condition.timeZone), tz: condition.timeZone };
-      const expected = nextDueAt(schedule, new Date(condition.lastVisitAt));
-      if (!expected || expected.getTime() !== Date.parse(condition.nextDueAt)) invalid('condition.nextDueAt must equal lastVisitAt plus intervalDays');
-      return { ...base, kind: 'movement', target: placeTarget(place!), action: { type: 'notify' }, schedule };
-    }
+    case 'accumulation':
+      return { ...base, kind: 'movement', target: placeTarget(place!), action: { type: 'notify' }, schedule: { type: 'once', at: condition.nextDueAt } };
     case 'maintenance':
       return {
         ...base, kind: 'state', target: { subject: condition.item }, action: { type: 'notify' }, schedule: { type: 'once', at: condition.nextDueAt },

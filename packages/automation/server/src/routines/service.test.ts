@@ -157,13 +157,14 @@ describe('RoutineService', () => {
       const read = (name: string) => JSON.parse(readFileSync(new URL('../../../../../contracts/drafts/automation-routines/examples.json', import.meta.url), 'utf8'))
         .valid.find((e: { name: string }) => e.name === name).value as Record<string, unknown>;
       const carwashOwner: Actor = { ...actor, subjectRef: 'synthetic-user-02' };
+      nowIso = '2026-11-02T00:00:00.000Z'; // 승인 요청 시각. 트랙 A가 보낸 날짜(다음 날 09:00 KST)는 아직 미래
       const approved = (await service.approve(carwashOwner, read('approve-accumulation-request'))).body as { routineRef: string; routine: { nextRunAt: string } };
-      expect(approved.routine.nextRunAt).toBe('2026-11-14T05:10:00.000Z'); // 8/1 14:10 KST + 35일 × 3
+      expect(approved.routine.nextRunAt).toBe('2026-11-03T00:00:00.000Z');
       const event = { ...read('baseline-visit-event'), routineRef: approved.routineRef };
       nowIso = '2026-11-14T15:00:00.000Z';
       const result = await service.applyBaseline(carwashOwner, event);
       expect(result.status).toBe(200);
-      expect(result.body).toMatchObject({ outcome: 'applied', routineRef: approved.routineRef, routineVersion: 2, routine: { version: 2, nextRunAt: '2026-12-19T02:00:00.000Z', schedule: { anchor: '2026-11-14', time: '11:00' } } });
+      expect(result.body).toMatchObject({ outcome: 'applied', routineRef: approved.routineRef, routineVersion: 2, routine: { version: 2, nextRunAt: '2026-12-19T02:00:00.000Z', schedule: { type: 'once', at: '2026-12-19T02:00:00.000Z' } } });
       const snapshot = store.snapshot();
       expect(snapshot.versions.map((v) => [v.version, v.changeNote])).toEqual([[1, null], [2, 'baseline_updated']]);
       expect(snapshot.versions[1].conditions).toMatchObject({ condition: { kind: 'accumulation' }, baseline: { item: 'visit' } });

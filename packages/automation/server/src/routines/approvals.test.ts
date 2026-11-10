@@ -25,19 +25,14 @@ describe('track A approval requests', () => {
     expect(input.conditions).toMatchObject({ approval: { responseId: 'a624eb6b-f882-4c27-a477-f93afad87d42', response: 'approved', mode: 'timed' }, condition: { kind: 'commute' } });
   });
 
-  it('maps an accumulation approval to a notify routine repeating from the last visit', () => {
+  it('maps an accumulation approval to a notify routine due once at the date track A decided', () => {
     const input = toCreateInput(parseApprovalRequest(example('approve-accumulation-request')));
-    // 마지막 방문 2026-08-01T05:10Z = 서울 14:10. 35일마다 그 시각에.
+    // 마지막 방문(8/1) + 35일은 이미 지났으므로 트랙 A가 승인 다음 날 09:00(서울)을 보냅니다. 여기서 다시 계산하지 않습니다.
     expect(input).toMatchObject({
       kind: 'movement', action: { type: 'notify' }, target: { poiId: 'synthetic-poi-carwash', name: '합성 세차장' },
-      schedule: { type: 'interval', every: { days: 35 }, anchor: '2026-08-01', time: '14:10', tz: 'Asia/Seoul' },
+      schedule: { type: 'once', at: '2026-11-03T00:00:00.000Z' },
     });
-  });
-
-  it('rejects an accumulation approval whose nextDueAt is not the last visit plus the interval', () => {
-    const request = example('approve-accumulation-request');
-    (request.condition as Record<string, unknown>).nextDueAt = '2026-09-06T05:10:00.000Z';
-    expect(failure(() => toCreateInput(parseApprovalRequest(request)))).toMatch(/^invalid: condition.nextDueAt/);
+    expect(input.conditions).toMatchObject({ condition: { kind: 'accumulation', intervalDays: 35, lastVisitAt: '2026-08-01T05:10:00.000Z' } });
   });
 
   it('maps a maintenance approval to a state routine due once at the time track A decided', () => {

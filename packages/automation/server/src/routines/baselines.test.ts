@@ -17,7 +17,7 @@ const carwash: RoutineVersionRecord = {
   routineId: '2f0c6a4e-8d0b-4c1e-9f5a-6b7c8d9e0f11', version: 1, conditions: null, action: { type: 'notify' }, approvedAt: new Date(), approvedFrom: null,
   userEdited: false, changeNote: null, commandRef: 'approval:1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3',
   target: { placeId: '1e36f671-3abb-5efd-9eaf-380f2fb69813', poiId: 'synthetic-poi-carwash', name: '합성 세차장', address: '분당구 정자동' },
-  schedule: { type: 'interval', every: { days: 35 }, anchor: '2026-08-01', time: '14:10', tz: 'Asia/Seoul' },
+  schedule: { type: 'once', at: '2026-11-03T00:00:00.000Z' },
 };
 const engineOil: RoutineVersionRecord = { ...carwash, target: { subject: 'engine_oil' }, schedule: { type: 'once', at: '2027-05-09T01:20:00.000Z' } };
 
@@ -31,13 +31,12 @@ describe('track A baseline updates', () => {
     expect(failure(() => parseBaselineUpdate({ ...example('baseline-visit-event'), visitId: 'x' }))).toBe('invalid: event.visitId is not part of the event');
   });
 
-  it('moves a visit routine to repeat from the new baseline visit in the routine time zone', () => {
+  it('moves a visit routine to the next date track A decided from the new baseline visit', () => {
     const event = parseBaselineUpdate(example('baseline-visit-event'));
-    // 2026-11-14T02:00Z = 서울 11:00. 35일 뒤 12-19 11:00 = nextDueAt
-    expect(baselineSchedule(carwash, event)).toEqual({ type: 'interval', every: { days: 35 }, anchor: '2026-11-14', time: '11:00', tz: 'Asia/Seoul' });
-    expect(failure(() => baselineSchedule(carwash, { ...event, nextDueAt: '2026-12-20T02:00:00.000Z' }))).toMatch(/^invalid: nextDueAt/);
+    // 새 기준 방문 2026-11-14 + 35일 = 12-19. 날짜는 트랙 A가 정하고 여기서는 그대로 씁니다.
+    expect(baselineSchedule(carwash, event)).toEqual({ type: 'once', at: '2026-12-19T02:00:00.000Z' });
+    expect(failure(() => baselineSchedule(carwash, { ...event, nextDueAt: null }))).toBe('invalid: nextDueAt is required for visit routines');
     expect(failure(() => baselineSchedule(carwash, { ...event, placeId: '7bde3b94-654a-5239-8419-c6d11226560c' }))).toBe('state_conflict: routine is for another place');
-    expect(failure(() => baselineSchedule(carwash, { ...event, thresholdDays: null, thresholdKm: 100 }))).toMatch(/thresholdDays/);
   });
 
   it('moves a maintenance routine to the next time track A decided, or to no timed schedule when unknown', () => {

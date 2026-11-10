@@ -1,6 +1,4 @@
-import { nextDueAt, type Schedule } from '../domain/schedule';
-import { isValidTimeZone } from '../domain/time';
-import { localAnchor } from './approvals';
+import type { Schedule } from '../domain/schedule';
 import { RoutineError } from './errors';
 import type { RoutineVersionRecord } from './types';
 
@@ -67,7 +65,7 @@ export function parseBaselineUpdate(value: unknown): BaselineUpdate {
 
 /**
  * 사건이 가리키는 루틴 버전에 맞는 새 일정.
- * - 방문 간격(visit): 새 기준 방문의 현지 날짜·시각부터 thresholdDays마다. nextDueAt은 "기준 방문 + 간격"이어야 하며 다르면 거부.
+ * - 방문 간격(visit): 트랙 A가 정한 nextDueAt을 그대로 once 일정으로. 날짜는 트랙 A가 정하므로(요청 B1) null이면 거부합니다.
  * - 정비(engine_oil): nextDueAt을 그대로 once 일정으로. 계산할 수 없다고 왔으면(null) 시각 일정 없이 둡니다(다음 예정 없음).
  * 대상이 맞지 않으면(다른 장소, 다른 항목) state_conflict. 타이어·기타는 1차 범위 밖(invalid).
  */
@@ -75,15 +73,8 @@ export function baselineSchedule(current: RoutineVersionRecord, event: BaselineU
   const target = current.target;
   if (event.item === 'visit') {
     if (!('poiId' in target) || target.placeId !== event.placeId) throw new RoutineError('state_conflict', 'routine is for another place');
-    if (event.thresholdDays === null) throw new RoutineError('invalid', 'thresholdDays is required for visit routines');
-    const tz = current.schedule.type === 'interval' || current.schedule.type === 'weekly' ? current.schedule.tz : 'Asia/Seoul';
-    if (!isValidTimeZone(tz)) throw new RoutineError('invalid', 'time zone');
-    const schedule: Schedule = { type: 'interval', every: { days: event.thresholdDays }, ...localAnchor(new Date(event.baselineAt), tz), tz };
-    if (event.nextDueAt !== null) {
-      const expected = nextDueAt(schedule, new Date(event.baselineAt));
-      if (!expected || expected.getTime() !== Date.parse(event.nextDueAt)) throw new RoutineError('invalid', 'nextDueAt must equal baselineAt plus thresholdDays');
-    }
-    return schedule;
+    if (event.nextDueAt === null) throw new RoutineError('invalid', 'nextDueAt is required for visit routines');
+    return { type: 'once', at: event.nextDueAt };
   }
   if (event.item === 'engine_oil') {
     if ('poiId' in target || target.subject !== 'engine_oil') throw new RoutineError('state_conflict', 'routine is for another item');
