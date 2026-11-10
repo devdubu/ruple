@@ -1,6 +1,6 @@
 # 트랙 A DB
 
-트랙 A가 소유하는 DB `ruple_context`의 테이블 구성과 데이터 흐름, 공유 DB 적용 방법을 정리합니다. 공유 DB에 이 구조로 올려도 되는지 판단하는 자료입니다.
+트랙 A가 소유하는 DB `ruple_context`의 테이블 구성과 데이터 흐름, 공유 DB 적용 방법을 정리합니다. 2026년 11월 10일 현재 구조를 확정 기준으로 삼습니다.
 
 - 작성: 2026년 11월 10일, 트랙 A 담당
 - 기준 커밋: `feat/context-core` `99899cd`
@@ -63,12 +63,28 @@ SDK 수집기 또는 합성 이력
 
 수집과 응답은 요청이 오면 바로 저장합니다. 판정은 `CONTEXT_JUDGMENT_INTERVAL_SECONDS`를 주면 새 값이 들어온 사용자만 주기적으로 돌고, B 전달은 `CONTEXT_AUTOMATION_URL`을 주면 5초마다 돕니다.
 
+## 로컬에서 바로 띄우기
+
+공유 DB를 기다리지 않고 A DB를 Docker로 띄워 시험할 수 있습니다. 테이블 구조와 합성 자료(출근, 세차, 1회 방문, 정비 시나리오)가 함께 들어갑니다. 실제 위치와 에뮬레이터 값은 들어 있지 않습니다.
+
+```bash
+cd Share/track-a-db-docker
+docker compose up -d --wait
+```
+
+- 접속: `postgres://ruple_local:ruple_local@127.0.0.1:55441/ruple_context`
+- A 서버에 연결: `CONTEXT_DATABASE_URL`에 위 주소를 넣습니다.
+- 초기화: `docker compose down -v` 뒤 다시 올립니다.
+- 시험 사용자: `synthetic-user-01`~`04`
+- 포함 파일: [테이블 구조](track-a-db-docker/initdb/01-schema.sql), [합성 자료](track-a-db-docker/initdb/02-synthetic-data.sql)
+
 ## 공유 DB 적용 방법
 
 옮기는 것은 빈 테이블 구조뿐입니다. 로컬의 합성 자료와 에뮬레이터 값은 옮기지 않습니다.
 
 - 적용 파일: `feat/context-core`의 `packages/context/server/db/migrations` 0000~0003
 - 실행 계정: `ruple_context_migrator`. 개발자 계정은 테이블을 만들 수 없습니다
+- 이 Docker용 SQL을 공유 DB에 직접 실행하면 적용 기록이 남지 않아 다음 migration이 실패합니다. 공유 DB는 아래 명령으로 적용합니다
 - 명령: 저장소에는 로컬 DB용 명령만 있습니다. `CONTEXT_MIGRATION_URL`에 공유 DB 주소를 주고 `drizzle-kit migrate --config packages/context/server/drizzle.config.ts`를 실행하는 방법이 후보이며, 공유 DB에서는 시험하지 못했습니다
 - 로컬 검증: 같은 PostgreSQL 17 계열의 로컬 DB에 4개 모두 적용되어 있습니다
 
@@ -80,8 +96,9 @@ select count(*) from information_schema.tables where table_schema = 'app';
 
 ## 앞으로 바뀔 수 있는 부분
 
-- 승인 기기 종류를 저장하기로 하면 `proposal_response`에 열이 하나 늘 수 있습니다.
-- 지름길 같은 경로 개인화와 AI·RAG는 아직 설계 전이고, 시작하면 테이블이 늘어납니다.
-- 외부 교통 API 응답은 약관상 오래 저장할 수 없어 테이블을 두지 않는 설계입니다.
+- 11월 15일 범위에서는 TMAP 응답을 24시간 안에 지우는 임시 테이블 1개와 정비소 확인 답을 저장할 값 1개가 늘어납니다.
+- 공통 신원에 기기 종류가 생기면 `proposal_response`에 nullable 컬럼이 하나 늘 수 있습니다.
+- 지름길은 위치 궤적 테이블이, RAG는 문서와 벡터 테이블이 늘어납니다.
+- 외부 교통 API 응답은 약관상 임시로만 두고 근거나 학습 자료로 쌓지 않습니다.
 
-변경이 생기면 기존 테이블을 다시 만들지 않고 migration을 추가합니다.
+위 변경은 모두 새 테이블이나 허용값 추가입니다. 기존 테이블의 PK, FK, relation을 바꾸거나 NOT NULL 컬럼을 더하지 않으며, migration을 추가하는 방식으로 적용합니다.
