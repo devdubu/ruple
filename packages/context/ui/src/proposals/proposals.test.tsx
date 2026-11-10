@@ -1,0 +1,258 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ApiClientsProvider, AppQueryProvider, createApiClient } from '@ruple/platform-client';
+import { DeviceProvider, ThemeProvider } from '@ruple/presentation';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { contextFeature } from '../index';
+
+afterEach(cleanup);
+
+const common = {
+  version: 1, status: 'proposed', includesSynthetic: true, dataMode: 'test',
+  explanation: { text: '근거 문장', source: 'template' },
+};
+const place = (name: string) => ({ placeId: 'p', name, registeredCategory: null, category: null });
+const timed = {
+  ...common, proposalId: '10000000-0000-4000-8000-000000000001', routineKind: 'commute', mode: 'timed', place: place('회사'),
+  condition: { weekdays: [1, 2, 3, 4, 5], departureLocalTime: '08:05', timeZone: 'Asia/Seoul' }, basis: { confidence: 'frequent', observedDays: 16, matchedDays: 15 },
+};
+const confirm = { ...timed, proposalId: '10000000-0000-4000-8000-000000000002', mode: 'confirm',
+  condition: { ...timed.condition, departureLocalTime: null }, basis: { confidence: null } };
+const ask = {
+  ...common, proposalId: '10000000-0000-4000-8000-000000000003', routineKind: 'accumulation', mode: 'ask', place: place('마트'),
+  condition: { intervalDays: null, nextDueAt: null, choicesDays: [14, 30, 90], timeZone: 'Asia/Seoul' }, basis: { visitCount: 1 },
+};
+const maintenance = {
+  ...common, proposalId: '10000000-0000-4000-8000-000000000004', routineKind: 'maintenance', mode: 'propose', place: place('정비소'),
+  condition: { item: 'engine_oil', nextDueAt: '2027-05-09T00:00:00.000Z', baselineOdometerKm: null },
+};
+
+type Answer = () => Response;
+function setup(proposals: unknown[], answers: Answer[] = [], places: unknown[] = []) {
+  const posts: { url: string; body: Record<string, unknown> }[] = [];
+  const fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      posts.push({ url: String(url), body: init.body ? JSON.parse(init.body as string) : {} });
+      return (answers.shift() ?? (() => Response.json({ response: 'approved', approval: { state: 'pending' } })))();
+    }
+    if (String(url).includes('/place-checks')) return Response.json({ asOf: 'now', dataMode: 'test', checks: [] });
+    if (String(url).includes('/commute-briefing')) return Response.json({ asOf: 'now', dataMode: 'test', surface: 'phone', missingPlaces: ['home'], trip: null, vehicle: [] });
+    return String(url).includes('/context/places') ? Response.json({ places }) : Response.json({ proposals });
+  }) as unknown as typeof globalThis.fetch;
+  const client = createApiClient({ baseUrl: '/services/context', fetch });
+  const clients = { context: client, automation: client, interaction: client, ai: client };
+  const Page = contextFeature.Component;
+  const HomeEntry = contextFeature.homeCards![0].Component;
+  const wrap = (ui: React.ReactNode) => render(<AppQueryProvider scope="test"><ApiClientsProvider clients={clients}><ThemeProvider>{ui}</ThemeProvider></ApiClientsProvider></AppQueryProvider>);
+  return { posts, fetch, renderPage: () => wrap(<Page />), renderHome: () => wrap(<HomeEntry />),
+    renderCar: () => wrap(<DeviceProvider device="car"><Page /></DeviceProvider>) };
+}
+
+describe('proposal cards', () => {
+  it('shows what is proposed, why, and that it comes from test data', async () => {
+    setup([timed]).renderPage();
+    expect(await screen.findByText('회사 출근')).toBeVisible();
+    expect(screen.getByText('평일 08:05 출발')).toBeVisible();
+    expect(screen.getByText('근거 문장')).toBeVisible();
+    expect(screen.getByText('시험 자료')).toBeVisible();
+    expect(screen.getByText('자주 있는 일')).toBeVisible();
+  });
+
+  it('says that an approval was recorded, not that the routine exists', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([timed]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '승인' }));
+    await screen.findByText('승인을 기록했어요. 루틴 반영은 진행 중이에요.');
+    expect(posts[0].url).toContain(`/api/v1/context/proposals/${timed.proposalId}/responses`);
+    expect(posts[0].body).toMatchObject({ version: 1, response: 'approved' });
+    expect(posts[0].body.commandId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(posts[0].body).not.toHaveProperty('modification');
+  });
+
+  it('sends only what the user changed', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([timed]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '고치기' }));
+    fireEvent.change(screen.getByLabelText('출발 시각'), { target: { value: '08:30' } });
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ response: 'approved_modified', modification: { departureLocalTime: '08:30' } });
+    expect(posts[0].body.modification).not.toHaveProperty('weekdays');
+  });
+
+  it('does not send a change that changes nothing', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([timed]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '고치기' }));
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    expect(await screen.findByText('바뀐 내용이 없어요.')).toBeVisible();
+    expect(posts).toHaveLength(0);
+  });
+
+  it('asks for a departure time before a confirm card can be approved', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([confirm]);
+    renderPage();
+    await screen.findByText('평일 출발 시각 미정');
+    expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    expect(await screen.findByText('출발 시각을 입력해 주세요.')).toBeVisible();
+    expect(posts).toHaveLength(0);
+  });
+
+  it('lets an ask card answer with one of the offered intervals', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([ask]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '4주' }));
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ response: 'approved_modified', modification: { intervalDays: 30 } });
+  });
+
+  it('rejects an interval outside the allowed range', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([ask]);
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('방문 간격(일)'), { target: { value: '3' } });
+    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    expect(await screen.findByText('14일에서 365일 사이로 입력해 주세요.')).toBeVisible();
+    expect(posts).toHaveLength(0);
+  });
+
+  it('offers no editing on a maintenance card', async () => {
+    setup([maintenance]).renderPage();
+    await screen.findByText('엔진오일 교체 챙기기');
+    expect(screen.getByText('공식 기준')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '고치기' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a commute read from trips', timed, '자주 있는 일', /^추정: 이동한/],
+    ['a commute with no usable time', confirm, '확인 필요', /^미확인: 기록만으로는/],
+    ['a place visited too rarely', ask, '확인 필요', /^미확인: 방문 기록이 적어/],
+    ['maintenance without the odometer', maintenance, '공식 기준', /^확인: 교체 사실은.*기간으로만/],
+  ])('tells estimated from unknown on %s', async (_name, proposal, badge, note) => {
+    setup([proposal]).renderPage();
+    expect(await screen.findByText(badge)).toBeVisible();
+    expect(screen.getByText(note)).toBeVisible();
+  });
+
+  it('shows an adjustment as a change from what is approved, and keeping it as it is', async () => {
+    const adjustment = { reason: 'drift', from: { departure: '08:05' }, observed: 7, baseProposalId: 'b' };
+    const { posts, renderPage } = setup([{ ...timed, mode: 'adjust', adjustment, condition: { ...timed.condition, departureLocalTime: '07:40' } }]);
+    renderPage();
+    expect(await screen.findByText('출발 08:05 → 07:40')).toBeVisible();
+    expect(screen.getByText('조정 제안')).toBeVisible();
+    expect(screen.getByText(/지금 루틴은 그대로예요/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: '그대로 둘게요' }));
+    await waitFor(() => expect(posts[0]?.body).toMatchObject({ response: 'rejected' }));
+  });
+
+  it('asks for a change when the reason is repeated skips', async () => {
+    const adjustment = { reason: 'repeated_skips', from: { departure: '08:05' }, observed: 3, baseProposalId: 'b' };
+    setup([{ ...timed, mode: 'adjust', adjustment }]).renderPage();
+    expect(await screen.findByLabelText('출발 시각')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument();
+  });
+
+  it('offers to make a routine without waiting for a proposal', async () => {
+    setup([]).renderPage();
+    expect(await screen.findByRole('link', { name: '제안을 기다리지 않고 루틴 직접 만들기' })).toHaveAttribute('href', '#/routines');
+  });
+
+  it('reuses the command key after no answer and takes a new one after a server answer', async () => {
+    const user = userEvent.setup();
+    const conflict = () => Response.json({ error: { code: 'CONFLICT', message: 'x', requestId: 'r-1' } }, { status: 409 });
+    const { posts, renderPage } = setup([timed], [() => { throw new TypeError('offline'); }, conflict]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '승인' }));
+    expect(await screen.findByText('네트워크 연결을 확인해주세요.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '승인' }));
+    expect(await screen.findByText('정보가 변경됐어요. 최신 내용을 확인해주세요.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '승인' }));
+    await waitFor(() => expect(posts).toHaveLength(3));
+    expect(posts[1].body.commandId).toBe(posts[0].body.commandId);
+    expect(posts[2].body.commandId).not.toBe(posts[1].body.commandId);
+  });
+
+  it('tells an empty result apart from a failure', async () => {
+    setup([]).renderPage();
+    expect(await screen.findByText('지금은 제안이 없어요')).toBeVisible();
+  });
+});
+
+describe('car screen', () => {
+  it('shows one decision at a time', async () => {
+    setup([timed, ask]).renderCar();
+    await screen.findByText('회사 출근');
+    expect(screen.queryByText('마트 챙기기')).not.toBeInTheDocument();
+  });
+});
+
+describe('learned places', () => {
+  const place = { placeId: '20000000-0000-4000-8000-000000000001', name: '세차장', address: null, source: 'intended', learningExcluded: false,
+    visitCount: 4, lastVisitAt: '2026-08-01T05:10:00.000Z', holds: [] };
+  const held = { ...place, holds: [{ proposalId: ask.proposalId, routineKind: 'accumulation', reason: 'rejected_twice', until: null }] };
+
+  it('shows what was learned', async () => {
+    setup([], [], [place]).renderPage();
+    expect(await screen.findByText('세차장')).toBeVisible();
+    expect(screen.getByText('방문 4회 · 마지막 8월 1일')).toBeVisible();
+  });
+
+  it('excludes a place from learning', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([], [() => Response.json({ placeId: place.placeId, learningExcluded: true })], [place]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '학습에서 빼기' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ body: { excluded: true } });
+    expect(posts[0].url).toContain(`/places/${place.placeId}/learning`);
+  });
+
+  it('asks before deleting and sends nothing when cancelled', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([], [() => Response.json({ placeId: place.placeId, forgotten: true })], [place]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '삭제' }));
+    await user.click(await screen.findByRole('button', { name: '취소' }));
+    expect(posts).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: '삭제' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].url).toContain(`/places/${place.placeId}/forget`);
+  });
+
+  it('lets the user lift a hold', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([], [() => Response.json({ proposalId: ask.proposalId, released: true })], [held]);
+    renderPage();
+    expect(await screen.findByText('두 번 거절해서 제안하지 않아요')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '다시 제안 받기' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].url).toContain(`/proposals/${ask.proposalId}/release`);
+  });
+});
+
+describe('home card', () => {
+  it('shows how many proposals wait and the first one', async () => {
+    setup([timed, ask]).renderHome();
+    expect(await screen.findByText('2건')).toBeVisible();
+    expect(screen.getByText('회사 출근')).toBeVisible();
+  });
+
+  it('says so when proposals cannot be read', async () => {
+    const client = createApiClient({ baseUrl: '/services/context', fetch: (async () => { throw new TypeError('offline'); }) as never });
+    const HomeEntry = contextFeature.homeCards![0].Component;
+    render(<AppQueryProvider scope="fail"><ApiClientsProvider clients={{ context: client, automation: client, interaction: client, ai: client }}>
+      <HomeEntry /></ApiClientsProvider></AppQueryProvider>);
+    expect(await screen.findByText('확인 실패')).toBeVisible();
+  });
+});

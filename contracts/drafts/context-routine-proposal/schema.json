@@ -1,0 +1,710 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:context-routine-proposal:0.2.0",
+  "title": "DRAFT context-routine-proposal",
+  "description": "트랙 A(context-api)가 만든 루틴 후보의 조회 응답. 출근(commute), 장주기 방문(accumulation), 정비(maintenance) 후보를 다룬다. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/proposalList"
+    },
+    {
+      "$ref": "#/$defs/proposal"
+    }
+  ],
+  "$defs": {
+    "utcTime": {
+      "type": "string",
+      "description": "UTC로 정규화한 RFC 3339 시각",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "localTime": {
+      "type": "string",
+      "description": "timeZone 기준 현지 시각 HH:MM",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "intervalDays": {
+      "description": "방문 간격(일). 14~365",
+      "type": "integer",
+      "minimum": 14,
+      "maximum": 365
+    },
+    "status": {
+      "enum": [
+        "proposed",
+        "approved",
+        "rejected",
+        "superseded",
+        "withdrawn"
+      ]
+    },
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "placeId",
+        "name",
+        "registeredCategory",
+        "category"
+      ],
+      "properties": {
+        "placeId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "registeredCategory": {
+          "description": "즐겨찾기에 등록된 분류. 등록 없이 관측으로 찾은 장소면 null",
+          "enum": [
+            "HOME",
+            "OFFICE",
+            "EV_CHARGING_STATION",
+            "DEFAULT",
+            null
+          ]
+        },
+        "category": {
+          "description": "장소 분류(사용자가 고친 값이 우선). 분류 전이면 null",
+          "enum": [
+            "home",
+            "office",
+            "maintenance",
+            "fuel_charge",
+            "mart",
+            "school",
+            "family",
+            "medical",
+            "religious",
+            "other",
+            null
+          ]
+        }
+      }
+    },
+    "explanation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "source"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "source": {
+          "description": "template: 규칙 문장, ai: 모델이 만든 문장(조건부 확장)",
+          "enum": [
+            "template",
+            "ai"
+          ]
+        }
+      }
+    },
+    "evidenceCount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primary",
+        "supporting"
+      ],
+      "properties": {
+        "primary": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "supporting": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "proposalList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposals"
+      ],
+      "properties": {
+        "proposals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/proposal"
+          }
+        }
+      }
+    },
+    "proposal": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/commuteProposal"
+        },
+        {
+          "$ref": "#/$defs/accumulationProposal"
+        },
+        {
+          "$ref": "#/$defs/maintenanceProposal"
+        }
+      ]
+    },
+    "commuteProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposalId",
+        "version",
+        "routineKind",
+        "mode",
+        "status",
+        "place",
+        "condition",
+        "checkItems",
+        "basis",
+        "explanation",
+        "includesSynthetic",
+        "dataMode",
+        "createdAt"
+      ],
+      "properties": {
+        "proposalId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "routineKind": {
+          "const": "commute"
+        },
+        "mode": {
+          "description": "timed: 관측으로 추정한 출발 시각을 포함한 제안. confirm: 등록 정보만 있거나 시각이 일정하지 않아 사용자가 시각을 정해야 하는 제안",
+          "enum": [
+            "timed",
+            "confirm",
+            "adjust"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "place": {
+          "$ref": "#/$defs/place"
+        },
+        "condition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "weekdays",
+            "departureLocalTime",
+            "timeZone"
+          ],
+          "properties": {
+            "weekdays": {
+              "description": "ISO 요일(1=월 … 7=일)",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              }
+            },
+            "departureLocalTime": {
+              "description": "추정 출발 시각. mode가 confirm이면 null",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/localTime"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "timeZone": {
+              "const": "Asia/Seoul"
+            }
+          }
+        },
+        "checkItems": {
+          "description": "사용자가 승인 전에 확인하거나 정할 항목",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "departure_time",
+              "weekdays"
+            ]
+          }
+        },
+        "basis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "registered",
+            "observedDays",
+            "matchedDays",
+            "windowStart",
+            "windowEnd",
+            "confidence",
+            "evidenceCount"
+          ],
+          "properties": {
+            "registered": {
+              "description": "즐겨찾기 등록 정보를 근거로 썼는지",
+              "type": "boolean"
+            },
+            "observedDays": {
+              "description": "분석 구간에서 이 장소로 출근한 것으로 본 평일 수",
+              "type": "integer",
+              "minimum": 0
+            },
+            "matchedDays": {
+              "description": "출발 시각이 중앙값 ±30분 안에 든 날 수",
+              "type": "integer",
+              "minimum": 0
+            },
+            "windowStart": {
+              "$ref": "#/$defs/utcTime"
+            },
+            "windowEnd": {
+              "$ref": "#/$defs/utcTime"
+            },
+            "confidence": {
+              "description": "frequent: 맞은 날 8일 이상, sometimes: 5~7일. 그 밖이나 confirm이면 null",
+              "enum": [
+                "frequent",
+                "sometimes",
+                null
+              ]
+            },
+            "evidenceCount": {
+              "$ref": "#/$defs/evidenceCount"
+            }
+          }
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation"
+        },
+        "includesSynthetic": {
+          "description": "합성 이력을 하나라도 근거로 썼는지. true면 화면에 합성 이력 포함을 밝힘",
+          "type": "boolean"
+        },
+        "dataMode": {
+          "enum": [
+            "test",
+            "real"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "adjustment": {
+          "$ref": "#/$defs/adjustment"
+        }
+      }
+    },
+    "accumulationProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposalId",
+        "version",
+        "routineKind",
+        "mode",
+        "status",
+        "place",
+        "condition",
+        "checkItems",
+        "basis",
+        "explanation",
+        "includesSynthetic",
+        "dataMode",
+        "createdAt"
+      ],
+      "properties": {
+        "proposalId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "routineKind": {
+          "description": "장주기 방문 루틴(몇 주~몇 달 간격으로 가는 곳)",
+          "const": "accumulation"
+        },
+        "mode": {
+          "description": "ask: 간격을 묻는 카드(기록 간격이 있으면 기본값으로 채움). propose: 내 기록 간격으로 챙길지 묻는 제안",
+          "enum": [
+            "ask",
+            "propose",
+            "adjust"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "place": {
+          "$ref": "#/$defs/place"
+        },
+        "condition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "intervalDays",
+            "thresholdSource",
+            "lastVisitAt",
+            "nextDueAt",
+            "choicesDays",
+            "timeZone"
+          ],
+          "properties": {
+            "intervalDays": {
+              "description": "기록 간격(일). 등록 장소의 묻기 카드처럼 기록이 모자라면 null",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/intervalDays"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "thresholdSource": {
+              "description": "history: 내 기록(방문 4회 이상). ask 카드는 null",
+              "enum": [
+                "history",
+                null
+              ]
+            },
+            "lastVisitAt": {
+              "$ref": "#/$defs/utcTime"
+            },
+            "nextDueAt": {
+              "description": "마지막 방문 + 간격. ask 카드는 null",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/utcTime"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "choicesDays": {
+              "description": "ask 카드의 간격 선택지(일). propose 카드는 null",
+              "oneOf": [
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/intervalDays"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "timeZone": {
+              "const": "Asia/Seoul"
+            }
+          }
+        },
+        "checkItems": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "interval_days"
+            ]
+          }
+        },
+        "basis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "registered",
+            "visitCount",
+            "intervalsDays",
+            "windowStart",
+            "windowEnd",
+            "evidenceCount"
+          ],
+          "properties": {
+            "registered": {
+              "description": "즐겨찾기 등록 장소인지",
+              "type": "boolean"
+            },
+            "visitCount": {
+              "description": "방문 수(3일 안 연속 방문은 한 번)",
+              "type": "integer",
+              "minimum": 1
+            },
+            "intervalsDays": {
+              "description": "방문 사이 간격(일), 오래된 것부터",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "windowStart": {
+              "$ref": "#/$defs/utcTime"
+            },
+            "windowEnd": {
+              "$ref": "#/$defs/utcTime"
+            },
+            "evidenceCount": {
+              "$ref": "#/$defs/evidenceCount"
+            }
+          }
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation"
+        },
+        "includesSynthetic": {
+          "description": "합성 이력을 하나라도 근거로 썼는지. true면 화면에 합성 이력 포함을 밝힘",
+          "type": "boolean"
+        },
+        "dataMode": {
+          "enum": [
+            "test",
+            "real"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "adjustment": {
+          "$ref": "#/$defs/adjustment"
+        }
+      }
+    },
+    "maintenanceProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposalId",
+        "version",
+        "routineKind",
+        "mode",
+        "status",
+        "place",
+        "condition",
+        "checkItems",
+        "basis",
+        "explanation",
+        "includesSynthetic",
+        "dataMode",
+        "createdAt"
+      ],
+      "properties": {
+        "proposalId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "routineKind": {
+          "description": "정비 루틴. 1차는 엔진오일만",
+          "const": "maintenance"
+        },
+        "mode": {
+          "description": "propose: 공식 기준으로 다음 시기를 챙길지 묻는 제안",
+          "const": "propose"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "place": {
+          "$ref": "#/$defs/place"
+        },
+        "condition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "item",
+            "baselineAt",
+            "baselineOdometerKm",
+            "kmSinceBaseline",
+            "thresholdKm",
+            "thresholdMonths",
+            "thresholdSource",
+            "source",
+            "nextDueAt",
+            "dueBy",
+            "timeZone"
+          ],
+          "properties": {
+            "item": {
+              "const": "engine_oil"
+            },
+            "baselineAt": {
+              "description": "지난 정비 방문 시각",
+              "$ref": "#/$defs/utcTime"
+            },
+            "baselineOdometerKm": {
+              "description": "그때 누적 주행거리(km). 기록이 없으면 null",
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "kmSinceBaseline": {
+              "description": "그 뒤 달린 거리(km). 주행거리 기록이 없으면 null",
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "thresholdKm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "thresholdMonths": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "thresholdSource": {
+              "const": "official"
+            },
+            "source": {
+              "description": "공식 기준의 출처 문구",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "nextDueAt": {
+              "description": "km와 개월 가운데 먼저 오는 시점. km는 최근 28일 하루 평균 주행거리로 환산",
+              "$ref": "#/$defs/utcTime"
+            },
+            "dueBy": {
+              "description": "nextDueAt을 정한 쪽",
+              "enum": [
+                "months",
+                "km"
+              ]
+            },
+            "timeZone": {
+              "const": "Asia/Seoul"
+            }
+          }
+        },
+        "checkItems": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "threshold"
+            ]
+          }
+        },
+        "basis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "answeredItem",
+            "windowStart",
+            "windowEnd",
+            "evidenceCount"
+          ],
+          "properties": {
+            "answeredItem": {
+              "description": "사용자가 답한 정비 항목. 정비소 방문만으로 항목을 단정하지 않음",
+              "const": "engine_oil"
+            },
+            "windowStart": {
+              "$ref": "#/$defs/utcTime"
+            },
+            "windowEnd": {
+              "$ref": "#/$defs/utcTime"
+            },
+            "evidenceCount": {
+              "$ref": "#/$defs/evidenceCount"
+            }
+          }
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation"
+        },
+        "includesSynthetic": {
+          "description": "합성 이력을 하나라도 근거로 썼는지. true면 화면에 합성 이력 포함을 밝힘",
+          "type": "boolean"
+        },
+        "dataMode": {
+          "enum": [
+            "test",
+            "real"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/utcTime"
+        }
+      }
+    },
+    "adjustment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "baseProposalId",
+        "from",
+        "observed"
+      ],
+      "description": "승인된 루틴을 바꾸자는 제안일 때만 있다. drift 실제 행동과 달라짐, repeated_skips 반복 건너뜀, repeated_snoozes 반복 미룸",
+      "properties": {
+        "reason": {
+          "enum": [
+            "drift",
+            "repeated_skips",
+            "repeated_snoozes"
+          ]
+        },
+        "baseProposalId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "from": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "departure": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "intervalDays": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "observed": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

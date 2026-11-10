@@ -1,0 +1,169 @@
+{
+  "console_inputs_by_cycle": {
+    "1": "초기 상태",
+    "2": "문 잠금 true, 운전석 창문 40%",
+    "3": "운전석 창문 100%",
+    "4": "공조 전원 true",
+    "5": "문 잠금 false, 창문 0%, 공조 전원 false"
+  },
+  "targets": [
+    {
+      "target": "door_lock_driver",
+      "method": "Door.getDoorLockState",
+      "area_used": "DoorArea(ROW_1_LEFT, ROW_1_RIGHT, ROW_2_LEFT, ROW_2_RIGHT)",
+      "capability": "READ_WRITE",
+      "supported_areas_or_bounds": [
+        "[HOOD]",
+        "[ROW_1_LEFT, ROW_1_RIGHT, ROW_2_LEFT, ROW_2_RIGHT]"
+      ],
+      "reads": [
+        {
+          "cycle": 1,
+          "value": false,
+          "value_type": "Boolean"
+        },
+        {
+          "cycle": 2,
+          "value": true,
+          "value_type": "Boolean"
+        },
+        {
+          "cycle": 3,
+          "value": true,
+          "value_type": "Boolean"
+        },
+        {
+          "cycle": 4,
+          "value": true,
+          "value_type": "Boolean"
+        },
+        {
+          "cycle": 5,
+          "value": false,
+          "value_type": "Boolean"
+        }
+      ],
+      "changes": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "target": "window_position_driver",
+      "method": "Window.getCurrentWindowPosition",
+      "area_used": "WindowArea(ROW_1_LEFT)",
+      "capability": "READ_WRITE",
+      "supported_areas_or_bounds": {
+        "[ROW_1_LEFT]": "AreaBounds(minValue=0, maxValue=10)",
+        "[ROW_1_RIGHT]": "AreaBounds(minValue=0, maxValue=10)",
+        "[ROW_2_LEFT]": "AreaBounds(minValue=0, maxValue=10)",
+        "[ROW_2_RIGHT]": "AreaBounds(minValue=0, maxValue=10)"
+      },
+      "reads": [
+        {
+          "cycle": 1,
+          "value": 0,
+          "value_type": "Integer"
+        },
+        {
+          "cycle": 2,
+          "value": 4,
+          "value_type": "Integer"
+        },
+        {
+          "cycle": 3,
+          "value": 10,
+          "value_type": "Integer"
+        },
+        {
+          "cycle": 4,
+          "value": 10,
+          "value_type": "Integer"
+        },
+        {
+          "cycle": 5,
+          "value": 0,
+          "value_type": "Integer"
+        }
+      ],
+      "changes": []
+    },
+    {
+      "target": "hvac_power_driver",
+      "method": "HVAC.getHvacPowerState",
+      "area_used": "SeatArea(ROW_1_LEFT, ROW_1_RIGHT, ROW_2_LEFT, ROW_2_CENTER, ROW_2_RIGHT)",
+      "capability": "READ_WRITE",
+      "supported_areas_or_bounds": [
+        "[ROW_1_LEFT, ROW_1_RIGHT, ROW_2_LEFT, ROW_2_CENTER, ROW_2_RIGHT]"
+      ],
+      "reads": [
+        {
+          "cycle": 1,
+          "value": false,
+          "value_type": "Boolean"
+        },
+        {
+          "cycle": 2,
+          "value": false,
+          "value_type": "Boolean"
+        },
+        {
+          "cycle": 3,
+          "value": false,
+          "value_type": "Boolean"
+        },
+        {
+          "cycle": 4,
+          "value": true,
+          "value_type": "Boolean"
+        },
+        {
+          "cycle": 5,
+          "value": false,
+          "value_type": "Boolean"
+        }
+      ],
+      "changes": []
+    },
+    {
+      "target": "hvac_temperature_current_driver",
+      "method": "HVAC.getHvacTemperatureCurrent",
+      "area_used": "SeatArea(ROW_1_LEFT)",
+      "capability": "READ",
+      "supported_areas_or_bounds": [
+        "[ROW_1_LEFT]",
+        "[ROW_1_RIGHT]",
+        "[ROW_1_LEFT, ROW_1_RIGHT, ROW_2_LEFT, ROW_2_CENTER, ROW_2_RIGHT]"
+      ],
+      "reads": [
+        {
+          "cycle": 1,
+          "value": 19.1,
+          "value_type": "Float"
+        },
+        {
+          "cycle": 2,
+          "value": 19.1,
+          "value_type": "Float"
+        },
+        {
+          "cycle": 3,
+          "value": 19.1,
+          "value_type": "Float"
+        },
+        {
+          "cycle": 4,
+          "value": 19.1,
+          "value_type": "Float"
+        },
+        {
+          "cycle": 5,
+          "value": 19.1,
+          "value_type": "Float"
+        }
+      ],
+      "changes": []
+    }
+  ]
+}

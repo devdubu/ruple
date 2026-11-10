@@ -29,13 +29,17 @@ import ai.pleos.playground.navi.constants.RouteOption;
 import ai.pleos.playground.navi.data.CurrentLocationInfo;
 import ai.pleos.playground.navi.data.DestinationArrivedInfo;
 import ai.pleos.playground.navi.data.DestinationInfo;
+import ai.pleos.playground.navi.data.DrivingInfo;
 import ai.pleos.playground.navi.data.NavigationScreenRequest;
 import ai.pleos.playground.navi.data.RouteInfo;
 import ai.pleos.playground.navi.data.RouteStartInfo;
 import ai.pleos.playground.navi.data.RouteStateInfo;
+import ai.pleos.playground.navi.data.TripInfo;
+import ai.pleos.playground.navi.data.TripRequest;
 import ai.pleos.playground.navi.helper.NaviHelper;
 import ai.pleos.playground.navi.helper.listener.NaviHelperEventListener;
 import kotlin.Unit;
+import kotlinx.serialization.json.Json;
 
 /** Development-only, operator-triggered navigation probe. No auto route on launch. */
 public final class NavigationProbeActivity extends Activity {
@@ -75,6 +79,14 @@ public final class NavigationProbeActivity extends Activity {
         }
         @Override public void onDestinationChanged() {
             post("destination_changed", fields());
+        }
+        @Override public void onBookMarkChanged() { post("bookmark_changed", fields()); }
+        // navi-data classes are @Serializable; this is the same JSON form the SDK exchanges.
+        @Override public void onTripInfo(TripInfo value) {
+            post("trip_info", fields("serialized_json", Json.Default.encodeToString(TripInfo.Companion.serializer(), value)));
+        }
+        @Override public void onDrivingInfo(DrivingInfo value) {
+            post("driving_info", fields("serialized_json", Json.Default.encodeToString(DrivingInfo.Companion.serializer(), value)));
         }
         @Override public void onRouteCancelled() {
             main.post(() -> {
@@ -177,6 +189,27 @@ public final class NavigationProbeActivity extends Activity {
                 return Unit.INSTANCE;
             }, e -> { post("connection_failed", failure(e)); return Unit.INSTANCE; });
         } catch (Exception e) { record("initialization_exception", failure(e)); }
+    }
+
+    /** Collector commands for the same operator actions: {@code --es command context|route|cancel|finish}. */
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        String command = intent.getStringExtra("command");
+        record("operator_command", fields("command", command));
+        if (!emulator || !connected || destroyed) return;
+        if ("context".equals(command)) queryContext();
+        else if ("route".equals(command)) requestTestRoute();
+        else if ("cancel".equals(command)) cancelTestRoute();
+        else if ("trip".equals(command)) {
+            TripRequest request = new TripRequest(37.48544722, 127.03636666, "36khp37hh8gqcm5nqhe5", "42dot", null);
+            record("operator_trip_selected", fields("request_json",
+                    Json.Default.encodeToString(TripRequest.Companion.serializer(), request)));
+            invoke("requestTrip", () -> helper.requestTrip(request));
+        }
+        else if ("finish".equals(command)) {
+            record("navigation_observation_finished", fields());
+            finish();
+        }
     }
 
     private void addButton(LinearLayout row, String text, String description, Runnable action) {

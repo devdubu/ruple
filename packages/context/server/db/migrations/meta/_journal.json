@@ -8,6 +8,48 @@
       "when": 1793242727026,
       "tag": "0000_development_probe",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793867598011,
+      "tag": "0001_track_a_core_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794215630065,
+      "tag": "0002_routine_reactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794230060431,
+      "tag": "0003_proposal_released",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794317850556,
+      "tag": "0004_external_api_call",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794330730678,
+      "tag": "0005_routine_adjustment",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794332138253,
+      "tag": "0006_adjust_any_routine",
+      "breakpoints": true
     }
   ]
 }

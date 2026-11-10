@@ -1,0 +1,110 @@
+[
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617612866,
+    "receipt_minus_timestamp_ms": 11
+  },
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617613874,
+    "receipt_minus_timestamp_ms": 1
+  },
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617614878,
+    "receipt_minus_timestamp_ms": 1
+  },
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617615888,
+    "receipt_minus_timestamp_ms": 1
+  },
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617616893,
+    "receipt_minus_timestamp_ms": 2
+  },
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617617894,
+    "receipt_minus_timestamp_ms": 2
+  },
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617618902,
+    "receipt_minus_timestamp_ms": 2
+  },
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617619912,
+    "receipt_minus_timestamp_ms": 2
+  },
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617620918,
+    "receipt_minus_timestamp_ms": 2
+  },
+  {
+    "latitude": 37.557498333333335,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617621926,
+    "receipt_minus_timestamp_ms": 1
+  },
+  {
+    "latitude": 37.558398333333336,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617622930,
+    "receipt_minus_timestamp_ms": 2
+  },
+  {
+    "latitude": 37.5593,
+    "longitude": 126.97799833333333,
+    "altitude": 0,
+    "heading": 0,
+    "confidence": 5,
+    "timestampMillis": 1793617623931,
+    "receipt_minus_timestamp_ms": 1
+  }
+]

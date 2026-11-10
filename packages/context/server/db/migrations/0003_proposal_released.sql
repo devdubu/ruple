@@ -1,0 +1,2 @@
+ALTER TABLE "app"."user_feedback" DROP CONSTRAINT "user_feedback_feedback_kind_check";--> statement-breakpoint
+ALTER TABLE "app"."user_feedback" ADD CONSTRAINT "user_feedback_feedback_kind_check" CHECK ("feedback_kind" IN ('viewed', 'completed', 'visit_confirmed', 'resolved_observed', 'proposal_released', 'routine_deleted', 'routine_disabled', 'routine_enabled', 'execution_skipped', 'alert_snoozed', 'execution_succeeded', 'execution_failed', 'execution_unconfirmed', 'execution_expired'));

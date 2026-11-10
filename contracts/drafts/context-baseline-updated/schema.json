@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:context-baseline-updated:0.1.0",
+  "title": "DRAFT context-baseline-updated",
+  "description": "트랙 A(context)가 승인된 장주기·정비 루틴의 기준점을 새로 잡았을 때 트랙 B(automation)에 보내는 사건. 트랙 A의 outbox에서 B의 REST API로 전달한다.",
+  "$ref": "#/$defs/baselineUpdated",
+  "$defs": {
+    "utcTime": {
+      "type": "string",
+      "description": "UTC로 정규화한 RFC 3339 시각",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "baselineUpdated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "commandRef",
+        "updatedAt",
+        "userId",
+        "dataMode",
+        "routineRef",
+        "routineVersion",
+        "item",
+        "placeId",
+        "baselineAt",
+        "baselineOdometerKm",
+        "thresholdDays",
+        "thresholdKm",
+        "thresholdSource",
+        "nextDueAt",
+        "reason"
+      ],
+      "properties": {
+        "schema": {
+          "description": "본문 형식 이름. 검토 중에는 초안 표시를 붙임",
+          "const": "ruple.context.baseline-updated/0.1-draft"
+        },
+        "commandRef": {
+          "description": "중복 방지 키. 같은 기준점의 같은 방문이면 같은 값. 다시 보낸 사건도 같은 값",
+          "type": "string",
+          "pattern": "^baseline:[0-9a-f-]{36}:[0-9a-f-]{36}$"
+        },
+        "updatedAt": {
+          "description": "트랙 A가 기준점을 바꾼 시각(서버 주입 시계)",
+          "$ref": "#/$defs/utcTime"
+        },
+        "userId": {
+          "description": "서버가 확인한 사용자(platform-http principal.userId). 🚧 공통 ID 형식 미정",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "dataMode": {
+          "enum": [
+            "test",
+            "real"
+          ]
+        },
+        "routineRef": {
+          "description": "트랙 B가 등록 결과로 준 루틴 ID",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "routineVersion": {
+          "description": "트랙 B가 등록 결과로 준 루틴 판",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "item": {
+          "description": "visit: 방문 간격 루틴, engine_oil·tire·other: 정비 항목. 1차는 visit·engine_oil",
+          "enum": [
+            "visit",
+            "engine_oil",
+            "tire",
+            "other"
+          ]
+        },
+        "placeId": {
+          "description": "트랙 A의 장소 ID. 승인 요청 때 보낸 장소 사본과 같은 값",
+          "$ref": "#/$defs/uuid"
+        },
+        "baselineAt": {
+          "description": "새 기준 방문의 도착 시각. 트랙 B의 \"마지막 방문\"으로 그대로 씀",
+          "$ref": "#/$defs/utcTime"
+        },
+        "baselineOdometerKm": {
+          "description": "그때 누적 주행거리(km). 방문형이거나 기록이 없으면 null",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "thresholdDays": {
+          "description": "기간 임계값(일)",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "thresholdKm": {
+          "description": "거리 임계값(km). 방문형은 null",
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "thresholdSource": {
+          "description": "official: 공식 기준, user: 사용자가 정한 간격, history: 사용자의 방문 기록",
+          "enum": [
+            "official",
+            "user",
+            "history"
+          ]
+        },
+        "nextDueAt": {
+          "description": "다음 예상 시점. 트랙 B는 이 값을 그대로 쓰고 다시 계산하지 않음. 계산할 수 없으면 null",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/utcTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "description": "바뀐 이유. 1차는 새 방문뿐",
+          "const": "new_visit"
+        }
+      },
+      "anyOf": [
+        {
+          "properties": {
+            "thresholdDays": {
+              "type": "integer"
+            }
+          }
+        },
+        {
+          "properties": {
+            "thresholdKm": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

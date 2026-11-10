@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:context-place-check:0.1.0",
+  "title": "DRAFT context-place-check",
+  "description": "최근 방문한 곳이 정비소인지, 무엇을 정비했는지 사용자에게 묻고 답을 받는다. 앱 화면이 사용자 신원으로 트랙 A에 묻는다. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
+  "$ref": "#/$defs/placeChecks",
+  "$defs": {
+    "utcTime": {
+      "type": "string",
+      "description": "UTC로 정규화한 RFC 3339 시각",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "item": { "description": "엔진오일, 타이어, 그 외, 모름", "enum": ["engine_oil", "tire", "other", "unknown"] },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "name", "businessCategory", "distanceM", "fetchedAt"],
+      "properties": {
+        "provider": { "const": "tmap" },
+        "name": { "type": "string", "minLength": 1 },
+        "businessCategory": { "type": "string", "minLength": 1 },
+        "distanceM": { "type": "integer", "minimum": 0 },
+        "fetchedAt": { "$ref": "#/$defs/utcTime" }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["placeId", "placeName", "visitId", "arrivedAt", "question", "match"],
+      "properties": {
+        "placeId": { "$ref": "#/$defs/uuid" },
+        "placeName": { "type": "string", "minLength": 1 },
+        "visitId": { "$ref": "#/$defs/uuid" },
+        "arrivedAt": { "$ref": "#/$defs/utcTime" },
+        "question": { "description": "is_maintenance 정비소가 맞는지, item_done 무엇을 정비했는지", "enum": ["is_maintenance", "item_done"] },
+        "match": { "oneOf": [{ "$ref": "#/$defs/match" }, { "type": "null" }] }
+      }
+    },
+    "placeChecks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asOf", "dataMode", "checks"],
+      "properties": {
+        "asOf": { "$ref": "#/$defs/utcTime" },
+        "dataMode": { "enum": ["test", "real"] },
+        "checks": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/check" } }
+      }
+    },
+    "placeCheckAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visitId", "isMaintenance"],
+      "properties": {
+        "visitId": { "$ref": "#/$defs/uuid" },
+        "isMaintenance": { "type": "boolean" },
+        "itemDone": { "$ref": "#/$defs/item" }
+      }
+    },
+    "placeCheckResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["placeId", "visitId", "recorded", "isMaintenance"],
+      "properties": {
+        "placeId": { "$ref": "#/$defs/uuid" },
+        "visitId": { "$ref": "#/$defs/uuid" },
+        "recorded": { "type": "boolean", "description": "false면 이미 받은 답이 있어 아무것도 바꾸지 않았다" },
+        "isMaintenance": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -5,6 +5,9 @@
 - 요청 근거: 2026년 10월 26일, Pleos 에뮬레이터 구성과 두 조회 API의 실제 반환 확인 요청
 - 두 목록 조회 모드: `MainActivity`. SDK 초기화·리스너 등록, `getBookmarkInfo()`, `getRecentDestinationInfo()`, 응답·오류·미수신 관찰, 해제
 - 내비 실행 모드: `NavigationProbeActivity`. 조작자가 선택한 경로 요청·취소·전경 화면 요청, 목적지·경로 상태·현재 위치 조회와 이벤트 기록
+- 차량 상태 모드(0.3.0~): `VehicleProbeActivity`. Vehicle 2.3.2의 지원 확인·현재 값 읽기·변화 구독만 기록하고 차량을 제어하지 않음
+- 위치 모드(0.4.0~): `LocationProbeActivity`. FusedLocation 1.1.3의 위치 구독과 공개 시험 구역(서울시청 반경 200m) 근접 알림 기록
+- 수집 모드(0.5.0~): `CollectorActivity`. 에뮬레이터 전용. SDK가 준 값을 트랙 A 서버(`contracts/drafts/context-evidence-ingest`)로 그대로 보내고 해석하지 않습니다. 서버 주소 기본값은 에뮬레이터에서 본 개발 PC(`http://10.0.2.2:3001`)이고 `--es server <주소>`로 바꿉니다
 - 앱 권한: 조회 `NAVI_ROUTE`, 경로 요청·취소 `NAVI_ROUTE_SEARCH`, 전경 화면 요청 `NAVI_CUSTOM_MAP`. 모두 `pleos.car.permission.` 접두어 사용
 - 결과 구분: 연결 실패, 요청 예외, SDK 오류 이벤트, 빈 목록, 값이 있는 목록, 관찰 시간 내 콜백 미수신
 - 🚧 실차 지원·실차 이력·내비 데이터 생성 조건은 에뮬레이터 결과와 별도 검증
@@ -27,7 +30,7 @@ flowchart TD
     output --> stop["화면 종료 시 리스너·SDK 해제"]
 ```
 
-미수신을 빈 목록으로 만들지 않습니다. 늦게 도착한 이벤트는 별도로 기록합니다. 위 흐름은 두 목록 조회 모드이며, 경로 요청은 아래 별도 내비 실행 모드에서만 조작자가 선택합니다. 시험 자료 자동 대체, 일반 차량 하드웨어 제어, 서버 전송은 구현하지 않습니다.
+미수신을 빈 목록으로 만들지 않습니다. 늦게 도착한 이벤트는 별도로 기록합니다. 위 흐름은 두 목록 조회 모드이며, 경로 요청은 아래 별도 내비 실행 모드에서만 조작자가 선택합니다. 시험 자료 자동 대체와 일반 차량 하드웨어 제어는 구현하지 않습니다. 서버 전송은 아래 수집 모드에서만 합니다.
 
 ## 개발 환경과 재현
 
@@ -41,7 +44,8 @@ flowchart TD
 | 컴파일 SDK / Build Tools | Android 35 / 35.0.0 |
 | 앱 최소 / 대상 SDK | 28 / 34 |
 | NaviHelper / 전이 의존성 navi-data | 3.0.5 / 3.0.4 |
-| 현재 검증 앱 버전 | 0.2.1 |
+| 현재 검증 앱 버전 | 0.4.1 |
+| Vehicle / FusedLocation | 2.3.2 / 1.1.3 |
 | 가상 기기 | Pleos Connect 2.1.0, Android 34, arm64-v8a, RAM 4096 MB, Cold Boot |
 
 Android Studio와 SDK·에뮬레이터는 [공식 설치 가이드](https://document.pleos.ai/en/docs/connect/guide/getting-started/application-development/setup-connect-sdk-emulator)를 기준으로 구성합니다. 이 Mac에서는 SDK를 사용자 기본 경로에 설치하고 공식 ARM64 이미지의 크기·체크섬을 확인한 뒤 CLI로 등록했습니다. 구체 버전·이미지 출처·관찰 결과는 [실행 검증 결과](../../docs/research/pleos-nav-probe-results.md)에 기록합니다.
@@ -75,7 +79,7 @@ python3 prototypes/pleos-nav-probe/scripts/capture_probe.py \
 
 앱 실행 시 두 종류를 자동으로 조회하고, 상단에 수신 상태를 표시합니다. `두 항목 다시 조회` 버튼으로 재조회할 수 있습니다. 각 요청의 콜백 관찰 시간은 30초이며, 수신 실패를 뜻하는 SDK 공인 시간 제한은 아닙니다. 수집기의 최대 관찰 시간은 `--seconds`로 지정합니다. 두 응답이 정상 수신되면 조기에 수집을 마치고, 미수신이 있으면 늦은 이벤트를 추가로 관찰합니다.
 
-원본은 앱의 백업 제외 전용 디렉터리 `no_backup/`와 저장소의 `local-artifacts/` 아래에만 두며 Git에서 제외합니다. 앱의 인터넷 권한·원본 Logcat 출력·서버 업로드 기능은 없습니다. 화면과 JSON은 SDK의 타입 객체를 앱이 공개 getter로 직렬화한 결과이며, 내비 서비스의 원본 전송 형식을 뜻하지 않습니다.
+원본은 앱의 백업 제외 전용 디렉터리 `no_backup/`와 저장소의 `local-artifacts/` 아래에만 두며 Git에서 제외합니다. 조회·내비·차량·위치 모드에는 원본 Logcat 출력과 서버 업로드 기능이 없습니다. 인터넷 권한은 수집 모드를 위한 것입니다. 화면과 JSON은 SDK의 타입 객체를 앱이 공개 getter로 직렬화한 결과이며, 내비 서비스의 원본 전송 형식을 뜻하지 않습니다.
 
 내비 모드는 SDK 콜백·앱의 호출 기록·조작자 선택·생명주기를 출처별로 구분합니다. SDK에 전달한 공개 시험 입력을 SDK가 반환한 데이터라고 표시하지 않습니다.
 
@@ -113,6 +117,24 @@ python3 prototypes/pleos-nav-probe/scripts/capture_probe.py \
 ```sh
 python3 -m unittest discover -s prototypes/pleos-nav-probe/tests -v
 ```
+
+## 차량 상태·위치 모드(2026-11-02 추가)
+
+결과는 [Share 실측 기록](../../Share/raw/README.md)에 정리했습니다.
+
+```sh
+python3 prototypes/pleos-nav-probe/scripts/capture_probe.py \
+  --serial emulator-5554 --probe vehicle --label vehicle-check --seconds 60
+```
+
+- 값 바꾸기: `adb -s emulator-5554 forward tcp:8088 tcp:8088` 뒤 브라우저에서 `http://127.0.0.1:8088/`(Virtual Console)을 쓰거나, 같은 주소에 HTTP 요청을 보냅니다. 예: `PUT /vehicle/odometer?traveled_distance_km=12345`, `PUT /vehicle/ev-battery?field=soc&value=72`, `PUT /vehicle/gear?gear=Drive`. 항목 목록은 `GET /vehicle/catalog`
+- 위치 모드는 `--probe location`입니다. 권한이 `dangerous`이므로 시험 앱을 설치한 뒤 `adb shell pm grant --user 10 com.ruple.probe pleos.car.permission.FUSED_LOCATION`으로 허용하고, 위치는 `adb -s emulator-5554 emu geo fix <경도> <위도>`로 옮깁니다
+- 화면 버튼 대신 명령을 보낼 수 있습니다: `adb shell am start --user 10 -n com.ruple.probe/.<Activity> --es command <명령>`
+  - `VehicleProbeActivity`: `reread`, `finish`
+  - `NavigationProbeActivity`: `context`, `route`, `trip`, `cancel`, `finish`
+  - `LocationProbeActivity`: `last`, `finish`
+- Virtual Console은 브라우저 페이지가 열려 있을 때만 값을 바꿉니다. 페이지 없이 HTTP로 바꾸려면 1~2초마다 `POST /browser/session?client=<이름>`을 보내야 합니다(없으면 `503 emulator_inactive`)
+- 🚧 에뮬레이터 내비의 현재 위치는 고정이라 `geo fix`를 따르지 않습니다. 내비 앱은 NMEA 문장을 직접 해석하는데, Android Emulator `37.2.13`이 만드는 NMEA 체크섬이 항상 `*47`로 틀려 버려집니다(`adb logcat`의 `GpsLocationSource`). 도착 이벤트는 이 앱으로 재현하지 못했습니다
 
 ## 공식 근거
 

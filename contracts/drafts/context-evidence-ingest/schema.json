@@ -1,0 +1,609 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:context-evidence-ingest:0.2.0",
+  "title": "DRAFT context-evidence-ingest",
+  "description": "차량 앱이 Pleos SDK에서 받은 근거를 트랙 A(context-api)로 보내는 요청과 결과. 1차는 즐겨찾기 목록과 근접 알림 들어옴·나감만 다룬다. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/bookmarkListRequest"
+    },
+    {
+      "$ref": "#/$defs/geofenceTransitionRequest"
+    },
+    {
+      "$ref": "#/$defs/recentDestinationListRequest"
+    },
+    {
+      "$ref": "#/$defs/destinationIntentRequest"
+    },
+    {
+      "$ref": "#/$defs/vehicleStateRequest"
+    },
+    {
+      "$ref": "#/$defs/ingestResult"
+    },
+    {
+      "$ref": "#/$defs/geofenceList"
+    }
+  ],
+  "$defs": {
+    "utcTime": {
+      "type": "string",
+      "description": "UTC로 정규화한 RFC 3339 시각",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "eventId": {
+      "description": "중복 방지 키. 차량 앱이 근거 하나마다 새로 만들고, 다시 보낼 때는 같은 값을 쓴다",
+      "$ref": "#/$defs/uuid"
+    },
+    "dataOrigin": {
+      "description": "emulator_live: 에뮬레이터 가상 운전. vehicle_live: 실제 차량",
+      "enum": [
+        "emulator_live",
+        "vehicle_live"
+      ]
+    },
+    "bookmarkItem": {
+      "description": "NaviHelper 즐겨찾기 항목. SDK가 준 값을 그대로 보낸다(빈 값은 빈 문자열과 0). 표시용 좌표는 보내지 않는다",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "name",
+        "address",
+        "latitude",
+        "longitude",
+        "poiId",
+        "poiSubId",
+        "poiProvider"
+      ],
+      "properties": {
+        "category": {
+          "enum": [
+            "HOME",
+            "OFFICE",
+            "EV_CHARGING_STATION",
+            "DEFAULT"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "poiId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "poiSubId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "poiProvider": {
+          "type": "string",
+          "maxLength": 100
+        }
+      }
+    },
+    "bookmarkListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "kind",
+        "dataOrigin",
+        "deviceReceivedAt",
+        "firstSinceAppStart",
+        "outcome"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/$defs/eventId"
+        },
+        "kind": {
+          "const": "bookmark_list"
+        },
+        "dataOrigin": {
+          "$ref": "#/$defs/dataOrigin"
+        },
+        "deviceReceivedAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "firstSinceAppStart": {
+          "description": "차량 앱이 시작한 뒤 처음 받은 목록인지. true면 직전과 같아도 새 근거로 남긴다",
+          "type": "boolean"
+        },
+        "outcome": {
+          "description": "received: 목록을 받음(빈 목록 포함). unsupported: 미지원 응답. fetch_failed: 그 밖의 실패",
+          "enum": [
+            "received",
+            "unsupported",
+            "fetch_failed"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/bookmarkItem"
+          }
+        },
+        "errorDetail": {
+          "description": "SDK 오류 원문",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "received"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array"
+          },
+          "errorDetail": false
+        }
+      },
+      "else": {
+        "required": [
+          "errorDetail"
+        ],
+        "properties": {
+          "items": false,
+          "errorDetail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "geofenceTransitionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "kind",
+        "dataOrigin",
+        "deviceReceivedAt",
+        "geofenceId",
+        "alertId",
+        "transition"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/$defs/eventId"
+        },
+        "kind": {
+          "const": "geofence_transition"
+        },
+        "dataOrigin": {
+          "$ref": "#/$defs/dataOrigin"
+        },
+        "deviceReceivedAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "observedAt": {
+          "description": "알림을 받을 때 차량 앱이 가진 마지막 위치의 측정 시각. 위치가 아직 없으면 보내지 않는다",
+          "$ref": "#/$defs/utcTime"
+        },
+        "geofenceId": {
+          "description": "서버가 발급한 구역 ID",
+          "$ref": "#/$defs/uuid"
+        },
+        "alertId": {
+          "description": "SDK가 등록 때 준 알림 ID(추적용)",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "transition": {
+          "enum": [
+            "ENTER",
+            "EXIT"
+          ]
+        }
+      }
+    },
+    "ingestResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "evidenceId",
+        "kind",
+        "status",
+        "result",
+        "receivedAt"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/$defs/eventId"
+        },
+        "evidenceId": {
+          "description": "저장된 근거 ID. unchanged면 직전 근거의 ID",
+          "$ref": "#/$defs/uuid"
+        },
+        "kind": {
+          "enum": [
+            "bookmark_list",
+            "geofence_transition",
+            "recent_destination_list",
+            "destination_intent",
+            "vehicle_state"
+          ]
+        },
+        "status": {
+          "description": "서버가 정한 근거 상태",
+          "enum": [
+            "present",
+            "confirmed_absent",
+            "fetch_failed",
+            "unsupported"
+          ]
+        },
+        "result": {
+          "description": "created: 새 근거로 저장. unchanged: 직전 근거와 같아 마지막 확인 시각만 바꿈",
+          "enum": [
+            "created",
+            "unchanged"
+          ]
+        },
+        "receivedAt": {
+          "description": "서버가 받은 시각(주입 시계, UTC)",
+          "$ref": "#/$defs/utcTime"
+        }
+      }
+    },
+    "placeItem": {
+      "description": "내비 장소 항목. 값이 없으면 SDK처럼 빈 문자열과 0",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "address",
+        "latitude",
+        "longitude",
+        "poiId",
+        "poiSubId",
+        "poiProvider"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "poiId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "poiSubId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "poiProvider": {
+          "type": "string",
+          "maxLength": 100
+        }
+      }
+    },
+    "recentDestinationListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "kind",
+        "dataOrigin",
+        "deviceReceivedAt",
+        "firstSinceAppStart",
+        "outcome"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/$defs/eventId"
+        },
+        "kind": {
+          "const": "recent_destination_list"
+        },
+        "dataOrigin": {
+          "$ref": "#/$defs/dataOrigin"
+        },
+        "deviceReceivedAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "firstSinceAppStart": {
+          "description": "차량 앱이 시작한 뒤 처음 받은 목록인지. true면 직전과 같아도 새 근거로 남긴다",
+          "type": "boolean"
+        },
+        "outcome": {
+          "description": "received: 목록을 받음(빈 목록 포함). unsupported: 미지원 응답. fetch_failed: 그 밖의 실패",
+          "enum": [
+            "received",
+            "unsupported",
+            "fetch_failed"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/placeItem"
+          }
+        },
+        "errorDetail": {
+          "description": "SDK 오류 원문",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "received"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array"
+          },
+          "errorDetail": false
+        }
+      },
+      "else": {
+        "required": [
+          "errorDetail"
+        ],
+        "properties": {
+          "items": false,
+          "errorDetail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "destinationIntentRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "kind",
+        "dataOrigin",
+        "deviceReceivedAt",
+        "event"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/$defs/eventId"
+        },
+        "dataOrigin": {
+          "$ref": "#/$defs/dataOrigin"
+        },
+        "deviceReceivedAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "kind": {
+          "const": "destination_intent"
+        },
+        "event": {
+          "enum": [
+            "route_started",
+            "route_cancelled",
+            "destination_read"
+          ]
+        },
+        "destinationName": {
+          "type": "string"
+        },
+        "plannedDurationS": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "plannedDistanceM": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "destination": {
+          "description": "destination_read일 때 getDestinationInfo 값. 안내가 없으면 빈 문자열과 0",
+          "$ref": "#/$defs/placeItem"
+        }
+      }
+    },
+    "vehicleStateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "kind",
+        "dataOrigin",
+        "deviceReceivedAt",
+        "metric",
+        "outcome"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/$defs/eventId"
+        },
+        "dataOrigin": {
+          "$ref": "#/$defs/dataOrigin"
+        },
+        "deviceReceivedAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "kind": {
+          "const": "vehicle_state"
+        },
+        "metric": {
+          "enum": [
+            "odometer_km",
+            "range_remaining_m",
+            "ev_soc_percent",
+            "gear",
+            "brake_pedal",
+            "door_lock",
+            "window_position",
+            "hvac_power",
+            "cabin_temperature_c",
+            "fuel_percent",
+            "engine_oil_level",
+            "washer_fluid_low"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "received",
+            "unsupported",
+            "fetch_failed"
+          ]
+        },
+        "valueNumber": {
+          "type": "number"
+        },
+        "valueText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "errorDetail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "received"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "errorDetail": false
+        },
+        "oneOf": [
+          {
+            "required": [
+              "valueNumber"
+            ],
+            "properties": {
+              "valueNumber": true,
+              "valueText": false
+            }
+          },
+          {
+            "required": [
+              "valueText"
+            ],
+            "properties": {
+              "valueText": true,
+              "valueNumber": false
+            }
+          }
+        ]
+      },
+      "else": {
+        "required": [
+          "errorDetail"
+        ],
+        "properties": {
+          "errorDetail": true,
+          "valueNumber": false,
+          "valueText": false
+        }
+      }
+    },
+    "geofenceList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "geofences"
+      ],
+      "properties": {
+        "geofences": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "geofenceId",
+              "latitude",
+              "longitude",
+              "radiusM"
+            ],
+            "properties": {
+              "geofenceId": {
+                "$ref": "#/$defs/uuid"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "radiusM": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

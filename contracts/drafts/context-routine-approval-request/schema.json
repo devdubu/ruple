@@ -1,0 +1,351 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:context-routine-approval-request:0.1.0",
+  "title": "DRAFT context-routine-approval-request (A proposal for B's ApproveOrCreateRoutine)",
+  "description": "사용자가 루틴 후보를 승인했을 때 트랙 A가 트랙 B(automation)에 보내는 등록 요청 본문. 최종 계약(ApproveOrCreateRoutine)은 트랙 B 소유이며, 이 초안은 트랙 A의 제안이다.",
+  "$ref": "#/$defs/approvalRequest",
+  "$defs": {
+    "utcTime": {
+      "type": "string",
+      "description": "UTC로 정규화한 RFC 3339 시각",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "localTime": {
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "intervalDays": {
+      "type": "integer",
+      "minimum": 14,
+      "maximum": 365
+    },
+    "commuteCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "weekdays",
+        "departureLocalTime",
+        "timeZone"
+      ],
+      "properties": {
+        "kind": {
+          "const": "commute"
+        },
+        "weekdays": {
+          "description": "ISO 요일(1=월 … 7=일)",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          }
+        },
+        "departureLocalTime": {
+          "description": "승인된 출발 시각. 확인형은 사용자가 정한 값",
+          "$ref": "#/$defs/localTime"
+        },
+        "timeZone": {
+          "const": "Asia/Seoul"
+        }
+      }
+    },
+    "accumulationCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "intervalDays",
+        "thresholdSource",
+        "lastVisitAt",
+        "nextDueAt",
+        "timeZone"
+      ],
+      "properties": {
+        "kind": {
+          "const": "accumulation"
+        },
+        "intervalDays": {
+          "$ref": "#/$defs/intervalDays"
+        },
+        "thresholdSource": {
+          "description": "history: 사용자의 방문 기록, user: 사용자가 고른 간격",
+          "enum": [
+            "history",
+            "user"
+          ]
+        },
+        "lastVisitAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "nextDueAt": {
+          "description": "마지막 방문 + 간격. B는 그대로 쓰고 다시 계산하지 않음",
+          "$ref": "#/$defs/utcTime"
+        },
+        "timeZone": {
+          "const": "Asia/Seoul"
+        }
+      }
+    },
+    "maintenanceCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "item",
+        "baselineAt",
+        "baselineOdometerKm",
+        "thresholdKm",
+        "thresholdMonths",
+        "thresholdSource",
+        "source",
+        "nextDueAt",
+        "timeZone"
+      ],
+      "properties": {
+        "kind": {
+          "const": "maintenance"
+        },
+        "item": {
+          "const": "engine_oil"
+        },
+        "baselineAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "baselineOdometerKm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "thresholdKm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "thresholdMonths": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "thresholdSource": {
+          "const": "official"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "nextDueAt": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "timeZone": {
+          "const": "Asia/Seoul"
+        }
+      }
+    },
+    "approvalRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "commandRef",
+        "requestedAt",
+        "userId",
+        "vehicleId",
+        "dataMode",
+        "proposal",
+        "place",
+        "condition",
+        "explanation",
+        "includesSynthetic"
+      ],
+      "properties": {
+        "schema": {
+          "const": "ruple.context.routine-approval-request/0.1-draft"
+        },
+        "commandRef": {
+          "description": "중복 방지 키 approval:<처음 응답 ID>. 다시 보낼 때(무응답 재시도, 6번 실패 뒤 재승인)도 같은 값",
+          "type": "string",
+          "pattern": "^approval:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "requestedAt": {
+          "description": "사용자가 처음 승인한 시각",
+          "$ref": "#/$defs/utcTime"
+        },
+        "userId": {
+          "description": "서버가 확인한 사용자. 🚧 공통 ID 형식 미정",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "vehicleId": {
+          "description": "차량. 1차는 비어 있을 수 있음",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "dataMode": {
+          "enum": [
+            "test",
+            "real"
+          ]
+        },
+        "proposal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "proposalId",
+            "version",
+            "routineKind",
+            "mode",
+            "responseId",
+            "response"
+          ],
+          "properties": {
+            "proposalId": {
+              "$ref": "#/$defs/uuid"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "routineKind": {
+              "enum": [
+                "commute",
+                "accumulation",
+                "maintenance"
+              ]
+            },
+            "mode": {
+              "enum": [
+                "timed",
+                "confirm",
+                "ask",
+                "propose"
+              ]
+            },
+            "responseId": {
+              "$ref": "#/$defs/uuid"
+            },
+            "response": {
+              "enum": [
+                "approved",
+                "approved_modified"
+              ]
+            }
+          }
+        },
+        "place": {
+          "description": "장소 사본. B가 등록할 때 자기 쪽에 복사",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "placeId",
+                "name",
+                "address",
+                "latitude",
+                "longitude",
+                "poiId",
+                "poiSubId",
+                "poiProvider"
+              ],
+              "properties": {
+                "placeId": {
+                  "$ref": "#/$defs/uuid"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "latitude": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "longitude": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "poiId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "poiSubId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "poiProvider": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 100
+                }
+              }
+            }
+          ]
+        },
+        "condition": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/commuteCondition"
+            },
+            {
+              "$ref": "#/$defs/accumulationCondition"
+            },
+            {
+              "$ref": "#/$defs/maintenanceCondition"
+            }
+          ]
+        },
+        "explanation": {
+          "description": "후보 카드에 보였던 설명 문장",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "includesSynthetic": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

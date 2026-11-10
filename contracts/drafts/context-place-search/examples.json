@@ -1,0 +1,34 @@
+{
+  "valid": [
+    {
+      "name": "two-matches",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "status": "ok",
+        "fetchedAt": "2026-11-01T10:00:00.000Z",
+        "places": [
+          { "poiId": "1000001", "name": "합성 블루핸즈 판교점", "latitude": 37.4, "longitude": 127.1, "categories": { "upper": "교통편의", "middle": "자동차시설", "lower": "지정정비센터" } },
+          { "poiId": "1000002", "name": "합성 세차장", "latitude": 37.41, "longitude": 127.11, "categories": { "upper": null, "middle": null, "lower": null } }
+        ]
+      }
+    },
+    {
+      "name": "not-configured",
+      "value": { "asOf": "2026-11-01T15:00:00.000Z", "status": "unavailable", "reason": "not_configured" }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "empty-result-instead-of-no-result",
+      "value": { "asOf": "2026-11-01T15:00:00.000Z", "status": "ok", "fetchedAt": "2026-11-01T10:00:00.000Z", "places": [] }
+    },
+    {
+      "name": "unknown-reason",
+      "value": { "asOf": "2026-11-01T15:00:00.000Z", "status": "unavailable", "reason": "timeout" }
+    },
+    {
+      "name": "match-without-categories",
+      "value": { "asOf": "2026-11-01T15:00:00.000Z", "status": "ok", "fetchedAt": "2026-11-01T10:00:00.000Z", "places": [{ "poiId": "1", "name": "합성", "latitude": 37, "longitude": 127 }] }
+    }
+  ]
+}

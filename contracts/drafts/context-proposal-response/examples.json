@@ -1,0 +1,197 @@
+{
+  "valid": [
+    {
+      "name": "request-approve",
+      "value": {
+        "commandId": "7d1e2c4a-5b6f-4a8e-9c0d-1e2f3a4b5c6d",
+        "version": 1,
+        "response": "approved"
+      }
+    },
+    {
+      "name": "request-approve-modified",
+      "value": {
+        "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
+        "version": 1,
+        "response": "approved_modified",
+        "modification": {
+          "departureLocalTime": "08:00",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "name": "request-approve-with-interval",
+      "value": {
+        "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
+        "version": 1,
+        "response": "approved_modified",
+        "modification": {
+          "intervalDays": 30
+        }
+      }
+    },
+    {
+      "name": "request-postpone",
+      "value": {
+        "commandId": "9f3a4e6c-7d8b-4c0a-9e2f-3a4b5c6d7e8f",
+        "version": 1,
+        "response": "postponed"
+      }
+    },
+    {
+      "name": "result-approve-pending",
+      "value": {
+        "responseId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+        "version": 1,
+        "response": "approved_modified",
+        "modification": {
+          "departureLocalTime": "08:00",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        "respondedAt": "2026-11-02T00:10:00.000Z",
+        "proposalStatus": "proposed",
+        "approval": {
+          "state": "pending",
+          "updatedAt": "2026-11-02T00:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "result-reject",
+      "value": {
+        "responseId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+        "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+        "version": 1,
+        "response": "rejected",
+        "modification": null,
+        "respondedAt": "2026-11-02T00:10:00.000Z",
+        "proposalStatus": "rejected",
+        "approval": null
+      }
+    },
+    {
+      "name": "result-replayed-after-registration",
+      "value": {
+        "responseId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+        "version": 1,
+        "response": "approved",
+        "modification": null,
+        "respondedAt": "2026-11-02T00:10:00.000Z",
+        "proposalStatus": "approved",
+        "approval": {
+          "state": "succeeded",
+          "updatedAt": "2026-11-02T00:10:02.000Z"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unreviewed-input",
+      "value": {}
+    },
+    {
+      "name": "modified-without-modification",
+      "value": {
+        "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
+        "version": 1,
+        "response": "approved_modified"
+      }
+    },
+    {
+      "name": "approved-with-modification",
+      "value": {
+        "commandId": "7d1e2c4a-5b6f-4a8e-9c0d-1e2f3a4b5c6d",
+        "version": 1,
+        "response": "approved",
+        "modification": {
+          "departureLocalTime": "08:00"
+        }
+      }
+    },
+    {
+      "name": "empty-modification",
+      "value": {
+        "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
+        "version": 1,
+        "response": "approved_modified",
+        "modification": {}
+      }
+    },
+    {
+      "name": "missing-command-id",
+      "value": {
+        "version": 1,
+        "response": "rejected"
+      }
+    },
+    {
+      "name": "version-zero",
+      "value": {
+        "commandId": "7d1e2c4a-5b6f-4a8e-9c0d-1e2f3a4b5c6d",
+        "version": 0,
+        "response": "approved"
+      }
+    },
+    {
+      "name": "client-sent-user-field",
+      "value": {
+        "commandId": "7d1e2c4a-5b6f-4a8e-9c0d-1e2f3a4b5c6d",
+        "version": 1,
+        "response": "approved",
+        "subjectRef": "synthetic-user-01"
+      }
+    },
+    {
+      "name": "rejected-result-with-approval",
+      "value": {
+        "responseId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+        "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+        "version": 1,
+        "response": "rejected",
+        "modification": null,
+        "respondedAt": "2026-11-02T00:10:00.000Z",
+        "proposalStatus": "rejected",
+        "approval": {
+          "state": "pending",
+          "updatedAt": "2026-11-02T00:10:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "interval-shorter-than-14-days",
+      "value": {
+        "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
+        "version": 1,
+        "response": "approved_modified",
+        "modification": {
+          "intervalDays": 7
+        }
+      }
+    },
+    {
+      "name": "interval-not-whole-days",
+      "value": {
+        "commandId": "8e2f3d5b-6c7a-4b9f-8d1e-2f3a4b5c6d7e",
+        "version": 1,
+        "response": "approved_modified",
+        "modification": {
+          "intervalDays": 30.5
+        }
+      }
+    }
+  ]
+}

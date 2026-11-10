@@ -1,0 +1,9 @@
+{
+  "termsAgreement": true,
+  "naviMode": "ROUTE_GUIDING",
+  "isRouting": false,
+  "routeOption": "RECOMMENDED",
+  "remainDestinationChargingInt": 77399,
+  "remainWaypointChargingInt": "[0, 0]",
+  "trafficStatus": "TrafficStatus(summary=TrafficCongestionSummary(totalCongestionDist=0.0, totalCongestionTime=60, totalCongestionAvrSpeed=0.0), congestionItemList=[], trafficEventList=[])"
+}

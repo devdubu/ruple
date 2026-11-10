@@ -1,0 +1,18 @@
+# Track A database for local tests. Synthetic data only; the password is for this local container.
+name: ruple-track-a-db
+services:
+  context-db:
+    image: postgres:17-alpine@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
+    environment:
+      POSTGRES_DB: ruple_context
+      POSTGRES_USER: ruple_local
+      POSTGRES_PASSWORD: ruple_local
+    ports:
+      - "127.0.0.1:55441:5432"
+    volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ruple_local -d ruple_context"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

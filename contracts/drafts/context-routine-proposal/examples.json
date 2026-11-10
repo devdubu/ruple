@@ -1,0 +1,773 @@
+{
+  "valid": [
+    {
+      "name": "list-with-timed-commute",
+      "value": {
+        "proposals": [
+          {
+            "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+            "version": 1,
+            "status": "proposed",
+            "place": {
+              "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+              "name": "합성 회사(42dot 판교)",
+              "registeredCategory": "OFFICE",
+              "category": "office"
+            },
+            "explanation": {
+              "text": "최근 4주 평일 17일 중 16일, 08:05 전후(±30분)에 출발했습니다.",
+              "source": "template"
+            },
+            "includesSynthetic": true,
+            "dataMode": "test",
+            "createdAt": "2026-11-01T15:00:00.000Z",
+            "routineKind": "commute",
+            "mode": "timed",
+            "condition": {
+              "weekdays": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "departureLocalTime": "08:05",
+              "timeZone": "Asia/Seoul"
+            },
+            "checkItems": [
+              "departure_time",
+              "weekdays"
+            ],
+            "basis": {
+              "registered": true,
+              "observedDays": 17,
+              "matchedDays": 16,
+              "windowStart": "2026-10-04T15:00:00.000Z",
+              "windowEnd": "2026-11-01T15:00:00.000Z",
+              "confidence": "frequent",
+              "evidenceCount": {
+                "primary": 34,
+                "supporting": 1
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty-list",
+      "value": {
+        "proposals": []
+      }
+    },
+    {
+      "name": "confirm-commute-registered-only",
+      "value": {
+        "proposalId": "0b6f4c1e-2a7d-5c3b-9e10-5d4a3c2b1a09",
+        "version": 1,
+        "routineKind": "commute",
+        "mode": "confirm",
+        "status": "proposed",
+        "place": {
+          "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+          "name": "합성 회사(42dot 판교)",
+          "registeredCategory": "OFFICE",
+          "category": "office"
+        },
+        "condition": {
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "departureLocalTime": null,
+          "timeZone": "Asia/Seoul"
+        },
+        "checkItems": [
+          "departure_time"
+        ],
+        "basis": {
+          "registered": true,
+          "observedDays": 0,
+          "matchedDays": 0,
+          "windowStart": "2026-10-04T15:00:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "confidence": null,
+          "evidenceCount": {
+            "primary": 1,
+            "supporting": 0
+          }
+        },
+        "explanation": {
+          "text": "등록한 회사가 있어 출근 시각을 확인하려고 합니다.",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z"
+      }
+    },
+    {
+      "name": "list-with-accumulation-propose",
+      "value": {
+        "proposals": [
+          {
+            "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+            "version": 1,
+            "status": "proposed",
+            "place": {
+              "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+              "name": "합성 세차장",
+              "registeredCategory": null,
+              "category": null
+            },
+            "explanation": {
+              "text": "합성 세차장에 보통 5주쯤마다 오셨어요(내 기록 기준 4회). 마지막 방문은 8월 1일이에요. 이 간격으로 챙겨 드릴까요?",
+              "source": "template"
+            },
+            "includesSynthetic": true,
+            "dataMode": "test",
+            "createdAt": "2026-11-01T15:00:00.000Z",
+            "routineKind": "accumulation",
+            "mode": "propose",
+            "condition": {
+              "intervalDays": 35,
+              "thresholdSource": "history",
+              "lastVisitAt": "2026-08-01T05:10:00.000Z",
+              "nextDueAt": "2026-09-05T05:10:00.000Z",
+              "choicesDays": null,
+              "timeZone": "Asia/Seoul"
+            },
+            "checkItems": [
+              "interval_days"
+            ],
+            "basis": {
+              "registered": false,
+              "visitCount": 4,
+              "intervalsDays": [
+                36,
+                34,
+                35
+              ],
+              "windowStart": "2026-04-18T05:05:00.000Z",
+              "windowEnd": "2026-11-01T15:00:00.000Z",
+              "evidenceCount": {
+                "primary": 6,
+                "supporting": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "accumulation-ask-registered-place",
+      "value": {
+        "proposalId": "5e7e4444-cfd0-576b-ac48-17de6b0e5737",
+        "version": 1,
+        "status": "proposed",
+        "place": {
+          "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+          "name": "합성 단골 마트",
+          "registeredCategory": "DEFAULT",
+          "category": null
+        },
+        "explanation": {
+          "text": "합성 단골 마트, 마지막 방문은 10월 17일이에요. 챙겨 드릴까요? 얼마마다 가시는지 골라 주세요.",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z",
+        "routineKind": "accumulation",
+        "mode": "ask",
+        "condition": {
+          "intervalDays": null,
+          "thresholdSource": null,
+          "lastVisitAt": "2026-10-17T02:00:00.000Z",
+          "nextDueAt": null,
+          "choicesDays": [
+            14,
+            30,
+            90
+          ],
+          "timeZone": "Asia/Seoul"
+        },
+        "checkItems": [
+          "interval_days"
+        ],
+        "basis": {
+          "registered": true,
+          "visitCount": 1,
+          "intervalsDays": [],
+          "windowStart": "2026-10-17T02:00:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "evidenceCount": {
+            "primary": 1,
+            "supporting": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "maintenance-approved-engine-oil",
+      "value": {
+        "proposalId": "288ee5d8-8a46-5cb3-bc0e-aeb2f1e5ce36",
+        "version": 1,
+        "status": "approved",
+        "place": {
+          "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+          "name": "합성 정비소",
+          "registeredCategory": null,
+          "category": "maintenance"
+        },
+        "explanation": {
+          "text": "지난 정비(5월 9일, 31,840km) 뒤 7,300km를 달렸어요. 기준(15,000km/12개월 중 먼저 오는 쪽)으로 보면 다음 엔진오일 교체는 2027년 5월쯤이에요. 챙겨 드릴까요? 출처: 현대자동차 취급설명서 일반 조건",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z",
+        "routineKind": "maintenance",
+        "mode": "propose",
+        "condition": {
+          "item": "engine_oil",
+          "baselineAt": "2026-05-09T01:20:00.000Z",
+          "baselineOdometerKm": 31840.5,
+          "kmSinceBaseline": 7299.8,
+          "thresholdKm": 15000,
+          "thresholdMonths": 12,
+          "thresholdSource": "official",
+          "source": "현대자동차 취급설명서 일반 조건",
+          "nextDueAt": "2027-05-09T01:20:00.000Z",
+          "dueBy": "months",
+          "timeZone": "Asia/Seoul"
+        },
+        "checkItems": [
+          "threshold"
+        ],
+        "basis": {
+          "answeredItem": "engine_oil",
+          "windowStart": "2026-05-09T01:20:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "evidenceCount": {
+            "primary": 4,
+            "supporting": 3
+          }
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unreviewed-input",
+      "value": {}
+    },
+    {
+      "name": "missing-version",
+      "value": {
+        "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+        "routineKind": "commute",
+        "mode": "timed",
+        "status": "proposed",
+        "place": {
+          "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+          "name": "합성 회사",
+          "registeredCategory": "OFFICE",
+          "category": null
+        },
+        "condition": {
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "departureLocalTime": "08:05",
+          "timeZone": "Asia/Seoul"
+        },
+        "checkItems": [
+          "departure_time"
+        ],
+        "basis": {
+          "registered": true,
+          "observedDays": 17,
+          "matchedDays": 16,
+          "windowStart": "2026-10-04T15:00:00Z",
+          "windowEnd": "2026-11-01T15:00:00Z",
+          "confidence": "frequent",
+          "evidenceCount": {
+            "primary": 34,
+            "supporting": 1
+          }
+        },
+        "explanation": {
+          "text": "예시",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00Z"
+      }
+    },
+    {
+      "name": "local-time-without-leading-zero",
+      "value": {
+        "proposals": [
+          {
+            "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+            "version": 1,
+            "routineKind": "commute",
+            "mode": "timed",
+            "status": "proposed",
+            "place": {
+              "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+              "name": "합성 회사",
+              "registeredCategory": "OFFICE",
+              "category": null
+            },
+            "condition": {
+              "weekdays": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "departureLocalTime": "8:05",
+              "timeZone": "Asia/Seoul"
+            },
+            "checkItems": [
+              "departure_time"
+            ],
+            "basis": {
+              "registered": true,
+              "observedDays": 17,
+              "matchedDays": 16,
+              "windowStart": "2026-10-04T15:00:00Z",
+              "windowEnd": "2026-11-01T15:00:00Z",
+              "confidence": "frequent",
+              "evidenceCount": {
+                "primary": 34,
+                "supporting": 1
+              }
+            },
+            "explanation": {
+              "text": "예시",
+              "source": "template"
+            },
+            "includesSynthetic": true,
+            "dataMode": "test",
+            "createdAt": "2026-11-01T15:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "internal-subject-field-exposed",
+      "value": {
+        "proposals": [
+          {
+            "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+            "version": 1,
+            "routineKind": "commute",
+            "mode": "timed",
+            "status": "proposed",
+            "subjectRef": "synthetic-user-01",
+            "place": {
+              "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+              "name": "합성 회사",
+              "registeredCategory": "OFFICE",
+              "category": null
+            },
+            "condition": {
+              "weekdays": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "departureLocalTime": "08:05",
+              "timeZone": "Asia/Seoul"
+            },
+            "checkItems": [
+              "departure_time"
+            ],
+            "basis": {
+              "registered": true,
+              "observedDays": 17,
+              "matchedDays": 16,
+              "windowStart": "2026-10-04T15:00:00Z",
+              "windowEnd": "2026-11-01T15:00:00Z",
+              "confidence": "frequent",
+              "evidenceCount": {
+                "primary": 34,
+                "supporting": 1
+              }
+            },
+            "explanation": {
+              "text": "예시",
+              "source": "template"
+            },
+            "includesSynthetic": true,
+            "dataMode": "test",
+            "createdAt": "2026-11-01T15:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "non-utc-created-at",
+      "value": {
+        "proposals": [
+          {
+            "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+            "version": 1,
+            "routineKind": "commute",
+            "mode": "timed",
+            "status": "proposed",
+            "place": {
+              "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+              "name": "합성 회사",
+              "registeredCategory": "OFFICE",
+              "category": null
+            },
+            "condition": {
+              "weekdays": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "departureLocalTime": "08:05",
+              "timeZone": "Asia/Seoul"
+            },
+            "checkItems": [
+              "departure_time"
+            ],
+            "basis": {
+              "registered": true,
+              "observedDays": 17,
+              "matchedDays": 16,
+              "windowStart": "2026-10-04T15:00:00Z",
+              "windowEnd": "2026-11-01T15:00:00Z",
+              "confidence": "frequent",
+              "evidenceCount": {
+                "primary": 34,
+                "supporting": 1
+              }
+            },
+            "explanation": {
+              "text": "예시",
+              "source": "template"
+            },
+            "includesSynthetic": true,
+            "dataMode": "test",
+            "createdAt": "2026-11-02T00:00:00+09:00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "weekday-zero",
+      "value": {
+        "proposals": [
+          {
+            "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+            "version": 1,
+            "routineKind": "commute",
+            "mode": "timed",
+            "status": "proposed",
+            "place": {
+              "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+              "name": "합성 회사",
+              "registeredCategory": "OFFICE",
+              "category": null
+            },
+            "condition": {
+              "weekdays": [
+                0,
+                1,
+                2
+              ],
+              "departureLocalTime": "08:05",
+              "timeZone": "Asia/Seoul"
+            },
+            "checkItems": [
+              "departure_time"
+            ],
+            "basis": {
+              "registered": true,
+              "observedDays": 17,
+              "matchedDays": 16,
+              "windowStart": "2026-10-04T15:00:00Z",
+              "windowEnd": "2026-11-01T15:00:00Z",
+              "confidence": "frequent",
+              "evidenceCount": {
+                "primary": 34,
+                "supporting": 1
+              }
+            },
+            "explanation": {
+              "text": "예시",
+              "source": "template"
+            },
+            "includesSynthetic": true,
+            "dataMode": "test",
+            "createdAt": "2026-11-01T15:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "accumulation-with-departure-check",
+      "value": {
+        "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+        "version": 1,
+        "status": "proposed",
+        "place": {
+          "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+          "name": "합성 세차장",
+          "registeredCategory": null,
+          "category": null
+        },
+        "explanation": {
+          "text": "합성 세차장에 보통 5주쯤마다 오셨어요(내 기록 기준 4회). 마지막 방문은 8월 1일이에요. 이 간격으로 챙겨 드릴까요?",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z",
+        "routineKind": "accumulation",
+        "mode": "propose",
+        "condition": {
+          "intervalDays": 35,
+          "thresholdSource": "history",
+          "lastVisitAt": "2026-08-01T05:10:00.000Z",
+          "nextDueAt": "2026-09-05T05:10:00.000Z",
+          "choicesDays": null,
+          "timeZone": "Asia/Seoul"
+        },
+        "checkItems": [
+          "departure_time"
+        ],
+        "basis": {
+          "registered": false,
+          "visitCount": 4,
+          "intervalsDays": [
+            36,
+            34,
+            35
+          ],
+          "windowStart": "2026-04-18T05:05:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "evidenceCount": {
+            "primary": 6,
+            "supporting": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "maintenance-ask-mode",
+      "value": {
+        "proposalId": "288ee5d8-8a46-5cb3-bc0e-aeb2f1e5ce36",
+        "version": 1,
+        "status": "approved",
+        "place": {
+          "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+          "name": "합성 정비소",
+          "registeredCategory": null,
+          "category": "maintenance"
+        },
+        "explanation": {
+          "text": "지난 정비(5월 9일, 31,840km) 뒤 7,300km를 달렸어요. 기준(15,000km/12개월 중 먼저 오는 쪽)으로 보면 다음 엔진오일 교체는 2027년 5월쯤이에요. 챙겨 드릴까요? 출처: 현대자동차 취급설명서 일반 조건",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z",
+        "routineKind": "maintenance",
+        "mode": "ask",
+        "condition": {
+          "item": "engine_oil",
+          "baselineAt": "2026-05-09T01:20:00.000Z",
+          "baselineOdometerKm": 31840.5,
+          "kmSinceBaseline": 7299.8,
+          "thresholdKm": 15000,
+          "thresholdMonths": 12,
+          "thresholdSource": "official",
+          "source": "현대자동차 취급설명서 일반 조건",
+          "nextDueAt": "2027-05-09T01:20:00.000Z",
+          "dueBy": "months",
+          "timeZone": "Asia/Seoul"
+        },
+        "checkItems": [
+          "threshold"
+        ],
+        "basis": {
+          "answeredItem": "engine_oil",
+          "windowStart": "2026-05-09T01:20:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "evidenceCount": {
+            "primary": 4,
+            "supporting": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "ask-choice-shorter-than-14-days",
+      "value": {
+        "proposalId": "5e7e4444-cfd0-576b-ac48-17de6b0e5737",
+        "version": 1,
+        "status": "proposed",
+        "place": {
+          "placeId": "cdd49bfc-4d89-5a7e-86e7-2b03fc649198",
+          "name": "합성 단골 마트",
+          "registeredCategory": "DEFAULT",
+          "category": null
+        },
+        "explanation": {
+          "text": "합성 단골 마트, 마지막 방문은 10월 17일이에요. 챙겨 드릴까요? 얼마마다 가시는지 골라 주세요.",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z",
+        "routineKind": "accumulation",
+        "mode": "ask",
+        "condition": {
+          "intervalDays": null,
+          "thresholdSource": null,
+          "lastVisitAt": "2026-10-17T02:00:00.000Z",
+          "nextDueAt": null,
+          "choicesDays": [
+            7,
+            30
+          ],
+          "timeZone": "Asia/Seoul"
+        },
+        "checkItems": [
+          "interval_days"
+        ],
+        "basis": {
+          "registered": true,
+          "visitCount": 1,
+          "intervalsDays": [],
+          "windowStart": "2026-10-17T02:00:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "evidenceCount": {
+            "primary": 1,
+            "supporting": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "accumulation-with-commute-condition",
+      "value": {
+        "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+        "version": 1,
+        "status": "proposed",
+        "place": {
+          "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+          "name": "합성 세차장",
+          "registeredCategory": null,
+          "category": null
+        },
+        "explanation": {
+          "text": "합성 세차장에 보통 5주쯤마다 오셨어요(내 기록 기준 4회). 마지막 방문은 8월 1일이에요. 이 간격으로 챙겨 드릴까요?",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z",
+        "routineKind": "accumulation",
+        "mode": "propose",
+        "condition": {
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "departureLocalTime": "08:05",
+          "timeZone": "Asia/Seoul"
+        },
+        "checkItems": [
+          "interval_days"
+        ],
+        "basis": {
+          "registered": false,
+          "visitCount": 4,
+          "intervalsDays": [
+            36,
+            34,
+            35
+          ],
+          "windowStart": "2026-04-18T05:05:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "evidenceCount": {
+            "primary": 6,
+            "supporting": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "maintenance-unknown-due-by",
+      "value": {
+        "proposalId": "288ee5d8-8a46-5cb3-bc0e-aeb2f1e5ce36",
+        "version": 1,
+        "status": "approved",
+        "place": {
+          "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+          "name": "합성 정비소",
+          "registeredCategory": null,
+          "category": "maintenance"
+        },
+        "explanation": {
+          "text": "지난 정비(5월 9일, 31,840km) 뒤 7,300km를 달렸어요. 기준(15,000km/12개월 중 먼저 오는 쪽)으로 보면 다음 엔진오일 교체는 2027년 5월쯤이에요. 챙겨 드릴까요? 출처: 현대자동차 취급설명서 일반 조건",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z",
+        "routineKind": "maintenance",
+        "mode": "propose",
+        "condition": {
+          "item": "engine_oil",
+          "baselineAt": "2026-05-09T01:20:00.000Z",
+          "baselineOdometerKm": 31840.5,
+          "kmSinceBaseline": 7299.8,
+          "thresholdKm": 15000,
+          "thresholdMonths": 12,
+          "thresholdSource": "official",
+          "source": "현대자동차 취급설명서 일반 조건",
+          "nextDueAt": "2027-05-09T01:20:00.000Z",
+          "dueBy": "either",
+          "timeZone": "Asia/Seoul"
+        },
+        "checkItems": [
+          "threshold"
+        ],
+        "basis": {
+          "answeredItem": "engine_oil",
+          "windowStart": "2026-05-09T01:20:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "evidenceCount": {
+            "primary": 4,
+            "supporting": 3
+          }
+        }
+      }
+    }
+  ]
+}
