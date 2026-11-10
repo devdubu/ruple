@@ -13,7 +13,7 @@ export type UnavailableReason = 'not_configured' | 'quota_exceeded' | 'no_result
 export interface Unavailable { status: 'unavailable'; reason: UnavailableReason }
 export type Answer<T> = ({ status: 'ok' } & T) | Unavailable;
 
-export interface CarRoute { durationS: number; distanceM: number }
+export interface CarRoute { durationS: number; distanceM: number; tollWon: number | null }
 export interface TransitRoute { durationS: number; walkS: number; transfers: number; fareWon: number | null; modes: string[] }
 export interface PlaceMatch {
   poiId: string; name: string; latitude: number; longitude: number;
@@ -41,7 +41,7 @@ function koreaTime(at: Date) {
 function parseCar(body: unknown): Answer<CarRoute> {
   const first = record(record(list(record(body).features)[0]).properties);
   if (!isNumber(first.totalTime) || !isNumber(first.totalDistance)) return unavailable('invalid_response');
-  return { status: 'ok', durationS: first.totalTime, distanceM: first.totalDistance };
+  return { status: 'ok', durationS: first.totalTime, distanceM: first.totalDistance, tollWon: isNumber(first.totalFare) ? first.totalFare : null };
 }
 
 function parseTransit(body: unknown): Answer<TransitRoute> {
@@ -58,12 +58,15 @@ function parseTransit(body: unknown): Answer<TransitRoute> {
 
 function parsePlaces(body: unknown): Answer<{ places: PlaceMatch[] }> {
   const items = list(record(record(record(body).searchPoiInfo).pois).poi).map(record);
+  // TMAP lists a place's car park under the same id, right after the place. The first entry is the place.
+  const seen = new Set<string>();
   const places = items.flatMap((item): PlaceMatch[] => {
     const latitude = Number(item.frontLat);
     const longitude = Number(item.frontLon);
     const poiId = textOrNull(item.id);
     const name = textOrNull(item.name);
-    if (!poiId || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
+    if (!poiId || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude) || seen.has(poiId)) return [];
+    seen.add(poiId);
     return [{ poiId, name, latitude, longitude, categories: {
       upper: textOrNull(item.upperBizName), middle: textOrNull(item.middleBizName), lower: textOrNull(item.lowerBizName),
     } }];

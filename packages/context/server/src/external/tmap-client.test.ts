@@ -6,7 +6,7 @@ const office = { latitude: 37.4129, longitude: 127.0938 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const answering = (response: Response) => vi.fn<Fetch>(async () => response);
-const carBody = { type: 'FeatureCollection', features: [{ properties: { totalTime: 2460, totalDistance: 24100 } }, { properties: { index: 1 } }] };
+const carBody = { type: 'FeatureCollection', features: [{ properties: { totalTime: 2460, totalDistance: 24100, totalFare: 3000 } }, { properties: { index: 1 } }] };
 const itinerary = (totalTime: number) => ({
   totalTime, totalWalkTime: 540, transferCount: 1, fare: { regular: { totalFare: 1650 } },
   legs: [{ mode: 'WALK' }, { mode: 'SUBWAY' }],
@@ -21,7 +21,7 @@ describe('TMAP client', () => {
 
   it('reads the car route total and sends longitude as X', async () => {
     const fetchFn = answering(json(carBody));
-    await expect(createTmapClient('key', fetchFn).carRoute(home, office)).resolves.toEqual({ status: 'ok', durationS: 2460, distanceM: 24100 });
+    await expect(createTmapClient('key', fetchFn).carRoute(home, office)).resolves.toEqual({ status: 'ok', durationS: 2460, distanceM: 24100, tollWon: 3000 });
     const [url, init] = fetchFn.mock.calls[0];
     expect(url.pathname).toBe('/tmap/routes');
     expect((init.headers as Record<string, string>).appKey).toBe('key');
@@ -51,6 +51,7 @@ describe('TMAP client', () => {
   it('reads place names, coordinates and business categories', async () => {
     const body = { searchPoiInfo: { pois: { poi: [
       { id: '1', name: '합성 정비소', frontLat: '37.4', frontLon: '127.1', upperBizName: '자동차', middleBizName: '정비', lowerBizName: '' },
+      { id: '1', name: '합성 정비소 주차장', frontLat: '37.4', frontLon: '127.1' },
       { id: '', name: '식별자 없음', frontLat: '37.4', frontLon: '127.1' },
     ] } } };
     const fetchFn = answering(json(body));

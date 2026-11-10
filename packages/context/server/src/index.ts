@@ -5,6 +5,8 @@ export * from './proposal/proposal-service';
 export * from './ingest/evidence-service';
 export * from './places/place-service';
 export { createTmapClient, type Answer, type CarRoute, type PlaceMatch, type Point, type RouteProvider, type TransitRoute, type UnavailableReason } from './external/tmap-client';
+export { createStoredRoutes, type StoredAnswer, type StoredRoutes } from './external/stored-routes';
+export { createExternalRetentionJob, EXTERNAL_RETENTION_INTERVAL_MS } from './jobs/external-retention-job';
 export { createJudgmentJob, judgmentIntervalMs } from './jobs/judgment-job';
 export { createDeliveryJob, DELIVERY_INTERVAL_MS } from './jobs/delivery-job';
 export { createHttpAutomationClient } from './outbox/http-automation';
