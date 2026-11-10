@@ -5,6 +5,8 @@ export * from './proposal/proposal-service';
 export * from './ingest/evidence-service';
 export * from './places/place-service';
 export { createJudgmentJob, judgmentIntervalMs } from './jobs/judgment-job';
+export { createDeliveryJob, DELIVERY_INTERVAL_MS } from './jobs/delivery-job';
+export { createHttpAutomationClient } from './outbox/http-automation';
 export type { GeofenceList } from './ingest/geofences';
 export type { IngestRequest, IngestResult } from './ingest/ingest-evidence';
 export type { Modification, ResponseRequest, ResponseResult } from './proposal/respond-to-proposal';

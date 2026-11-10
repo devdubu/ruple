@@ -28,11 +28,12 @@ const MIN = 60_000;
 
 type OutboxRow = typeof schema.outboxEvent.$inferSelect;
 
-async function claim(db: Db, now: Date, limit: number): Promise<OutboxRow[]> {
+async function claim(db: Db, now: Date, limit: number, eventTypes?: OutboxEventType[]): Promise<OutboxRow[]> {
   return db.transaction(async (tx) => {
     const rows = await tx.select().from(schema.outboxEvent)
       .where(and(inArray(schema.outboxEvent.status, ['pending', 'failed', 'sending']),
-        lte(schema.outboxEvent.nextAttemptAt, now)))
+        lte(schema.outboxEvent.nextAttemptAt, now),
+        eventTypes ? inArray(schema.outboxEvent.eventType, eventTypes) : undefined))
       .orderBy(asc(schema.outboxEvent.createdAt)).limit(limit).for('update', { skipLocked: true });
     for (const row of rows) {
       row.attempts += 1;
@@ -113,9 +114,10 @@ async function finish(db: Db, event: OutboxRow, result: DeliveryOutcome | null, 
   });
 }
 
-/** Delivers the events that are due now. Returns what happened to each. */
-export async function deliverDue(db: Db, client: AutomationClient, clock: Clock, limit: number = outboxRule.batchSize) {
-  const claimed = await claim(db, clock.now(), limit);
+/** Delivers the events that are due now, optionally only some types. Returns what happened to each. */
+export async function deliverDue(db: Db, client: AutomationClient, clock: Clock, limit: number = outboxRule.batchSize,
+  eventTypes?: OutboxEventType[]) {
+  const claimed = await claim(db, clock.now(), limit, eventTypes);
   const results = [];
   for (const event of claimed) {
     let result: DeliveryOutcome | null = null;

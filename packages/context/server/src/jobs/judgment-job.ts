@@ -5,6 +5,7 @@ import { runCommuteJudgment } from '../commute/commute-store';
 import * as schema from '../db/schema';
 import type { Clock, DataMode, Db } from '../runtime-types';
 import { runVisitJudgment } from '../visit/visit-store';
+import { createRepeater } from './repeat';
 
 /** A row committed slightly after its received time must not fall between two passes. Judging twice is harmless. */
 const OVERLAP_MS = 60_000;
@@ -32,9 +33,6 @@ export type JudgeSubject = typeof judgeSubject;
  */
 export function createJudgmentJob(db: Db, clock: Clock, judge: JudgeSubject = judgeSubject) {
   let since = new Date(clock.now().getTime() - OVERLAP_MS);
-  let timer: NodeJS.Timeout | undefined;
-  let running: Promise<unknown> | undefined;
-  let stopped = true;
   const retry = new Map<string, { subjectRef: string; dataMode: DataMode }>();
 
   async function runOnce(): Promise<JudgmentPass> {
@@ -60,24 +58,11 @@ export function createJudgmentJob(db: Db, clock: Clock, judge: JudgeSubject = ju
     return pass;
   }
 
-  function schedule(intervalMs: number) {
-    timer = setTimeout(() => {
-      running = runOnce().then((pass) => {
-        if (pass.failed) console.warn(`Context judgment failed for ${pass.failed} subject(s); they will be retried`);
-      }, () => console.warn('Context judgment pass could not read new evidence')).finally(() => {
-        running = undefined;
-        if (!stopped) schedule(intervalMs);
-      });
-    }, intervalMs);
-    timer.unref();
-  }
+  const repeater = createRepeater(() => runOnce().then((pass) => {
+    if (pass.failed) console.warn(`Context judgment failed for ${pass.failed} subject(s); they will be retried`);
+  }, () => console.warn('Context judgment pass could not read new evidence')));
 
-  return {
-    runOnce,
-    start(intervalMs: number) { stopped = false; schedule(intervalMs); },
-    /** Waits for a pass in progress, so the database can be closed right after. */
-    async stop() { stopped = true; clearTimeout(timer); await running; },
-  };
+  return { runOnce, ...repeater };
 }
 
 /** The job runs only when asked for: where it runs on the server is still a project lead decision. */
