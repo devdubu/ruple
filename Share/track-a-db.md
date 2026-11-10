@@ -1,11 +1,11 @@
 # 트랙 A DB
 
-트랙 A가 소유하는 DB `ruple_context`의 표 구성과 데이터 흐름, 공유 DB 적용 방법을 정리합니다. 공유 DB에 이 구조로 올려도 되는지 판단하는 자료입니다.
+트랙 A가 소유하는 DB `ruple_context`의 테이블 구성과 데이터 흐름, 공유 DB 적용 방법을 정리합니다. 공유 DB에 이 구조로 올려도 되는지 판단하는 자료입니다.
 
 - 작성: 2026년 11월 10일, 트랙 A 담당
 - 기준 커밋: `feat/context-core` `99899cd`
-- 표: 업무 표 20개와 개발 도구용 `development_probe` 1개, 외래 키 28개
-- 11월 3일 초안(`Share/db/`, 표 13개)을 구현하면서 표가 늘었습니다. 이 문서가 최신입니다
+- 테이블: 업무 테이블 20개와 개발 도구용 `development_probe` 1개, 외래 키 28개
+- 11월 3일 초안(`Share/db/`, 테이블 13개)을 구현하면서 테이블이 늘었습니다. 이 문서가 최신입니다
 
 ![트랙 A 전체 ERD](track-a-db-erd.svg)
 
@@ -16,9 +16,9 @@
 - 모든 사용자 자료에 `subject_ref`와 `data_mode`가 있고, 합성 자료는 합성으로 표시합니다.
 - 공유 DB에는 합성 자료만 넣습니다.
 
-## 표 구성
+## 테이블 구성
 
-| 영역 | 표 | 하는 일 |
+| 영역 | 테이블 | 하는 일 |
 | --- | --- | --- |
 | 장소 | `place` | 사용자별 장소와 분류, 학습 제외 여부 |
 | 장소 | `geofence` | 장소 도착을 감지할 구역 |
@@ -52,7 +52,7 @@
 
 ```text
 SDK 수집기 또는 합성 이력
-  -> evidence와 세부 표에 저장
+  -> evidence와 세부 테이블에 저장
   -> 방문 판정: place_visit
   -> 패턴과 제안: personal_pattern, routine_proposal
   -> 제안 카드에서 사용자 응답: proposal_response
@@ -65,10 +65,10 @@ SDK 수집기 또는 합성 이력
 
 ## 공유 DB 적용 방법
 
-옮기는 것은 빈 표 구조뿐입니다. 로컬의 합성 자료와 에뮬레이터 값은 옮기지 않습니다.
+옮기는 것은 빈 테이블 구조뿐입니다. 로컬의 합성 자료와 에뮬레이터 값은 옮기지 않습니다.
 
 - 적용 파일: `feat/context-core`의 `packages/context/server/db/migrations` 0000~0003
-- 실행 계정: `ruple_context_migrator`. 개발자 계정은 표를 만들 수 없습니다
+- 실행 계정: `ruple_context_migrator`. 개발자 계정은 테이블을 만들 수 없습니다
 - 명령: 저장소에는 로컬 DB용 명령만 있습니다. `CONTEXT_MIGRATION_URL`에 공유 DB 주소를 주고 `drizzle-kit migrate --config packages/context/server/drizzle.config.ts`를 실행하는 방법이 후보이며, 공유 DB에서는 시험하지 못했습니다
 - 로컬 검증: 같은 PostgreSQL 17 계열의 로컬 DB에 4개 모두 적용되어 있습니다
 
@@ -81,7 +81,7 @@ select count(*) from information_schema.tables where table_schema = 'app';
 ## 앞으로 바뀔 수 있는 부분
 
 - 승인 기기 종류를 저장하기로 하면 `proposal_response`에 열이 하나 늘 수 있습니다.
-- 지름길 같은 경로 개인화와 AI·RAG는 아직 설계 전이고, 시작하면 표가 늘어납니다.
-- 외부 교통 API 응답은 약관상 오래 저장할 수 없어 표를 두지 않는 설계입니다.
+- 지름길 같은 경로 개인화와 AI·RAG는 아직 설계 전이고, 시작하면 테이블이 늘어납니다.
+- 외부 교통 API 응답은 약관상 오래 저장할 수 없어 테이블을 두지 않는 설계입니다.
 
-변경이 생기면 기존 표를 다시 만들지 않고 migration을 추가합니다.
+변경이 생기면 기존 테이블을 다시 만들지 않고 migration을 추가합니다.
