@@ -93,6 +93,16 @@ describe('maintenance (D12)', () => {
       + '출처: 현대자동차 취급설명서 일반 조건');
   });
 
+  it('counts distance only on the car that was serviced', () => {
+    const cars = (rows: typeof odometer, vehicleRef: string) => rows.map((r) => ({ ...r, vehicleRef }));
+    const other = [{ evidenceId: 'x', at: at('2026-10-31', '19:00'), km: 90_000, synthetic: true, vehicleRef: 'car-b' }];
+    const [d] = judgeAccumulation({
+      ...input('engine_oil'), visits: [{ ...shopVisit, vehicleRef: 'car-a' }], odometer: [...cars(odometer, 'car-a'), ...other],
+    }) as MaintenanceDecision[];
+    expect(Math.round(d.kmSinceBaseline!)).toBe(7_300);
+    expect(d.latestOdometer?.km).toBe(39_140.3);
+  });
+
   it('no proposal for other items in the 1st prototype, and no long-cycle card for the shop', () => {
     expect(judgeAccumulation(input('tire'))).toEqual([]);
   });

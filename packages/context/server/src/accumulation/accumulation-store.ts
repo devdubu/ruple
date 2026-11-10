@@ -61,7 +61,7 @@ export async function readAccumulationInput(db: Db, subjectRef: string, dataMode
       registeredSlot: (slot.get(p.id) ?? null) as AccumulationInput['places'][number]['registeredSlot'],
     })),
     visits: visits.map((v) => ({
-      visitId: v.id, placeId: v.placeId, arrivedAt: v.arrivedAt, departedAt: v.departedAt, synthetic: v.includesSynthetic,
+      visitId: v.id, placeId: v.placeId, arrivedAt: v.arrivedAt, departedAt: v.departedAt, synthetic: v.includesSynthetic, vehicleRef: v.vehicleRef,
     })),
     answers: answerRows.filter((r) => r.answer.placeVisitId).map((r) => ({
       evidenceId: r.evidence.id, visitId: r.answer.placeVisitId as string, at: timeOf(r.evidence),
@@ -69,7 +69,7 @@ export async function readAccumulationInput(db: Db, subjectRef: string, dataMode
     })),
     odometer: odometerRows.filter((r) => r.reading.valueNumber !== null).map((r) => ({
       evidenceId: r.evidence.id, at: timeOf(r.evidence), km: r.reading.valueNumber as number,
-      synthetic: r.evidence.dataOrigin === 'synthetic_seed',
+      synthetic: r.evidence.dataOrigin === 'synthetic_seed', vehicleRef: r.evidence.vehicleRef,
     })),
   };
 }

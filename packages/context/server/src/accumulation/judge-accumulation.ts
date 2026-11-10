@@ -58,6 +58,7 @@ export interface VisitInput {
   arrivedAt: Date;
   departedAt: Date | null;
   synthetic: boolean;
+  vehicleRef?: string | null;
 }
 
 export interface MaintenanceAnswerInput {
@@ -69,7 +70,7 @@ export interface MaintenanceAnswerInput {
   synthetic: boolean;
 }
 
-export interface OdometerInput { evidenceId: string; at: Date; km: number; synthetic: boolean }
+export interface OdometerInput { evidenceId: string; at: Date; km: number; synthetic: boolean; vehicleRef?: string | null }
 
 export interface AccumulationInput {
   now: Date;
@@ -215,7 +216,6 @@ export function judgeMaintenance(input: AccumulationInput, place: PlaceInput): M
   if (place.category !== 'maintenance' || place.sensitive || place.learningExcluded) return null;
   // Only what happened before the judgment time counts (review #4).
   const answers = input.answers.filter((a) => !a.at || a.at <= input.now);
-  const odometer = input.odometer.filter((r) => r.at <= input.now);
   const visits = input.visits.filter((v) => v.placeId === place.placeId && v.arrivedAt <= input.now)
     .sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime());
   // The latest answered visit decides; answers other than engine oil give no proposal in the 1st prototype.
@@ -223,6 +223,9 @@ export function judgeMaintenance(input: AccumulationInput, place: PlaceInput): M
   if (!answered?.a || answered.a.item !== 'engine_oil') return null;
   const { v: visit, a: answer } = answered;
   const rule = maintenanceThresholds.engine_oil;
+  // A user may drive more than one car; distance only means something on the car that was serviced.
+  const odometer = input.odometer.filter((r) => r.at <= input.now
+    && (!visit.vehicleRef || !r.vehicleRef || r.vehicleRef === visit.vehicleRef));
 
   // Odometer at the visit: the last reading from the day before arrival up to departure (or 6 hours after arrival).
   const until = visit.departedAt ?? new Date(visit.arrivedAt.getTime() + 6 * 3_600_000);
