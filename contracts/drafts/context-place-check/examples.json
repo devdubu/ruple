@@ -1,0 +1,39 @@
+{
+  "valid": [
+    {
+      "name": "repair-shop-question",
+      "value": {
+        "asOf": "2026-11-02T00:00:00.000Z",
+        "dataMode": "test",
+        "checks": [
+          {
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2",
+            "placeName": "합성 블루핸즈",
+            "visitId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+            "arrivedAt": "2026-11-01T00:00:00.000Z",
+            "question": "is_maintenance",
+            "match": { "provider": "tmap", "name": "합성 블루핸즈", "businessCategory": "교통편의 > 자동차시설 > 지정정비센터", "distanceM": 12, "fetchedAt": "2026-11-01T23:00:00.000Z" }
+          }
+        ]
+      }
+    },
+    {
+      "name": "nothing-to-ask",
+      "value": { "asOf": "2026-11-02T00:00:00.000Z", "dataMode": "real", "checks": [] }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown-question",
+      "value": { "asOf": "2026-11-02T00:00:00.000Z", "dataMode": "test", "checks": [{ "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2", "placeName": "합성", "visitId": "4a04cf72-c86c-5d9c-af7b-9f574659fead", "arrivedAt": "2026-11-01T00:00:00.000Z", "question": "is_cafe", "match": null }] }
+    },
+    {
+      "name": "missing-checks",
+      "value": { "asOf": "2026-11-02T00:00:00.000Z", "dataMode": "test" }
+    },
+    {
+      "name": "too-many-questions",
+      "value": { "asOf": "2026-11-02T00:00:00.000Z", "dataMode": "test", "checks": [{}, {}, {}, {}] }
+    }
+  ]
+}
