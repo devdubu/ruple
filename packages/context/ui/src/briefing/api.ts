@@ -29,6 +29,7 @@ export interface CommuteBriefing {
     car: CarReady | Unavailable;
     transit: TransitReady | Unavailable;
     comparison: { faster: 'car' | 'transit' | 'similar'; differenceS: number; sameTime: boolean } | null;
+    habit: { usualDriveS: number | null; driveDays: number; weekdays: number; windowDays: number };
   } | null;
   vehicle: VehicleFact[];
 }

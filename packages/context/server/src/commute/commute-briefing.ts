@@ -9,6 +9,7 @@ import { currentStatus, type FactStatus } from '../places/place-facts';
 import { approvedCondition, type Modification, type ProposalCondition } from '../proposal/conditions';
 import type { DataMode, Db, Principal } from '../runtime-types';
 import { readCommuteInput } from './commute-store';
+import type { VisitInput } from './judge-commute';
 
 export type BriefingSurface = 'phone' | 'car';
 
@@ -23,6 +24,11 @@ const JUST_LEFT_MS = 60 * MINUTE;
 const NAVIGATION_FRESH_MS = 15 * MINUTE;
 /** Differences below this are not worth a recommendation. */
 const SIMILAR_S = 300;
+/** My own drives over this window make "usual"; fewer days than this say nothing yet. */
+const HABIT_WINDOW_DAYS = 28;
+const HABIT_MIN_DAYS = 3;
+/** A home exit to office arrival outside this range is not one drive (a stop on the way, a missed event). */
+const DRIVE_RANGE_S = { min: 3 * 60, max: 3 * 3600 };
 const VEHICLE_METRICS = ['ev_soc_percent', 'fuel_percent', 'range_remaining_m', 'cabin_temperature_c', 'door_lock'];
 
 type CarSource = 'tmap' | 'pleos_navigation';
@@ -52,8 +58,39 @@ export interface CommuteBriefing {
     car: CarTravel;
     transit: TransitTravel;
     comparison: { faster: 'car' | 'transit' | 'similar'; differenceS: number; sameTime: boolean } | null;
+    /** From the car's own records, not from TMAP: how long the drive usually takes and how often the user drove. */
+    habit: { usualDriveS: number | null; driveDays: number; weekdays: number; windowDays: number };
   } | null;
   vehicle: VehicleFact[];
+}
+
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+};
+
+/** Weekday drives from home to the office over the last four weeks, as the car's zone events recorded them. */
+export function commuteHabit(visits: VisitInput[], homeId: string, officeId: string, now: Date) {
+  const since = now.getTime() - HABIT_WINDOW_DAYS * DAY;
+  const byDate = new Map<string, VisitInput[]>();
+  for (const visit of visits) {
+    if (visit.at.getTime() < since || visit.at > now) continue;
+    const date = new Date(visit.at.getTime() + SEOUL_OFFSET).toISOString().slice(0, 10);
+    if ([0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay())) continue;
+    byDate.set(date, [...(byDate.get(date) ?? []), visit]);
+  }
+  const drives: number[] = [];
+  for (const day of byDate.values()) {
+    const sorted = [...day].sort((a, b) => a.at.getTime() - b.at.getTime());
+    const arrival = sorted.find((v) => v.placeId === officeId && v.kind !== 'geofence_exit');
+    if (!arrival) continue;
+    const exit = sorted.filter((v) => v.placeId === homeId && v.kind === 'geofence_exit' && v.at < arrival.at).pop();
+    const seconds = exit ? (arrival.at.getTime() - exit.at.getTime()) / 1000 : arrival.tripDurationS ?? null;
+    if (seconds !== null && seconds >= DRIVE_RANGE_S.min && seconds <= DRIVE_RANGE_S.max) drives.push(Math.round(seconds));
+  }
+  return { usualDriveS: drives.length >= HABIT_MIN_DAYS ? median(drives) : null, driveDays: drives.length,
+    weekdays: Math.round(HABIT_WINDOW_DAYS * 5 / 7), windowDays: HABIT_WINDOW_DAYS };
 }
 
 /** The usual departure the next time it applies, or today's if it has only just passed. */
@@ -161,7 +198,7 @@ async function registeredPlace(db: Db, subjectRef: string, placeId: string | und
 export async function readCommuteBriefing(db: Db, routes: StoredRoutes, principal: Principal, surface: BriefingSurface, now: Date): Promise<CommuteBriefing> {
   const subjectRef = principal.userId;
   const dataMode = await latestDataMode(db, principal);
-  const { registered } = await readCommuteInput(db, subjectRef, dataMode, now);
+  const { registered, visits } = await readCommuteInput(db, subjectRef, dataMode, now);
   const home = await registeredPlace(db, subjectRef, registered.homePlaceId);
   const office = await registeredPlace(db, subjectRef, registered.officePlaceId);
   const vehicle = await vehicleFacts(db, principal, dataMode, now);
@@ -183,7 +220,7 @@ export async function readCommuteBriefing(db: Db, routes: StoredRoutes, principa
     trip: {
       from: { placeId: home.id, name: home.name }, to: { placeId: office.id, name: office.name },
       departure: usual && departAt ? { localTime: usual.localTime, at: departAt.toISOString(), basis: usual.basis } : null,
-      car, transit, comparison: compare(car, transit),
+      car, transit, comparison: compare(car, transit), habit: commuteHabit(visits, home.id, office.id, now),
     },
   };
 }

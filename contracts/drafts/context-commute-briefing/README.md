@@ -34,6 +34,7 @@
 - `car.basis`: 출발까지 15분 넘게 남았으면 `predicted`(타임머신), 아니면 `now`입니다.
 - `comparison.sameTime`: TMAP 대중교통은 미래 출발 소요시간을 주지 않습니다. 자동차가 `predicted`이면 `false`이고 화면에 대중교통은 지금 기준임을 표시합니다.
 - `comparison.faster`: 차이가 5분 이하이면 `similar`입니다. 어느 한쪽이 `unavailable`이면 `comparison`은 `null`입니다.
+- `trip.habit`: 차량 구역 기록으로 본 내 출근입니다. `usualDriveS`는 최근 4주 평일에 집을 나와 회사에 도착하기까지의 중앙값이고 3일 미만이면 `null`입니다. TMAP 값이 아니므로 오늘 예측과 비교해 "평소보다 몇 분"을 보여 주는 데 씁니다. 차 밖의 출근(대중교통, 재택)은 기록되지 않습니다.
 - `vehicle[].status`: 14일 넘게 다시 받지 못한 값은 `stale`입니다. 차 밖에서는 최신 값이 아닐 수 있어 `receivedAt`을 함께 표시합니다.
 
 ## 민감정보와 보존

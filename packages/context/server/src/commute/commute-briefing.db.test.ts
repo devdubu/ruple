@@ -10,7 +10,7 @@ import { buildCommuteScenario, commuteScenario, seoulTime } from '../synthetic/c
 import { loadScenario } from '../synthetic/load';
 import { clearSubjects } from '../testing/clear-subjects';
 import { expectShape } from '../testing/draft-contracts';
-import { readCommuteBriefing, nextDeparture } from './commute-briefing';
+import { commuteHabit, readCommuteBriefing, nextDeparture } from './commute-briefing';
 import { runCommuteJudgment } from './commute-store';
 
 const url = process.env.CONTEXT_DATABASE_URL;
@@ -72,6 +72,21 @@ describe('next departure', () => {
   });
 });
 
+describe('my commute habit', () => {
+  const now = new Date('2026-11-07T00:00:00+09:00');
+  const zone = (kind: 'geofence_exit' | 'geofence_enter', placeId: string, iso: string) => ({ evidenceId: iso + kind, placeId, kind, at: new Date(iso), synthetic: true });
+  const drive = (date: string, out: string, arrive: string) => [zone('geofence_exit', 'home', `${date}T${out}:00+09:00`), zone('geofence_enter', 'office', `${date}T${arrive}:00+09:00`)];
+  it('takes the middle of my weekday drives from home to the office', () => {
+    const visits = [...drive('2026-11-02', '08:00', '08:30'), ...drive('2026-11-03', '08:05', '08:40'), ...drive('2026-11-04', '07:55', '08:20'),
+      ...drive('2026-11-01', '10:00', '10:10')];
+    expect(commuteHabit(visits, 'home', 'office', now)).toEqual({ usualDriveS: 1800, driveDays: 3, weekdays: 20, windowDays: 28 });
+  });
+  it('waits for three drives and ignores what cannot be one drive', () => {
+    const visits = [...drive('2026-11-02', '08:00', '08:30'), ...drive('2026-11-03', '06:00', '11:30'), ...drive('2026-11-04', '08:00', '08:01')];
+    expect(commuteHabit(visits, 'home', 'office', now)).toMatchObject({ usualDriveS: null, driveDays: 1 });
+  });
+});
+
 describe.skipIf(!url)('commute briefing on the local database', () => {
   let resource: ReturnType<typeof createDatabase>;
   beforeAll(() => { resource = createDatabase(url as string); });
@@ -100,6 +115,10 @@ describe.skipIf(!url)('commute briefing on the local database', () => {
     expect(briefing.trip?.car).toMatchObject({ status: 'ok', source: 'tmap', basis: 'predicted' });
     expect(briefing.trip?.comparison).toEqual({ faster: 'car', differenceS: 1500, sameTime: false });
     expect(seen.carDepartAt[0]?.toISOString()).toBe(briefing.trip?.departure?.at);
+    // The scenario drives 33 to 37 minutes; usual comes from those records, not from TMAP.
+    expect(briefing.trip?.habit.usualDriveS).toBeGreaterThanOrEqual(33 * 60);
+    expect(briefing.trip?.habit.usualDriveS).toBeLessThanOrEqual(37 * 60);
+    expect(briefing.trip?.habit.driveDays).toBeGreaterThan(10);
   }));
 
   it('uses today\'s traffic when departure is close', () => withCommute(async (tx) => {

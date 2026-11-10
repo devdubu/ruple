@@ -19,6 +19,7 @@ const ready: Briefing = {
     car: { status: 'ok', fetchedAt, source: 'tmap', basis: 'predicted', durationS: 2460, distanceM: 24_100, tollWon: 1200 },
     transit: { status: 'ok', fetchedAt, source: 'tmap', basis: 'now', durationS: 3900, walkS: 540, transfers: 1, fareWon: 1650, modes: ['SUBWAY'] },
     comparison: { faster: 'car', differenceS: 1440, sameTime: false },
+    habit: { usualDriveS: 1800, driveDays: 18, weekdays: 20, windowDays: 28 },
   },
   vehicle: [
     { metric: 'ev_soc_percent', area: null, source: 'pleos_vehicle', status: 'present', value: 62, unit: 'percent', receivedAt: fetchedAt, lastConfirmedAt: null },
@@ -55,6 +56,35 @@ describe('commute briefing', () => {
     const transit = { ...trip.transit, durationS: 3813 } as NonNullable<Briefing['trip']>['transit'];
     show({ ...ready, trip: { ...trip, car, transit, comparison: { faster: 'car', differenceS: 863, sameTime: false } } });
     expect(await screen.findByText('자동차가 15분 더 빨라요')).toBeVisible();
+  });
+
+  it('compares today with my own usual drive, from the car records', async () => {
+    show(ready);
+    expect(await screen.findByText('평소 30분보다 11분 더 걸려요')).toBeVisible();
+    expect(screen.getByText(/최근 4주 평일 20일 중 18일 차로 출근하셨어요/)).toBeVisible();
+  });
+
+  it('says nothing about usual before there are enough drives', async () => {
+    const trip = ready.trip as NonNullable<Briefing['trip']>;
+    show({ ...ready, trip: { ...trip, habit: { usualDriveS: null, driveDays: 1, weekdays: 20, windowDays: 28 } } });
+    await screen.findByText('자동차가 24분 더 빨라요');
+    expect(screen.queryByText(/평소 [0-9]+분/)).toBeNull();
+  });
+
+  it('points out a clearly faster transit to someone who nearly always drives, and only then', async () => {
+    const trip = ready.trip as NonNullable<Briefing['trip']>;
+    const car = { ...trip.car, durationS: 4800 } as NonNullable<Briefing['trip']>['car'];
+    const comparison = { faster: 'transit' as const, differenceS: 900, sameTime: false };
+    show({ ...ready, trip: { ...trip, car, comparison } });
+    expect(await screen.findByText('오늘은 대중교통이 15분 더 빨라요')).toBeVisible();
+  });
+
+  it('states the same difference plainly to someone who rarely drives', async () => {
+    const trip = ready.trip as NonNullable<Briefing['trip']>;
+    const car = { ...trip.car, durationS: 4800 } as NonNullable<Briefing['trip']>['car'];
+    const comparison = { faster: 'transit' as const, differenceS: 900, sameTime: false };
+    show({ ...ready, trip: { ...trip, car, comparison, habit: { usualDriveS: null, driveDays: 4, weekdays: 20, windowDays: 28 } } });
+    expect(await screen.findByText('대중교통이 15분 더 빨라요')).toBeVisible();
   });
 
   it('shows the last vehicle values, marks an old one and leaves out what never arrived', async () => {

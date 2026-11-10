@@ -41,12 +41,32 @@ function transitSummary(transit: TransitReady) {
 }
 
 /** The difference of the two times shown on the card, so the numbers on the screen add up. */
+/** Someone who drives nearly every day only needs telling when the other way is clearly better today. */
+const mostlyDrives = (habit: NonNullable<Briefing['trip']>['habit']) => habit.driveDays >= habit.weekdays * 0.7;
+const NOTABLE_GAP_MIN = 10;
+
 function comparisonText(trip: NonNullable<Briefing['trip']>) {
-  const { comparison, car, transit } = trip;
+  const { comparison, car, transit, habit } = trip;
   if (!comparison || car.status !== 'ok' || transit.status !== 'ok') return null;
   if (comparison.faster === 'similar') return '자동차와 대중교통이 비슷하게 걸려요';
   const gap = Math.abs(wholeMinutes(car.durationS) - wholeMinutes(transit.durationS));
-  return `${comparison.faster === 'car' ? '자동차' : '대중교통'}가 ${gap}분 더 빨라요`;
+  if (comparison.faster === 'transit' && mostlyDrives(habit) && gap >= NOTABLE_GAP_MIN) return `오늘은 대중교통이 ${gap}분 더 빨라요`;
+  return `${comparison.faster === 'car' ? '자동차가' : '대중교통이'} ${gap}분 더 빨라요`;
+}
+
+/** Today's drive against my own usual drive. TMAP gives the first, the car's records the second. */
+function versusUsual(trip: NonNullable<Briefing['trip']>) {
+  const { car, habit } = trip;
+  if (car.status !== 'ok' || habit.usualDriveS === null) return null;
+  const gap = wholeMinutes(car.durationS) - wholeMinutes(habit.usualDriveS);
+  const usual = `평소 ${minutes(habit.usualDriveS)}`;
+  if (Math.abs(gap) < 5) return `${usual}와 비슷해요`;
+  return `${usual}보다 ${Math.abs(gap)}분 ${gap > 0 ? '더 걸려요' : '덜 걸려요'}`;
+}
+
+function habitText(habit: NonNullable<Briefing['trip']>['habit']) {
+  if (!habit.driveDays) return '최근 4주 차로 출근한 기록이 없어요';
+  return `최근 4주 평일 ${habit.weekdays}일 중 ${habit.driveDays}일 차로 출근하셨어요`;
 }
 
 const factLabels: Record<string, (value: number | string) => [string, string]> = {
@@ -96,8 +116,10 @@ function Body({ briefing }: { briefing: Briefing }) {
     </CardHeader>
     <CardContent className="grid gap-4">
       <Row label="자동차" answer={trip.car} summary={trip.car.status === 'ok' ? carSummary(trip.car) : ''} source={trip.car.status === 'ok' ? carSource(trip.car) : ''} />
+      {versusUsual(trip) && <p className="text-sm font-medium">{versusUsual(trip)}</p>}
       <Row label="대중교통" answer={trip.transit} summary={trip.transit.status === 'ok' ? transitSummary(trip.transit) : ''}
         source={trip.transit.status === 'ok' ? `TMAP 지금 시각 기준 · ${seoulTime(trip.transit.fetchedAt)} 확인` : ''} />
+      <p className="text-xs text-muted-foreground">{habitText(trip.habit)} · 차량 기록 기준</p>
       <VehicleFacts facts={briefing.vehicle} />
     </CardContent>
   </Card>;
