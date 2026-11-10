@@ -52,6 +52,8 @@ export const declarationKeys = [
   'engine_oil_change_interval_km', 'engine_oil_change_interval_months',
   // Core design additions: an interval the user chose, and the item serviced at a maintenance visit.
   'visit_interval_days', 'maintenance_item_done',
+  // Added for the place check card: the user's answer about what kind of place this is.
+  'place_category_confirmed',
 ] as const;
 /** value_text of a maintenance_item_done declaration. */
 export const maintenanceItemAnswers = ['engine_oil', 'tire', 'other', 'unknown'] as const;
@@ -104,6 +106,12 @@ export const baselineItems = ['visit', 'engine_oil', 'tire', 'other'] as const;
 export const thresholdSources = ['official', 'user', 'history'] as const;
 /** dormant: more than twice the threshold has passed without a visit. */
 export const baselineStates = ['active', 'dormant'] as const;
+
+// ── External APIs ───────────────────────────────────────────────────────
+
+export const externalProviders = ['tmap'] as const;
+export const externalOperations = ['car_route', 'car_prediction', 'transit_route', 'place_search'] as const;
+export const externalOutcomes = ['ok', 'unavailable'] as const;
 
 // ── Delivery to track B ─────────────────────────────────────────────────
 

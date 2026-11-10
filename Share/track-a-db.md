@@ -4,7 +4,7 @@
 
 - 작성: 2026년 11월 10일, 트랙 A 담당
 - 기준 커밋: `feat/context-core` `99899cd`
-- 테이블: 업무 테이블 20개와 개발 도구용 `development_probe` 1개, 외래 키 28개
+- 테이블: 업무 테이블 21개와 개발 도구용 `development_probe` 1개, 외래 키 28개
 - 11월 3일 초안(`Share/db/`, 테이블 13개)을 구현하면서 테이블이 늘었습니다. 이 문서가 최신입니다
 
 ![트랙 A 전체 ERD](track-a-db-erd.svg)
@@ -40,8 +40,9 @@
 | 제안과 반응 | `routine_tuning` | 거절 억제와 사용자가 고친 값 |
 | 승인 뒤 | `accumulation_baseline` | 장주기와 정비의 다음 시점 기준점 |
 | 승인 뒤 | `outbox_event` | B로 보낼 일과 전달 결과 |
+| 외부 API | `external_api_call` | TMAP 응답의 짧은 재사용과 하루 호출 수. 24시간 전에 지움 |
 
-그림에 선으로 나오지 않는 관계가 네 개 있습니다. 판과 무관하게 유지하거나 대상이 B에 있어 외래 키를 두지 않았습니다.
+그림에 선으로 나오지 않는 관계가 네 개 있습니다. `external_api_call`은 다른 테이블과 관계가 없어 그림에 넣지 않았습니다. 판과 무관하게 유지하거나 대상이 B에 있어 외래 키를 두지 않았습니다.
 
 - `routine_tuning.proposal_id`는 제안을 가리킵니다.
 - `outbox_event.aggregate_ref`는 응답 또는 기준점을 가리킵니다.
@@ -82,13 +83,13 @@ docker compose up -d --wait
 
 옮기는 것은 빈 테이블 구조뿐입니다. 로컬의 합성 자료와 에뮬레이터 값은 옮기지 않습니다.
 
-- 적용 파일: `feat/context-core`의 `packages/context/server/db/migrations` 0000~0003
+- 적용 파일: `feat/context-core`의 `packages/context/server/db/migrations` 0000~0004
 - 실행 계정: `ruple_context_migrator`. 개발자 계정은 테이블을 만들 수 없습니다
 - 이 Docker용 SQL을 공유 DB에 직접 실행하면 적용 기록이 남지 않아 다음 migration이 실패합니다. 공유 DB는 아래 명령으로 적용합니다
 - 명령: 저장소에는 로컬 DB용 명령만 있습니다. `CONTEXT_MIGRATION_URL`에 공유 DB 주소를 주고 `drizzle-kit migrate --config packages/context/server/drizzle.config.ts`를 실행하는 방법이 후보이며, 공유 DB에서는 시험하지 못했습니다
-- 로컬 검증: 같은 PostgreSQL 17 계열의 로컬 DB에 4개 모두 적용되어 있습니다
+- 로컬 검증: 같은 PostgreSQL 17 계열의 로컬 DB에 5개 모두 적용합니다
 
-적용 뒤 아래 쿼리의 결과가 21이면 정상입니다.
+적용 뒤 아래 쿼리의 결과가 22이면 정상입니다.
 
 ```sql
 select count(*) from information_schema.tables where table_schema = 'app';
@@ -96,7 +97,6 @@ select count(*) from information_schema.tables where table_schema = 'app';
 
 ## 앞으로 바뀔 수 있는 부분
 
-- 11월 15일 범위에서는 TMAP 응답을 24시간 안에 지우는 임시 테이블 1개와 정비소 확인 답을 저장할 값 1개가 늘어납니다.
 - 공통 신원에 기기 종류가 생기면 `proposal_response`에 nullable 컬럼이 하나 늘 수 있습니다.
 - 지름길은 위치 궤적 테이블이, RAG는 문서와 벡터 테이블이 늘어납니다.
 - 외부 교통 API 응답은 약관상 임시로만 두고 근거나 학습 자료로 쌓지 않습니다.
