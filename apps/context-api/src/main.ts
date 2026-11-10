@@ -1,4 +1,6 @@
-import { createDatabase, createEvidenceService, createPlaceService, createProposalService } from '@ruple/context-server';
+import {
+  createDatabase, createEvidenceService, createJudgmentJob, createPlaceService, createProposalService, judgmentIntervalMs,
+} from '@ruple/context-server';
 import { runService } from '@ruple/platform-server';
 import { serviceOptions } from './app';
 
@@ -9,12 +11,15 @@ function options() {
   if (!url) return serviceOptions();
   const resource = createDatabase(url);
   const clock = { now: () => new Date() };
+  const job = createJudgmentJob(resource.db, clock);
+  const intervalMs = judgmentIntervalMs(process.env.CONTEXT_JUDGMENT_INTERVAL_SECONDS);
+  if (intervalMs) job.start(intervalMs);
   return serviceOptions({
     proposals: createProposalService(resource.db, clock),
     evidence: createEvidenceService(resource.db, clock),
     places: createPlaceService(resource.db, clock),
     readinessChecks: [() => resource.ready()],
-    shutdown: () => resource.close(),
+    shutdown: async () => { await job.stop(); await resource.close(); },
   });
 }
 
