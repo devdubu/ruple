@@ -162,6 +162,39 @@ describe.skipIf(!url)('adjusting approved routines', () => {
     expect(row.estimatedCondition).toMatchObject({ departure: '07:30' });
   }, { departureLocalTime: '07:30' }));
 
+  describe('a card that could only ask', () => {
+    const early = new Date('2026-10-07T00:00:00+09:00');
+    async function withConfirmCard(run: (tx: Db, proposalId: string) => Promise<void>) {
+      try {
+        await resource.db.transaction(async (tx) => {
+          await clearSubjects(tx, [subject]);
+          await loadScenario(tx, buildCommuteScenario());
+          await runCommuteJudgment(tx, subject, 'test', early);
+          const { proposals: [card] } = await listProposals(tx, subject);
+          expect(card.mode).toBe('confirm');
+          await run(tx, card.proposalId);
+          throw new RolledBack();
+        });
+      } catch (error) { if (!(error instanceof RolledBack)) throw error; }
+    }
+
+    it('becomes a real proposal once the records support one', () => withConfirmCard(async (tx, proposalId) => {
+      await runCommuteJudgment(tx, subject, 'test', judgedAt);
+      const { proposals } = await listProposals(tx, subject);
+      expect(proposals).toHaveLength(1);
+      expect(proposals[0]).toMatchObject({ proposalId, version: 2, mode: 'timed' });
+      const [first] = await tx.select().from(schema.routineProposal).where(and(eq(schema.routineProposal.proposalId, proposalId), eq(schema.routineProposal.version, 1)));
+      expect(first.status).toBe('superseded');
+    }));
+
+    it('stays put while the user has put it off', () => withConfirmCard(async (tx, proposalId) => {
+      await respondToProposal(tx, user, proposalId, { commandId: randomUUID(), version: 1, response: 'postponed' }, clock(early));
+      await runCommuteJudgment(tx, subject, 'test', judgedAt);
+      const rows = await tx.select().from(schema.routineProposal).where(eq(schema.routineProposal.proposalId, proposalId));
+      expect(rows).toHaveLength(1);
+    }));
+  });
+
   it('offers the interval the user now keeps for a long-cycle routine', async () => {
     const wash = carWashScenario.subjectRef;
     const washer: Principal = { userId: wash, source: 'development' };

@@ -76,7 +76,7 @@ export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: 
   return db.transaction(async (tx) => {
     const [target] = await tx.select().from(schema.place).where(eq(schema.place.id, placeId));
     if (target?.learningExcludedAt || target?.usageStoppedAt) return {};
-    const slot = await proposalSlot(tx, proposalId, now);
+    const slot = await proposalSlot(tx, proposalId, now, { from: 'confirm', to: timed ? 'timed' : 'confirm' });
     if (!slot.write) return { patternId: slot.patternId ?? undefined, proposalId, proposalCreated: false };
     const { version } = slot;
 

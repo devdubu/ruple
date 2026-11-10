@@ -53,10 +53,22 @@ export async function recomputeTuning(db: Db, subjectRef: string, now: Date) {
  * back as a new version only after its hold ends. Without a recalculated tuning row nothing is written, so a stale
  * table can never bring a rejected proposal back.
  */
-export async function proposalSlot(tx: Db, proposalId: string, now: Date) {
+export async function proposalSlot(tx: Db, proposalId: string, now: Date, upgrade?: { from: 'confirm' | 'ask'; to: string }) {
   const [latest] = await tx.select().from(schema.routineProposal).where(eq(schema.routineProposal.proposalId, proposalId))
     .orderBy(desc(schema.routineProposal.version)).limit(1);
   if (!latest) return { write: true as const, version: 1, patternId: null, userValue: null };
+  // A card that could only ask gives way to a real proposal once the records can support one, unless the user is
+  // already answering it or has put it off.
+  if (upgrade && latest.status === 'proposed' && latest.mode === upgrade.from && upgrade.to !== upgrade.from && !(latest.hiddenUntil && latest.hiddenUntil > now)) {
+    const answering = await tx.select({ id: schema.proposalResponse.id }).from(schema.proposalResponse)
+      .where(and(eq(schema.proposalResponse.proposalId, proposalId), eq(schema.proposalResponse.version, latest.version),
+        inArray(schema.proposalResponse.approvalState, ['pending', 'unknown']))).limit(1);
+    if (!answering.length) {
+      await tx.update(schema.routineProposal).set({ status: 'superseded' })
+        .where(and(eq(schema.routineProposal.proposalId, proposalId), eq(schema.routineProposal.version, latest.version)));
+      return { write: true as const, version: latest.version + 1, patternId: latest.patternId, userValue: null };
+    }
+  }
   const [tuning] = await tx.select().from(schema.routineTuning).where(eq(schema.routineTuning.proposalId, proposalId));
   const canReturn = tuning && !isSuppressed(tuning, now)
     && (latest.status === 'rejected' || (latest.status === 'approved' && tuning.reason === 'routine_deleted'));

@@ -167,7 +167,7 @@ export async function saveAccumulationDecision(db: Db, subjectRef: string, dataM
   return db.transaction(async (tx) => {
     // Two judgments of the same subject at once take turns here, so the second sees the first proposal (review #8).
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accumulation-proposal:${proposalId}`}, 0))`);
-    const slot = await proposalSlot(tx, proposalId, now);
+    const slot = await proposalSlot(tx, proposalId, now, { from: 'ask', to: decision.mode });
     if (!slot.write) return { proposalId, proposalCreated: false };
     const { version } = slot;
 
