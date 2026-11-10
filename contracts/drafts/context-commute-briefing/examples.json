@@ -1,0 +1,71 @@
+{
+  "valid": [
+    {
+      "name": "predicted-drive-and-transit",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "surface": "phone",
+        "missingPlaces": [],
+        "trip": {
+          "from": { "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2", "name": "합성 집(서울시청)" },
+          "to": { "placeId": "4a3f6e1b-7c2d-5e8f-9a1b-2c3d4e5f6a7b", "name": "합성 회사(42dot 판교)" },
+          "departure": { "localTime": "08:05", "at": "2026-11-01T23:05:00.000Z", "basis": "pattern" },
+          "car": { "status": "ok", "fetchedAt": "2026-11-01T14:50:00.000Z", "source": "tmap", "basis": "predicted", "durationS": 2460, "distanceM": 24100, "tollWon": 1200 },
+          "transit": { "status": "ok", "fetchedAt": "2026-11-01T13:00:00.000Z", "source": "tmap", "basis": "now", "durationS": 3900, "walkS": 540, "transfers": 1, "fareWon": 1650, "modes": ["WALK", "SUBWAY", "WALK"] },
+          "comparison": { "faster": "car", "differenceS": 1440, "sameTime": false }
+        },
+        "vehicle": [
+          { "metric": "ev_soc_percent", "area": null, "source": "pleos_vehicle", "status": "present", "value": 62, "unit": "percent", "receivedAt": "2026-11-01T09:30:00.000Z", "lastConfirmedAt": null }
+        ]
+      }
+    },
+    {
+      "name": "transit-limit-reached",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "test",
+        "surface": "car",
+        "missingPlaces": [],
+        "trip": {
+          "from": { "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2", "name": "합성 집(서울시청)" },
+          "to": { "placeId": "4a3f6e1b-7c2d-5e8f-9a1b-2c3d4e5f6a7b", "name": "합성 회사(42dot 판교)" },
+          "departure": null,
+          "car": { "status": "ok", "fetchedAt": "2026-11-01T14:59:00.000Z", "source": "pleos_navigation", "basis": "now", "durationS": 2300, "distanceM": 24000, "tollWon": null },
+          "transit": { "status": "unavailable", "reason": "quota_exceeded" },
+          "comparison": null
+        },
+        "vehicle": []
+      }
+    },
+    {
+      "name": "no-office-registered",
+      "value": {
+        "asOf": "2026-11-01T15:00:00.000Z",
+        "dataMode": "real",
+        "surface": "phone",
+        "missingPlaces": ["office"],
+        "trip": null,
+        "vehicle": []
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown-surface",
+      "value": { "asOf": "2026-11-01T15:00:00.000Z", "dataMode": "test", "surface": "watch", "missingPlaces": [], "trip": null, "vehicle": [] }
+    },
+    {
+      "name": "time-without-utc",
+      "value": { "asOf": "2026-11-02 00:00", "dataMode": "test", "surface": "phone", "missingPlaces": [], "trip": null, "vehicle": [] }
+    },
+    {
+      "name": "unknown-missing-place",
+      "value": { "asOf": "2026-11-01T15:00:00.000Z", "dataMode": "test", "surface": "phone", "missingPlaces": ["gym"], "trip": null, "vehicle": [] }
+    },
+    {
+      "name": "vehicle-value-without-source",
+      "value": { "asOf": "2026-11-01T15:00:00.000Z", "dataMode": "test", "surface": "phone", "missingPlaces": [], "trip": null, "vehicle": [{ "metric": "door_lock", "area": null, "status": "present", "value": "LOCKED", "unit": null, "receivedAt": "2026-11-01T09:30:00.000Z", "lastConfirmedAt": null }] }
+    }
+  ]
+}

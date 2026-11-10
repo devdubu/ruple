@@ -1,6 +1,7 @@
 import { apiErrorDetails } from '@ruple/platform-client';
 import { AsyncContent, HomeCard, PageHeading, useDeviceProfile, type FeatureEntry } from '@ruple/presentation';
 import { useState } from 'react';
+import { CommuteBriefing } from './briefing/commute-briefing';
 import { LearnedPlaces } from './places/learned-places';
 import { useProposals, type ResponseResult } from './proposals/api';
 import { ProposalCard, proposalTitle } from './proposals/proposal-card';
@@ -21,6 +22,7 @@ function ContextPage() {
   return <div className="grid gap-8">
     <PageHeading title="근거와 제안" description="이동 기록과 등록 장소를 바탕으로 나에게 맞는 루틴을 살펴보세요." />
     <p role="status" className={notice ? 'text-sm font-medium' : 'sr-only'}>{notice}</p>
+    <CommuteBriefing />
     <AsyncContent data={proposals.data} isPending={proposals.isPending} isError={proposals.isError} fetchStatus={proposals.fetchStatus}
       isEmpty={(items) => items.length === 0} errorMessage={failure?.message} requestId={failure?.requestId}
       onRetry={() => void proposals.refetch()} emptyTitle="지금은 제안이 없어요"

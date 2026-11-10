@@ -37,6 +37,7 @@ function setup(proposals: unknown[], answers: Answer[] = [], places: unknown[] =
       posts.push({ url: String(url), body: init.body ? JSON.parse(init.body as string) : {} });
       return (answers.shift() ?? (() => Response.json({ response: 'approved', approval: { state: 'pending' } })))();
     }
+    if (String(url).includes('/commute-briefing')) return Response.json({ asOf: 'now', dataMode: 'test', surface: 'phone', missingPlaces: ['home'], trip: null, vehicle: [] });
     return String(url).includes('/context/places') ? Response.json({ places }) : Response.json({ proposals });
   }) as unknown as typeof globalThis.fetch;
   const client = createApiClient({ baseUrl: '/services/context', fetch });

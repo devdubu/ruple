@@ -1,6 +1,6 @@
 import {
-  createDatabase, createDeliveryJob, createEvidenceService, createExternalRetentionJob, createHttpAutomationClient, createJudgmentJob,
-  createPlaceService, createProposalService, DELIVERY_INTERVAL_MS, EXTERNAL_RETENTION_INTERVAL_MS, judgmentIntervalMs,
+  createBriefingService, createDatabase, createDeliveryJob, createEvidenceService, createExternalRetentionJob, createHttpAutomationClient, createJudgmentJob,
+  createPlaceService, createProposalService, createStoredRoutes, createTmapClient, DELIVERY_INTERVAL_MS, EXTERNAL_RETENTION_INTERVAL_MS, judgmentIntervalMs,
 } from '@ruple/context-server';
 import { runService } from '@ruple/platform-server';
 import { serviceOptions } from './app';
@@ -22,10 +22,13 @@ function options() {
   // TMAP answers are short-lived by its terms, so this runs whether or not a key is set.
   const retention = createExternalRetentionJob(resource.db, clock);
   retention.start(EXTERNAL_RETENTION_INTERVAL_MS);
+  // Without a key the briefing and search answer "not configured"; the rest of the service is unaffected.
+  const routes = createStoredRoutes(resource.db, createTmapClient(process.env.TMAP_APP_KEY), clock);
   return serviceOptions({
     proposals: createProposalService(resource.db, clock),
     evidence: createEvidenceService(resource.db, clock),
     places: createPlaceService(resource.db, clock),
+    briefing: createBriefingService(resource.db, routes, clock),
     readinessChecks: [() => resource.ready()],
     shutdown: async () => { await job.stop(); await delivery?.stop(); await retention.stop(); await resource.close(); },
   });

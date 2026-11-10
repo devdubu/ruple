@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ruple:contract:context-commute-briefing:0.1.0",
+  "title": "DRAFT context-commute-briefing",
+  "description": "출근 전에 보는 자동차와 대중교통 비교, 차량의 마지막 상태. 앱 화면이 사용자 신원으로 트랙 A에 묻는다. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
+  "$ref": "#/$defs/commuteBriefing",
+  "$defs": {
+    "utcTime": {
+      "type": "string",
+      "description": "UTC로 정규화한 RFC 3339 시각",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|\\+00:00)$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "unavailable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reason"],
+      "properties": {
+        "status": { "const": "unavailable" },
+        "reason": {
+          "description": "not_configured 키 없음, quota_exceeded 오늘 한도 소진, no_result 경로 없음, provider_error 호출 실패, invalid_response 응답 해석 실패",
+          "enum": ["not_configured", "quota_exceeded", "no_result", "provider_error", "invalid_response"]
+        }
+      }
+    },
+    "carReady": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "fetchedAt", "source", "basis", "durationS", "distanceM", "tollWon"],
+      "properties": {
+        "status": { "const": "ok" },
+        "fetchedAt": { "$ref": "#/$defs/utcTime", "description": "값을 만든 시각. 재사용한 값이면 처음 받은 시각" },
+        "source": { "description": "tmap 또는 차량 내비(pleos_navigation)", "enum": ["tmap", "pleos_navigation"] },
+        "basis": { "description": "now 지금 교통, predicted 평소 출발 시각의 예측", "enum": ["now", "predicted"] },
+        "durationS": { "type": "integer", "minimum": 0 },
+        "distanceM": { "type": "integer", "minimum": 0 },
+        "tollWon": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "transitReady": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "fetchedAt", "source", "basis", "durationS", "walkS", "transfers", "fareWon", "modes"],
+      "properties": {
+        "status": { "const": "ok" },
+        "fetchedAt": { "$ref": "#/$defs/utcTime" },
+        "source": { "const": "tmap" },
+        "basis": { "const": "now", "description": "TMAP 대중교통은 미래 출발 시각 소요시간을 주지 않아 항상 지금 기준" },
+        "durationS": { "type": "integer", "minimum": 0 },
+        "walkS": { "type": "integer", "minimum": 0 },
+        "transfers": { "type": "integer", "minimum": 0 },
+        "fareWon": { "type": ["integer", "null"], "minimum": 0 },
+        "modes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "placeRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["placeId", "name"],
+      "properties": {
+        "placeId": { "$ref": "#/$defs/uuid" },
+        "name": { "type": ["string", "null"] }
+      }
+    },
+    "departure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["localTime", "at", "basis"],
+      "properties": {
+        "localTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "description": "Asia/Seoul 기준 출발 시각" },
+        "at": { "$ref": "#/$defs/utcTime", "description": "다음 출발 시각. 방금 지났으면 오늘 시각" },
+        "basis": { "description": "approved 승인한 시각, pattern 이동 기록에서 읽은 시각", "enum": ["approved", "pattern"] }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["faster", "differenceS", "sameTime"],
+      "properties": {
+        "faster": { "description": "similar는 차이가 5분 이하", "enum": ["car", "transit", "similar"] },
+        "differenceS": { "type": "integer", "minimum": 0 },
+        "sameTime": { "type": "boolean", "description": "false면 자동차는 예측 시각, 대중교통은 지금 기준이다" }
+      }
+    },
+    "trip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "departure", "car", "transit", "comparison"],
+      "properties": {
+        "from": { "$ref": "#/$defs/placeRef" },
+        "to": { "$ref": "#/$defs/placeRef" },
+        "departure": { "oneOf": [{ "$ref": "#/$defs/departure" }, { "type": "null" }] },
+        "car": { "oneOf": [{ "$ref": "#/$defs/carReady" }, { "$ref": "#/$defs/unavailable" }] },
+        "transit": { "oneOf": [{ "$ref": "#/$defs/transitReady" }, { "$ref": "#/$defs/unavailable" }] },
+        "comparison": { "oneOf": [{ "$ref": "#/$defs/comparison" }, { "type": "null" }] }
+      }
+    },
+    "vehicleFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "area", "source", "status", "value", "unit", "receivedAt", "lastConfirmedAt"],
+      "properties": {
+        "metric": { "enum": ["ev_soc_percent", "fuel_percent", "range_remaining_m", "cabin_temperature_c", "door_lock"] },
+        "area": { "type": ["string", "null"] },
+        "source": { "const": "pleos_vehicle" },
+        "status": { "enum": ["present", "confirmed_absent", "fetch_failed", "stale", "unsupported"] },
+        "value": { "oneOf": [{ "type": "number" }, { "type": "string" }, { "type": "null" }] },
+        "unit": { "type": ["string", "null"] },
+        "receivedAt": { "$ref": "#/$defs/utcTime" },
+        "lastConfirmedAt": { "oneOf": [{ "$ref": "#/$defs/utcTime" }, { "type": "null" }] }
+      }
+    },
+    "commuteBriefing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asOf", "dataMode", "surface", "missingPlaces", "trip", "vehicle"],
+      "properties": {
+        "asOf": { "$ref": "#/$defs/utcTime" },
+        "dataMode": { "enum": ["test", "real"] },
+        "surface": { "enum": ["phone", "car"] },
+        "missingPlaces": { "type": "array", "uniqueItems": true, "items": { "enum": ["home", "office"] } },
+        "trip": { "oneOf": [{ "$ref": "#/$defs/trip" }, { "type": "null" }] },
+        "vehicle": { "type": "array", "items": { "$ref": "#/$defs/vehicleFact" } }
+      }
+    }
+  }
+}

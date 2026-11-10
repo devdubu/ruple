@@ -12,7 +12,7 @@ const VALUE_STATUSES = ['present', 'confirmed_absent'];
 
 type ListKind = (typeof LIST_KINDS)[number];
 type EvidenceRow = typeof schema.evidence.$inferSelect;
-type FactStatus = 'present' | 'confirmed_absent' | 'fetch_failed' | 'stale' | 'unsupported';
+export type FactStatus = 'present' | 'confirmed_absent' | 'fetch_failed' | 'stale' | 'unsupported';
 
 const iso = (value: Date | null | undefined) => value?.toISOString() ?? null;
 
@@ -72,7 +72,7 @@ async function listState(db: Db, subjectRef: string, dataMode: string, kind: Lis
   return { status: currentStatus(latest, now), received: received as EvidenceRow | undefined };
 }
 
-function currentStatus(latest: EvidenceRow | undefined, now: Date): FactStatus {
+export function currentStatus(latest: EvidenceRow | undefined, now: Date): FactStatus {
   if (!latest) return 'fetch_failed';
   if (!VALUE_STATUSES.includes(latest.status)) return latest.status as FactStatus;
   const confirmedAt = (latest.lastConfirmedAt ?? latest.receivedAt).getTime();

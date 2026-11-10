@@ -2,7 +2,8 @@ import {
   Body, Controller, Get, HttpCode, Inject, Module, Param, ParseUUIDPipe, Post, Query, Req, type OnApplicationShutdown, type Type,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { EvidenceService, PlaceService, ProposalService, ResponseRequest } from '@ruple/context-server';
+import type { BriefingService, EvidenceService, PlaceService, ProposalService, ResponseRequest } from '@ruple/context-server';
+import { BRIEFING, BriefingController } from '../briefing/briefing.controller';
 import { EVIDENCE, EvidenceController } from '../evidence/evidence.controller';
 import { PLACES, PlacesController } from '../places/places.controller';
 import { answer, principalOf, type Request } from './http';
@@ -61,14 +62,15 @@ class ProposalsLifetime implements OnApplicationShutdown {
 }
 
 export function createProposalsModule(
-  proposals: ProposalService, evidence?: EvidenceService, shutdown: () => Promise<void> = async () => {}, places?: PlaceService,
+  proposals: ProposalService, evidence?: EvidenceService, shutdown: () => Promise<void> = async () => {}, places?: PlaceService, briefing?: BriefingService,
 ): Type {
   @Module({
-    controllers: [ProposalsController, RoutineReactionsController, ...(evidence ? [EvidenceController] : []), ...(places ? [PlacesController] : [])],
+    controllers: [ProposalsController, RoutineReactionsController, ...(evidence ? [EvidenceController] : []), ...(places ? [PlacesController] : []), ...(briefing ? [BriefingController] : [])],
     providers: [
       { provide: PROPOSALS, useValue: proposals }, { provide: SHUTDOWN, useValue: shutdown }, ProposalsLifetime,
       ...(evidence ? [{ provide: EVIDENCE, useValue: evidence }] : []),
       ...(places ? [{ provide: PLACES, useValue: places }] : []),
+      ...(briefing ? [{ provide: BRIEFING, useValue: briefing }] : []),
     ],
   })
   class ProposalsModule {}

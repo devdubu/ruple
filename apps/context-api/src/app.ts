@@ -1,4 +1,4 @@
-import type { EvidenceService, PlaceService, ProposalService } from '@ruple/context-server';
+import type { BriefingService, EvidenceService, PlaceService, ProposalService } from '@ruple/context-server';
 import { createServiceApp, type ServiceOptions } from '@ruple/platform-server';
 import { createProposalsModule } from './proposals/proposals.module';
 
@@ -11,13 +11,15 @@ export interface AppOptions extends Omit<ServiceOptions, 'service' | 'defaultPor
   evidence?: EvidenceService;
   /** The learned places screen. */
   places?: PlaceService;
+  /** The commute briefing and place search, backed by TMAP. */
+  briefing?: BriefingService;
   /** Closes what the business routes own when the service stops. */
   shutdown?: () => Promise<void>;
 }
 
 // Domain modules are added to this service definition, never to the shared runtime.
-export function serviceOptions({ proposals, evidence, places, shutdown, ...rest }: AppOptions = {}): ServiceOptions {
-  return { ...rest, ...service, ...(proposals ? { module: createProposalsModule(proposals, evidence, shutdown, places) } : {}) };
+export function serviceOptions({ proposals, evidence, places, briefing, shutdown, ...rest }: AppOptions = {}): ServiceOptions {
+  return { ...rest, ...service, ...(proposals ? { module: createProposalsModule(proposals, evidence, shutdown, places, briefing) } : {}) };
 }
 
 export function createApp(options: AppOptions = {}) {
