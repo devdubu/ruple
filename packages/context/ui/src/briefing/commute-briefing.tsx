@@ -10,7 +10,8 @@ const unavailableText: Record<Unavailable['reason'], string> = {
   invalid_response: '지금은 확인하지 못했어요',
 };
 
-const minutes = (seconds: number) => `${Math.round(seconds / 60)}분`;
+const wholeMinutes = (seconds: number) => Math.round(seconds / 60);
+const minutes = (seconds: number) => `${wholeMinutes(seconds)}분`;
 const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 const seoulTime = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 const seoulDateTime = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
@@ -39,9 +40,13 @@ function transitSummary(transit: TransitReady) {
   return `${minutes(transit.durationS)} · 환승 ${transit.transfers}회 · 도보 ${minutes(transit.walkS)}${fare}`;
 }
 
-function comparisonText(comparison: NonNullable<NonNullable<Briefing['trip']>['comparison']>) {
+/** The difference of the two times shown on the card, so the numbers on the screen add up. */
+function comparisonText(trip: NonNullable<Briefing['trip']>) {
+  const { comparison, car, transit } = trip;
+  if (!comparison || car.status !== 'ok' || transit.status !== 'ok') return null;
   if (comparison.faster === 'similar') return '자동차와 대중교통이 비슷하게 걸려요';
-  return `${comparison.faster === 'car' ? '자동차' : '대중교통'}가 ${minutes(comparison.differenceS)} 더 빨라요`;
+  const gap = Math.abs(wholeMinutes(car.durationS) - wholeMinutes(transit.durationS));
+  return `${comparison.faster === 'car' ? '자동차' : '대중교통'}가 ${gap}분 더 빨라요`;
 }
 
 const factLabels: Record<string, (value: number | string) => [string, string]> = {
@@ -84,7 +89,7 @@ function Body({ briefing }: { briefing: Briefing }) {
   return <Card>
     <CardHeader>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>{trip.comparison ? comparisonText(trip.comparison) : `${trip.to.name ?? '회사'}까지`}</CardTitle>
+        <CardTitle>{comparisonText(trip) ?? `${trip.to.name ?? '회사'}까지`}</CardTitle>
         {briefing.dataMode === 'test' && <Badge tone="warning">시험 자료</Badge>}
       </div>
       <CardDescription>{trip.from.name ?? '집'} → {trip.to.name ?? '회사'} · {leaving}</CardDescription>

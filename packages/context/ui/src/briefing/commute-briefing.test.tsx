@@ -49,6 +49,14 @@ describe('commute briefing', () => {
     expect(screen.getByText('시험 자료')).toBeVisible();
   });
 
+  it('states a difference that matches the two times shown', async () => {
+    const trip = ready.trip as NonNullable<Briefing['trip']>;
+    const car = { ...trip.car, durationS: 2950 } as NonNullable<Briefing['trip']>['car'];
+    const transit = { ...trip.transit, durationS: 3813 } as NonNullable<Briefing['trip']>['transit'];
+    show({ ...ready, trip: { ...trip, car, transit, comparison: { faster: 'car', differenceS: 863, sameTime: false } } });
+    expect(await screen.findByText('자동차가 15분 더 빨라요')).toBeVisible();
+  });
+
   it('shows the last vehicle values, marks an old one and leaves out what never arrived', async () => {
     show(ready);
     expect(await screen.findByText('62%')).toBeVisible();
