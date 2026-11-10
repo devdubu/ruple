@@ -26,9 +26,9 @@
 
 | 항목 | 결정 내용 |
 |---|---|
-| 호출 또는 이벤트 | 사건. 발행자 context, 구독자 automation. 트랙 A DB의 outbox에서 트랙 B의 REST API로 보냄(별도 브로커 없음). 🚧 경로는 트랙 B가 정함(예: `POST /api/v1/automation/context-events`) |
+| 호출 또는 이벤트 | 사건. 발행자 context, 구독자 automation. 트랙 A DB의 outbox에서 트랙 B의 REST API로 보냄(별도 브로커 없음). `POST /api/v1/routines/baselines`(트랙 B 계약 `automation-routines` 0.2.0) |
 | 입력·정상 출력 | 본문은 `$defs/baselineUpdated`(예시 `maintenance-engine-oil-revisit`, `visit-routine-new-visit`) |
-| 정상 응답 코드·접수 의미 | 🚧 트랙 B가 정함. 트랙 A는 `2xx`를 "받았다"로 보고 배달을 끝냄. 본문은 읽지 않음 |
+| 정상 응답 코드·접수 의미 | `200`. 트랙 A는 `2xx`를 "받았다"로 보고 배달을 끝냄. 본문은 읽지 않음 |
 | 인증·인가 | 🚧 서비스 사이 신원 방식은 공통 결정 대기. `userId`의 루틴인지(`routineRef`)는 트랙 B가 확인 |
 | 사용자·기기·차량 맥락 | `userId`만. 차량별 루틴 구분은 1차에 없음 |
 | 조회·빈 결과·페이지 | 해당 없음(사건) |

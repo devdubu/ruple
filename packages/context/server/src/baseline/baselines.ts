@@ -6,7 +6,7 @@ import { stableId } from '../ids';
 import { readAccumulationInput } from '../accumulation/accumulation-store';
 import { bundleVisits, judgeMaintenance, type VisitInput } from '../accumulation/judge-accumulation';
 import { enqueue, payloadSchemas } from '../outbox/events';
-import { approvedCondition, type Modification, type ProposalCondition } from '../proposal/conditions';
+import { approvedCondition, deliverableDueAt, type Modification, type ProposalCondition } from '../proposal/conditions';
 import type { DataMode, Db } from '../runtime-types';
 
 const DAY = 86_400_000;
@@ -33,7 +33,7 @@ export async function createBaseline(tx: Db, proposal: ProposalRow, response: Re
       ...common, id: baselineIdFor(proposal.proposalId, proposal.version, 'visit'), item: 'visit',
       baselineVisitId: condition.lastVisitId, baselineAt: new Date(condition.lastVisitAt), baselineOdometerKm: null,
       thresholdDays: condition.intervalDays, thresholdKm: null, thresholdSource: condition.thresholdSource ?? 'user',
-      nextDueAt: condition.nextDueAt ? new Date(condition.nextDueAt) : null,
+      nextDueAt: condition.nextDueAt ? deliverableDueAt(new Date(condition.nextDueAt), response.respondedAt) : null,
     }
     : {
       ...common, id: baselineIdFor(proposal.proposalId, proposal.version, condition.item), item: condition.item,
@@ -41,7 +41,7 @@ export async function createBaseline(tx: Db, proposal: ProposalRow, response: Re
       baselineOdometerKm: condition.baselineOdometerKm,
       thresholdDays: Math.round((new Date(condition.dueByTimeAt).getTime() - new Date(condition.baselineAt).getTime()) / DAY),
       thresholdKm: condition.thresholdKm, thresholdSource: condition.thresholdSource,
-      nextDueAt: new Date(condition.nextDueAt),
+      nextDueAt: deliverableDueAt(new Date(condition.nextDueAt), response.respondedAt),
     };
   await tx.insert(schema.accumulationBaseline).values(row).onConflictDoNothing();
   return row.id;
@@ -99,10 +99,11 @@ export async function refreshBaselines(db: Db, subjectRef: string, dataMode: Dat
   for (const baseline of baselines) {
     const next = await newerBaseline(db, baseline, now);
     if (!next) continue;
+    const nextDueAt = next.nextDueAt ? deliverableDueAt(next.nextDueAt, now) : null;
     const eventId = await db.transaction(async (tx) => {
       await tx.update(schema.accumulationBaseline).set({
         baselineVisitId: next.visitId, baselineAt: next.baselineAt, baselineOdometerKm: next.baselineOdometerKm,
-        nextDueAt: next.nextDueAt, state: 'active', updatedAt: now,
+        nextDueAt, state: 'active', updatedAt: now,
       }).where(eq(schema.accumulationBaseline.id, baseline.id));
       const key = `baseline:${baseline.id}:${next.visitId}`;
       return enqueue(tx, {
@@ -113,11 +114,11 @@ export async function refreshBaselines(db: Db, subjectRef: string, dataMode: Dat
           item: baseline.item, placeId: baseline.placeId, baselineAt: next.baselineAt.toISOString(),
           baselineOdometerKm: next.baselineOdometerKm, thresholdDays: baseline.thresholdDays,
           thresholdKm: baseline.thresholdKm, thresholdSource: baseline.thresholdSource,
-          nextDueAt: next.nextDueAt?.toISOString() ?? null, reason: 'new_visit',
+          nextDueAt: nextDueAt?.toISOString() ?? null, reason: 'new_visit',
         },
       }, now);
     });
-    updated.push({ baselineId: baseline.id, item: baseline.item, ...next, eventId });
+    updated.push({ baselineId: baseline.id, item: baseline.item, ...next, nextDueAt, eventId });
   }
   return updated;
 }

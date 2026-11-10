@@ -43,11 +43,11 @@ describe('HTTP client for track B', () => {
     await expect(createHttpAutomationClient('http://b.local', fetchFn).send(approval)).rejects.toThrow('fetch failed');
   });
 
-  it('does not send an event track B has no endpoint for', async () => {
-    const fetchFn = answer(201, {});
+  it('posts a baseline update to the baselines endpoint', async () => {
+    const fetchFn = answer(200, { outcome: 'applied', routineRef: 'r1', routineVersion: 2 });
     const event = { eventType: 'baseline_updated' as const, eventKey: 'baseline:1', payload };
-    await expect(createHttpAutomationClient('http://b.local', fetchFn).send(event)).rejects.toThrow('no endpoint');
-    expect(fetchFn).not.toHaveBeenCalled();
+    expect((await createHttpAutomationClient('http://b.local', fetchFn).send(event)).outcome).toBe('succeeded');
+    expect(String(fetchFn.mock.calls[0][0])).toBe('http://b.local/api/v1/routines/baselines');
   });
 
   it('refuses an address that is not a URL when the server starts', () => {

@@ -3,7 +3,7 @@
 import { eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
-import type { ProposalCondition } from '../proposal/conditions';
+import { deliverableDueAt, type ProposalCondition } from '../proposal/conditions';
 import type { DataMode, Db } from '../runtime-types';
 
 export const payloadSchemas = {
@@ -61,17 +61,17 @@ export type ConditionForB =
   | { kind: 'maintenance'; item: 'engine_oil'; baselineAt: string; baselineOdometerKm: number | null; thresholdKm: number;
     thresholdMonths: number; thresholdSource: 'official'; source: string; nextDueAt: string; timeZone: 'Asia/Seoul' };
 
-export function conditionForB(c: ProposalCondition): ConditionForB {
+export function conditionForB(c: ProposalCondition, now: Date): ConditionForB {
   if (c.kind === 'commute') {
     return { kind: c.kind, weekdays: c.weekdays, departureLocalTime: c.departure, timeZone: c.timeZone };
   }
   if (c.kind === 'accumulation') {
     return { kind: c.kind, intervalDays: c.intervalDays, thresholdSource: c.thresholdSource, lastVisitAt: c.lastVisitAt,
-      nextDueAt: c.nextDueAt, timeZone: c.timeZone };
+      nextDueAt: c.nextDueAt ? deliverableDueAt(new Date(c.nextDueAt), now).toISOString() : null, timeZone: c.timeZone };
   }
   return { kind: c.kind, item: c.item, baselineAt: c.baselineAt, baselineOdometerKm: c.baselineOdometerKm,
     thresholdKm: c.thresholdKm, thresholdMonths: c.thresholdMonths, thresholdSource: c.thresholdSource, source: c.source,
-    nextDueAt: c.nextDueAt, timeZone: c.timeZone };
+    nextDueAt: deliverableDueAt(new Date(c.nextDueAt), now).toISOString(), timeZone: c.timeZone };
 }
 
 /** Writes one event. The same event key is written once; returns the event ID. */

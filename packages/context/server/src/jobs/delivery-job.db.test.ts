@@ -1,4 +1,4 @@
-// The delivery job on the local database: approvals go out, events track B cannot receive yet stay queued.
+// The delivery job on the local database: approvals and baseline updates both go out.
 // Rows are removed afterwards. Skipped without CONTEXT_DATABASE_URL.
 import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,13 +22,13 @@ describe.skipIf(!url)('delivery job on the local database', () => {
   beforeAll(async () => { resource = createDatabase(url!); await remove(); });
   afterAll(async () => { await remove(); await resource.close(); });
 
-  it('sends approvals and leaves baseline updates queued', async () => {
+  it('sends approvals and baseline updates', async () => {
     await resource.db.insert(schema.outboxEvent).values([row(ids.approval, 'routine_approval_requested'), row(ids.baseline, 'baseline_updated')]);
     const b = new FakeAutomation();
     await createDeliveryJob(resource.db, b, { now: () => now }).runOnce();
 
-    expect(b.received.filter((e) => e.eventKey.startsWith('delivery-job-test:')).map((e) => e.eventType)).toEqual(['routine_approval_requested']);
+    expect(b.received.filter((e) => e.eventKey.startsWith('delivery-job-test:')).map((e) => e.eventType).sort()).toEqual(['baseline_updated', 'routine_approval_requested']);
     const rows = await resource.db.select().from(schema.outboxEvent).where(inArray(schema.outboxEvent.id, Object.values(ids)));
-    expect(Object.fromEntries(rows.map((r) => [r.eventType, r.status]))).toEqual({ routine_approval_requested: 'delivered', baseline_updated: 'pending' });
+    expect(Object.fromEntries(rows.map((r) => [r.eventType, r.status]))).toEqual({ routine_approval_requested: 'delivered', baseline_updated: 'delivered' });
   });
 });

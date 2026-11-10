@@ -1,5 +1,11 @@
-// Track B's registration endpoint over HTTP (draft contract automation-routines 0.2.0, POST /routines/approvals).
+// Track B's endpoints over HTTP (draft contract automation-routines 0.2.0).
 import type { AutomationClient, DeliveryOutcome } from './deliver-outbox';
+import type { OutboxEventType } from './events';
+
+const ENDPOINTS: Record<OutboxEventType, string> = {
+  routine_approval_requested: '/api/v1/routines/approvals',
+  baseline_updated: '/api/v1/routines/baselines',
+};
 
 const TIMEOUT_MS = 10_000;
 
@@ -22,11 +28,11 @@ async function reasonOf(response: Response): Promise<string> {
 }
 
 export function createHttpAutomationClient(baseUrl: string, fetchFn: Fetch = fetch): AutomationClient {
-  const url = new URL('/api/v1/routines/approvals', baseUrl);
+  // Built now, so a wrong address stops the server at startup instead of failing on every delivery.
+  const urls = Object.fromEntries(Object.entries(ENDPOINTS).map(([type, path]) => [type, new URL(path, baseUrl)])) as Record<OutboxEventType, URL>;
   return {
     async send(event) {
-      if (event.eventType !== 'routine_approval_requested') throw new Error(`track B has no endpoint for ${event.eventType} yet`);
-      const response = await fetchFn(url, {
+      const response = await fetchFn(urls[event.eventType], {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(event.payload),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });

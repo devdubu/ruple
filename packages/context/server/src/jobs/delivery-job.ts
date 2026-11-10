@@ -1,17 +1,13 @@
 import { deliverDue, type AutomationClient } from '../outbox/deliver-outbox';
-import type { OutboxEventType } from '../outbox/events';
 import type { Clock, Db } from '../runtime-types';
 import { createRepeater } from './repeat';
 
 export const DELIVERY_INTERVAL_MS = 5_000;
 
-/** Baseline updates stay queued until track B has an endpoint for them (draft automation-routines 0.2.0). */
-const DELIVERED_TYPES: OutboxEventType[] = ['routine_approval_requested'];
-
-/** Sends approved proposals to track B. The result of each one is already recorded on its outbox row. */
+/** Sends approvals and baseline updates to track B. The result of each one is already recorded on its outbox row. */
 export function createDeliveryJob(db: Db, client: AutomationClient, clock: Clock) {
   async function runOnce() {
-    return deliverDue(db, client, clock, undefined, DELIVERED_TYPES);
+    return deliverDue(db, client, clock);
   }
   const repeater = createRepeater(async () => {
     try {

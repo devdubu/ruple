@@ -173,7 +173,7 @@ export async function respondToProposal(
         dataMode: latest.dataMode as DataMode,
         proposal: { proposalId, version: latest.version, routineKind: latest.routineKind, mode: latest.mode, responseId,
           response: request.response as 'approved' | 'approved_modified' },
-        place: await placeCopy(tx, latest.placeId), condition: conditionForB(approvedCondition(condition, change ?? null)),
+        place: await placeCopy(tx, latest.placeId), condition: conditionForB(approvedCondition(condition, change ?? null), respondedAt),
         explanation: latest.explanation, includesSynthetic: latest.includesSynthetic,
       },
     }, respondedAt) : null;

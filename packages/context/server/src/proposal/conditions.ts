@@ -46,6 +46,13 @@ export interface Modification { departureLocalTime?: string; weekdays?: number[]
 
 const DAY = 86_400_000;
 
+/** Track B never fires a date already past, so an overdue date moves to 09:00 Seoul time the next day (track B answer B1). */
+export function deliverableDueAt(dueAt: Date, now: Date): Date {
+  if (dueAt.getTime() > now.getTime()) return dueAt;
+  const seoulToday = new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
+  return new Date(Date.parse(`${seoulToday}T09:00:00+09:00`) + DAY);
+}
+
 /** Condition as approved: the proposal's condition with the user's changes applied. */
 export function approvedCondition(condition: ProposalCondition, change: Modification | null): ProposalCondition {
   if (condition.kind === 'commute') {
