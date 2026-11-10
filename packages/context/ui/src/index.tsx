@@ -11,7 +11,7 @@ import { ProposalCard, proposalTitle } from './proposals/proposal-card';
 function noticeFor(result: ResponseResult) {
   if (result.response === 'postponed') return '30일 동안 이 제안을 숨겨 둘게요.';
   if (result.response === 'rejected') return '이 제안을 닫았어요.';
-  return '승인을 기록했어요. 루틴 등록은 진행 중이에요.';
+  return '승인을 기록했어요. 루틴 반영은 진행 중이에요.';
 }
 
 function ContextPage() {

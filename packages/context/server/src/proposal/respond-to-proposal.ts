@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
-import { conditionForB, enqueue, payloadSchemas, placeCopy } from '../outbox/events';
+import { conditionForB, enqueue, payloadSchemas, placeCopy, scheduleFor } from '../outbox/events';
 import { type Clock, ContextError, type DataMode, type Db, type Principal, requestDigest } from '../runtime-types';
 import { approvedCondition, type Modification, type ProposalCondition } from './conditions';
 
@@ -48,6 +48,10 @@ function checkChange(condition: ProposalCondition, response: ResponseKind, chang
     // A confirm proposal has no time yet, so any approval must bring one.
     if (isApproval(response) && condition.departure === null && !change?.departureLocalTime) {
       throw invalid('confirm proposals need a departure time (approved_modified)');
+    }
+    // After repeated skips there is no better value to suggest: agreeing only makes sense with a change.
+    if (response === 'approved' && condition.adjustment && condition.adjustment.reason !== 'drift') {
+      throw invalid('this adjustment needs the changed time or days (approved_modified)');
     }
     if (change) {
       const timeSame = change.departureLocalTime === undefined || change.departureLocalTime === condition.departure;
@@ -164,7 +168,19 @@ export async function respondToProposal(
       return toResult(row, latest.status);
     }
     // Approval asks track B to register the routine through the outbox, in this same transaction (M3).
-    const approvalRequestRef = approval ? await enqueue(tx, {
+    const adjustedSchedule = approval && latest.mode === 'adjust' ? scheduleFor(approvedCondition(condition, change ?? null), respondedAt) : null;
+    if (approval && latest.mode === 'adjust' && (!adjustedSchedule || !latest.baseRoutineRef || !latest.baseRoutineVersion)) {
+      throw new ContextError('CONFLICT', 'this adjustment no longer has a routine to change');
+    }
+    const approvalRequestRef = adjustedSchedule ? await enqueue(tx, {
+      subjectRef, dataMode: latest.dataMode as DataMode, eventType: 'routine_adjustment_requested',
+      eventKey: `adjust:${responseId}`, aggregateRef: responseId,
+      payload: {
+        schema: payloadSchemas.routine_adjustment_requested, commandRef: `adjust:${responseId}`, requestedAt: respondedAt.toISOString(),
+        userId: subjectRef, dataMode: latest.dataMode as DataMode, routineRef: latest.baseRoutineRef as string,
+        seenVersion: Number(latest.baseRoutineVersion), schedule: adjustedSchedule, changeNote: 'adjusted to the user\'s recent behaviour',
+      },
+    }, respondedAt) : approval ? await enqueue(tx, {
       subjectRef, dataMode: latest.dataMode as DataMode, eventType: 'routine_approval_requested',
       eventKey: `approval:${responseId}`, aggregateRef: responseId,
       payload: {

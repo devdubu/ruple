@@ -5,6 +5,7 @@ import { runCommuteJudgment } from '../commute/commute-store';
 import * as schema from '../db/schema';
 import type { Clock, DataMode, Db } from '../runtime-types';
 import { runVisitJudgment } from '../visit/visit-store';
+import { runAdjustmentJudgment } from '../tuning/adjustment-store';
 import { createRepeater } from './repeat';
 
 /** A row committed slightly after its received time must not fall between two passes. Judging twice is harmless. */
@@ -19,6 +20,7 @@ export async function judgeSubject(db: Db, subjectRef: string, dataMode: DataMod
     await runVisitJudgment(tx, subjectRef, dataMode, now);
     await runCommuteJudgment(tx, subjectRef, dataMode, now);
     await runAccumulationJudgment(tx, subjectRef, dataMode, now);
+    await runAdjustmentJudgment(tx, subjectRef, dataMode, now);
     await refreshBaselines(tx, subjectRef, dataMode, now);
     return true;
   });

@@ -190,7 +190,8 @@
           "description": "timed: 관측으로 추정한 출발 시각을 포함한 제안. confirm: 등록 정보만 있거나 시각이 일정하지 않아 사용자가 시각을 정해야 하는 제안",
           "enum": [
             "timed",
-            "confirm"
+            "confirm",
+            "adjust"
           ]
         },
         "status": {
@@ -308,6 +309,9 @@
         },
         "createdAt": {
           "$ref": "#/$defs/utcTime"
+        },
+        "adjustment": {
+          "$ref": "#/$defs/adjustment"
         }
       }
     },
@@ -345,7 +349,8 @@
           "description": "ask: 간격을 묻는 카드(기록 간격이 있으면 기본값으로 채움). propose: 내 기록 간격으로 챙길지 묻는 제안",
           "enum": [
             "ask",
-            "propose"
+            "propose",
+            "adjust"
           ]
         },
         "status": {
@@ -484,6 +489,9 @@
         },
         "createdAt": {
           "$ref": "#/$defs/utcTime"
+        },
+        "adjustment": {
+          "$ref": "#/$defs/adjustment"
         }
       }
     },
@@ -650,6 +658,51 @@
         },
         "createdAt": {
           "$ref": "#/$defs/utcTime"
+        }
+      }
+    },
+    "adjustment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "baseProposalId",
+        "from",
+        "observed"
+      ],
+      "description": "승인된 루틴을 바꾸자는 제안일 때만 있다. drift 실제 행동과 달라짐, repeated_skips 반복 건너뜀, repeated_snoozes 반복 미룸",
+      "properties": {
+        "reason": {
+          "enum": [
+            "drift",
+            "repeated_skips",
+            "repeated_snoozes"
+          ]
+        },
+        "baseProposalId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "from": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "departure": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "intervalDays": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "observed": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }

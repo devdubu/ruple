@@ -17,6 +17,20 @@ type BaselineRow = typeof schema.accumulationBaseline.$inferSelect;
 export const baselineIdFor = (proposalId: string, version: number, item: string) =>
   stableId(`baseline:${proposalId}:${version}:${item}`);
 
+/** After track B applied an adjustment: the routine's new version, and for visits the new interval and due date. */
+export async function applyRoutineAdjustment(tx: Db, proposal: ProposalRow, response: ResponseRow,
+  routine: { routineRef: string; routineVersion: string }, now: Date) {
+  const routineRef = proposal.baseRoutineRef as string;
+  await tx.update(schema.routineProposal).set({ approvedRoutineVersion: routine.routineVersion })
+    .where(eq(schema.routineProposal.approvedRoutineRef, routineRef));
+  const condition = approvedCondition(proposal.estimatedCondition as ProposalCondition, response.modification as Modification | null);
+  await tx.update(schema.accumulationBaseline).set({
+    routineVersion: routine.routineVersion, updatedAt: now,
+    ...(condition.kind === 'accumulation' ? { thresholdDays: condition.intervalDays, thresholdSource: 'user',
+      nextDueAt: condition.nextDueAt ? deliverableDueAt(new Date(condition.nextDueAt), response.respondedAt) : null } : {}),
+  }).where(eq(schema.accumulationBaseline.routineRef, routineRef));
+}
+
 /** Creates the baseline when track B has registered an accumulation or maintenance routine. Commute has none. */
 export async function createBaseline(tx: Db, proposal: ProposalRow, response: ResponseRow,
   routine: { routineRef: string; routineVersion: string }, now: Date) {

@@ -1,11 +1,15 @@
 import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import * as schema from '../db/schema';
+import type { Modification } from '../proposal/conditions';
 import type { Db } from '../runtime-types';
 import { deriveTuning, isSuppressed, TUNING_METHOD_VERSION, type Reaction, type ReactionKind } from './derive-tuning';
 
 /** Every reaction of the subject that can be tied to a proposal. */
 export async function readReactions(db: Db, subjectRef: string): Promise<Reaction[]> {
   const responses = await db.select().from(schema.proposalResponse).where(eq(schema.proposalResponse.subjectRef, subjectRef));
+  const adjustments = await db.select({ proposalId: schema.routineProposal.proposalId, condition: schema.routineProposal.estimatedCondition })
+    .from(schema.routineProposal).where(and(eq(schema.routineProposal.subjectRef, subjectRef), eq(schema.routineProposal.mode, 'adjust')));
+  const baseOf = new Map(adjustments.map((a) => [a.proposalId, (a.condition as { adjustment: { baseProposalId: string } }).adjustment.baseProposalId]));
   const routines = await db.select({ proposalId: schema.routineProposal.proposalId, routineRef: schema.routineProposal.approvedRoutineRef })
     .from(schema.routineProposal)
     .where(and(eq(schema.routineProposal.subjectRef, subjectRef), isNotNull(schema.routineProposal.approvedRoutineRef)));
@@ -17,6 +21,10 @@ export async function readReactions(db: Db, subjectRef: string): Promise<Reactio
   return [
     ...responses.map((r): Reaction => ({ proposalId: r.proposalId, at: r.respondedAt, kind: r.response as ReactionKind,
       modification: r.modification })),
+    ...responses.flatMap((r): Reaction[] => {
+      const base = baseOf.get(r.proposalId);
+      return base && r.response !== 'postponed' ? [{ proposalId: base, at: r.respondedAt, kind: 'adjustment_answered' }] : [];
+    }),
     ...feedback.flatMap(({ evidence, feedback: f }): Reaction[] => {
       const proposalId = f.targetKind === 'proposal' ? f.targetRef : proposalOf.get(f.targetRef);
       return proposalId ? [{ proposalId, at: evidence.observedAt ?? evidence.receivedAt, kind: f.feedbackKind as ReactionKind }] : [];
@@ -48,11 +56,12 @@ export async function recomputeTuning(db: Db, subjectRef: string, now: Date) {
 export async function proposalSlot(tx: Db, proposalId: string, now: Date) {
   const [latest] = await tx.select().from(schema.routineProposal).where(eq(schema.routineProposal.proposalId, proposalId))
     .orderBy(desc(schema.routineProposal.version)).limit(1);
-  if (!latest) return { write: true as const, version: 1, patternId: null };
+  if (!latest) return { write: true as const, version: 1, patternId: null, userValue: null };
   const [tuning] = await tx.select().from(schema.routineTuning).where(eq(schema.routineTuning.proposalId, proposalId));
   const canReturn = tuning && !isSuppressed(tuning, now)
     && (latest.status === 'rejected' || (latest.status === 'approved' && tuning.reason === 'routine_deleted'));
   return canReturn
-    ? { write: true as const, version: latest.version + 1, patternId: latest.patternId }
+    // A value the user set when approving comes back with the proposal, ahead of what the records now suggest.
+    ? { write: true as const, version: latest.version + 1, patternId: latest.patternId, userValue: (tuning?.userValue ?? null) as Modification | null }
     : { write: false as const, version: latest.version, patternId: latest.patternId };
 }

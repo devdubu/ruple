@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { commuteRule } from '../commute/judge-commute';
 import { ContextError, type Db } from '../runtime-types';
-import type { AccumulationCondition, CommuteCondition, MaintenanceCondition } from './conditions';
+import type { AccumulationCondition, AdjustmentNote, CommuteCondition, MaintenanceCondition } from './conditions';
 
 type ProposalStatus = 'proposed' | 'approved' | 'rejected' | 'superseded' | 'withdrawn';
 type Category = 'HOME' | 'OFFICE' | 'EV_CHARGING_STATION' | 'DEFAULT';
@@ -22,7 +22,8 @@ interface ViewCommon {
 
 export interface CommuteView extends ViewCommon {
   routineKind: 'commute';
-  mode: 'timed' | 'confirm';
+  mode: 'timed' | 'confirm' | 'adjust';
+  adjustment?: AdjustmentNote;
   condition: { weekdays: number[]; departureLocalTime: string | null; timeZone: 'Asia/Seoul' };
   checkItems: ('departure_time' | 'weekdays')[];
   basis: { registered: boolean; observedDays: number; matchedDays: number; windowStart: string; windowEnd: string;
@@ -31,7 +32,8 @@ export interface CommuteView extends ViewCommon {
 
 export interface AccumulationView extends ViewCommon {
   routineKind: 'accumulation';
-  mode: 'ask' | 'propose';
+  mode: 'ask' | 'propose' | 'adjust';
+  adjustment?: AdjustmentNote;
   condition: { intervalDays: number | null; thresholdSource: 'history' | null; lastVisitAt: string;
     nextDueAt: string | null; choicesDays: number[] | null; timeZone: 'Asia/Seoul' };
   checkItems: 'interval_days'[];
@@ -105,7 +107,7 @@ async function toView(db: Db, row: ProposalRow): Promise<ProposalView> {
   if (row.routineKind === 'accumulation') {
     const c = row.estimatedCondition as AccumulationCondition;
     return {
-      ...common, routineKind: 'accumulation', mode: row.mode as AccumulationView['mode'],
+      ...common, routineKind: 'accumulation', mode: row.mode as AccumulationView['mode'], ...(c.adjustment ? { adjustment: c.adjustment } : {}),
       condition: { intervalDays: c.intervalDays, thresholdSource: c.thresholdSource === 'history' ? 'history' : null,
         lastVisitAt: c.lastVisitAt, nextDueAt: c.nextDueAt, choicesDays: c.choicesDays, timeZone: c.timeZone },
       checkItems: row.checkItems as AccumulationView['checkItems'],
@@ -131,7 +133,7 @@ async function toView(db: Db, row: ProposalRow): Promise<ProposalView> {
   // Without a pattern (registration only) the window is the judgment window ending at creation.
   const windowStart = pattern?.windowStart ?? new Date(row.createdAt.getTime() - commuteRule.windowDays * DAY_MS);
   return {
-    ...common, routineKind: 'commute', mode: row.mode as CommuteView['mode'],
+    ...common, routineKind: 'commute', mode: row.mode as CommuteView['mode'], ...(c.adjustment ? { adjustment: c.adjustment } : {}),
     condition: { weekdays: c.weekdays, departureLocalTime: c.departure, timeZone: c.timeZone },
     checkItems: row.checkItems as CommuteView['checkItems'],
     basis: {

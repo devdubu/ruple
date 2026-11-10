@@ -9,6 +9,7 @@ import type { DataMode, Db } from '../runtime-types';
 export const payloadSchemas = {
   routine_approval_requested: 'ruple.context.routine-approval-request/0.1-draft',
   baseline_updated: 'ruple.context.baseline-updated/0.1-draft',
+  routine_adjustment_requested: 'ruple.context.routine-adjustment-request/0.1-draft',
 } as const;
 export type OutboxEventType = keyof typeof payloadSchemas;
 
@@ -51,7 +52,35 @@ export interface BaselineUpdatedPayload {
   reason: 'new_visit';
 }
 
-export type OutboxPayload = ApprovalRequestPayload | BaselineUpdatedPayload;
+export type RoutineSchedule =
+  | { type: 'weekly'; tz: 'Asia/Seoul'; days: number[]; time: string }
+  | { type: 'once'; at: string };
+
+/** Changes the schedule of a routine track B already holds, through its routine update API. */
+export interface RoutineAdjustmentPayload {
+  schema: (typeof payloadSchemas)['routine_adjustment_requested'];
+  commandRef: string;
+  requestedAt: string;
+  userId: string;
+  dataMode: DataMode;
+  routineRef: string;
+  seenVersion: number;
+  schedule: RoutineSchedule;
+  changeNote: string;
+}
+
+export type OutboxPayload = ApprovalRequestPayload | BaselineUpdatedPayload | RoutineAdjustmentPayload;
+
+/** The schedule track B runs for an approved condition. */
+export function scheduleFor(condition: ProposalCondition, at: Date): RoutineSchedule | null {
+  if (condition.kind === 'commute') {
+    return condition.departure ? { type: 'weekly', tz: 'Asia/Seoul', days: condition.weekdays, time: condition.departure } : null;
+  }
+  if (condition.kind === 'accumulation' && condition.nextDueAt) {
+    return { type: 'once', at: deliverableDueAt(new Date(condition.nextDueAt), at).toISOString() };
+  }
+  return null;
+}
 
 /** The approved condition as track B needs it; track A's own judgment details stay in track A. */
 export type ConditionForB =

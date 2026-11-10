@@ -433,3 +433,13 @@ ALTER TABLE "app"."user_declaration" DROP CONSTRAINT "user_declaration_declarati
 CREATE INDEX "external_api_call_lookup_idx" ON "app"."external_api_call" USING btree ("cache_key","called_at");--> statement-breakpoint
 CREATE INDEX "external_api_call_count_idx" ON "app"."external_api_call" USING btree ("provider","operation","called_at");--> statement-breakpoint
 ALTER TABLE "app"."user_declaration" ADD CONSTRAINT "user_declaration_declaration_key_check" CHECK ("declaration_key" IN ('engine_kind', 'last_engine_oil_change_date', 'last_engine_oil_change_odometer', 'engine_oil_change_interval_km', 'engine_oil_change_interval_months', 'visit_interval_days', 'maintenance_item_done', 'place_category_confirmed'));
+
+-- 0005_routine_adjustment
+ALTER TABLE "app"."outbox_event" DROP CONSTRAINT "outbox_event_event_type_check";--> statement-breakpoint
+ALTER TABLE "app"."routine_proposal" DROP CONSTRAINT "routine_proposal_mode_kind_check";--> statement-breakpoint
+ALTER TABLE "app"."outbox_event" ADD CONSTRAINT "outbox_event_event_type_check" CHECK ("event_type" IN ('routine_approval_requested', 'baseline_updated', 'routine_adjustment_requested'));--> statement-breakpoint
+ALTER TABLE "app"."routine_proposal" ADD CONSTRAINT "routine_proposal_mode_kind_check" CHECK (("routine_kind" = 'commute') = ("mode" IN ('timed', 'confirm', 'adjust')));
+
+-- 0006_adjust_any_routine
+ALTER TABLE "app"."routine_proposal" DROP CONSTRAINT "routine_proposal_mode_kind_check";--> statement-breakpoint
+ALTER TABLE "app"."routine_proposal" ADD CONSTRAINT "routine_proposal_mode_kind_check" CHECK ("mode" = 'adjust' OR ("routine_kind" = 'commute') = ("mode" IN ('timed', 'confirm')));

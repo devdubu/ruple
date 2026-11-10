@@ -17,7 +17,7 @@ export class FakeAutomation implements AutomationClient {
     if (first) return first;
     if (this.behavior === 'silent') throw new Error('fake track B did not answer');
     const answer: DeliveryOutcome = this.behavior === 'succeed'
-      ? { outcome: 'succeeded', routineRef: `fake-routine-${stableId(event.eventKey).slice(0, 8)}`, routineVersion: '1' }
+      ? { outcome: 'succeeded', routineRef: `fake-routine-${stableId(event.eventKey).slice(0, 8)}`, routineVersion: event.eventType === 'routine_adjustment_requested' ? '2' : '1' }
       : { outcome: this.behavior === 'fail' ? 'failed' : 'conflict', reason: `fake track B: ${this.behavior}` };
     this.answers.set(event.eventKey, answer);
     return answer;

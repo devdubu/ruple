@@ -36,6 +36,20 @@
       "when": 1794317850556,
       "tag": "0004_external_api_call",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794330730678,
+      "tag": "0005_routine_adjustment",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794332138253,
+      "tag": "0006_adjust_any_routine",
+      "breakpoints": true
     }
   ]
 }

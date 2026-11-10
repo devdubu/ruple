@@ -97,3 +97,7 @@ pnpm contract:check context-routine-proposal
 - 검토 후 정식 경로로 옮기고 `contracts/catalog.json`에 등록, `contracts/flows/commute-routine.md`와 연결
 
 스키마 검증 통과는 계약 승인이나 업무 상태 전이의 검증을 뜻하지 않습니다. 세부 절차는 `docs/development/contract-authoring.md`를 따릅니다.
+
+## 조정 제안
+
+승인된 루틴이 실제 행동과 달라졌거나 반복해서 건너뛰면 `mode: adjust` 제안이 만들어집니다. 원래 제안과 별도의 `proposalId`를 쓰며 `adjustment`에 이유와 지금 값을 담습니다. 응답을 거절해도 지금 루틴은 바뀌지 않습니다. 승인하면 트랙 A가 트랙 B의 `PATCH /api/v1/routines/{id}`로 일정을 바꿉니다. 🚧 서비스 호출로 이 경로를 쓰는 것은 트랙 B 검토 전입니다.

@@ -1,10 +1,20 @@
 // Shapes of routine_proposal.estimated_condition by routine kind, and the condition after the user's changes.
 
+/** Why an approved routine is being offered a change, and what it was. */
+export interface AdjustmentNote {
+  reason: 'drift' | 'repeated_skips' | 'repeated_snoozes';
+  baseProposalId: string;
+  from: { departure?: string | null; intervalDays?: number | null };
+  /** Days, intervals or skips this is based on. */
+  observed: number;
+}
+
 export interface CommuteCondition {
   kind: 'commute';
   weekdays: number[];
   departure: string | null;
   timeZone: 'Asia/Seoul';
+  adjustment?: AdjustmentNote;
 }
 
 export interface AccumulationCondition {
@@ -19,6 +29,7 @@ export interface AccumulationCondition {
   intervalsDays: number[];
   choicesDays: number[] | null;
   timeZone: 'Asia/Seoul';
+  adjustment?: AdjustmentNote;
 }
 
 export interface MaintenanceCondition {

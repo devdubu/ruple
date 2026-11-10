@@ -19,7 +19,9 @@ export type ReactionKind =
   | 'routine_deleted' | 'routine_disabled' | 'routine_enabled'
   | 'execution_skipped' | 'alert_snoozed'
   | 'execution_succeeded' | 'execution_failed' | 'execution_unconfirmed' | 'execution_expired'
-  | 'proposal_released';
+  | 'proposal_released'
+  /** The user has answered an adjustment of this routine, so the streak that raised it is over. */
+  | 'adjustment_answered';
 
 export interface Reaction {
   proposalId: string;
@@ -76,6 +78,9 @@ function apply(tuning: Tuning, reaction: Reaction) {
     case 'proposal_released':
       release();
       tuning.rejectCount = 0; tuning.postponeStreak = 0;
+      break;
+    case 'adjustment_answered':
+      tuning.skipStreak = 0; tuning.snoozeCount = 0;
       break;
     case 'routine_deleted':
       hold('routine_deleted', addDays(reaction.at, tuningRule.deleteSuppressDays));

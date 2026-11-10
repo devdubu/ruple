@@ -3,6 +3,12 @@ import { serviceQueryKey, useApiClient, useMutation, useQuery, useQueryClient } 
 // Follows the draft contracts context-routine-proposal 0.2.0 and context-proposal-response 0.2.0.
 // 🚧 Move these types to @ruple/context-contracts when the contracts are registered.
 
+export interface Adjustment {
+  reason: 'drift' | 'repeated_skips' | 'repeated_snoozes';
+  from: { departure?: string | null; intervalDays?: number | null };
+  observed: number;
+}
+
 interface ProposalCommon {
   proposalId: string;
   version: number;
@@ -12,13 +18,15 @@ interface ProposalCommon {
 }
 export interface CommuteProposal extends ProposalCommon {
   routineKind: 'commute';
-  mode: 'timed' | 'confirm';
+  mode: 'timed' | 'confirm' | 'adjust';
+  adjustment?: Adjustment;
   condition: { weekdays: number[]; departureLocalTime: string | null };
   basis: { confidence: 'frequent' | 'sometimes' | null; observedDays: number; matchedDays: number };
 }
 export interface AccumulationProposal extends ProposalCommon {
   routineKind: 'accumulation';
-  mode: 'ask' | 'propose';
+  mode: 'ask' | 'propose' | 'adjust';
+  adjustment?: Adjustment;
   condition: { intervalDays: number | null; nextDueAt: string | null; choicesDays: number[] | null };
   basis: { visitCount: number };
 }

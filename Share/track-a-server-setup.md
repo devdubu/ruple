@@ -23,7 +23,7 @@ set -a; . local-artifacts/tmap.env; set +a
 
 ## 공유 DB 적용
 
-공유 DB의 테이블 생성은 migrator 계정으로 합니다. 개발자 계정에는 권한이 없습니다. 적용 대상은 `packages/context/server/db/migrations`의 0000~0004이고, 끝나면 `app` 스키마에 테이블 22개가 생깁니다.
+공유 DB의 테이블 생성은 migrator 계정으로 합니다. 개발자 계정에는 권한이 없습니다. 적용 대상은 `packages/context/server/db/migrations`의 0000~0006이고, 끝나면 `app` 스키마에 테이블 22개가 생깁니다.
 
 ```bash
 CONTEXT_MIGRATION_URL='<ruple_context migrator 주소>' pnpm exec drizzle-kit migrate --config packages/context/server/drizzle.config.ts

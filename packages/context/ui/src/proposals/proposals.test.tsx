@@ -65,7 +65,7 @@ describe('proposal cards', () => {
     const { posts, renderPage } = setup([timed]);
     renderPage();
     await user.click(await screen.findByRole('button', { name: '승인' }));
-    await screen.findByText('승인을 기록했어요. 루틴 등록은 진행 중이에요.');
+    await screen.findByText('승인을 기록했어요. 루틴 반영은 진행 중이에요.');
     expect(posts[0].url).toContain(`/api/v1/context/proposals/${timed.proposalId}/responses`);
     expect(posts[0].body).toMatchObject({ version: 1, response: 'approved' });
     expect(posts[0].body.commandId).toMatch(/^[0-9a-f-]{36}$/);
@@ -141,6 +141,24 @@ describe('proposal cards', () => {
     setup([proposal]).renderPage();
     expect(await screen.findByText(badge)).toBeVisible();
     expect(screen.getByText(note)).toBeVisible();
+  });
+
+  it('shows an adjustment as a change from what is approved, and keeping it as it is', async () => {
+    const adjustment = { reason: 'drift', from: { departure: '08:05' }, observed: 7, baseProposalId: 'b' };
+    const { posts, renderPage } = setup([{ ...timed, mode: 'adjust', adjustment, condition: { ...timed.condition, departureLocalTime: '07:40' } }]);
+    renderPage();
+    expect(await screen.findByText('출발 08:05 → 07:40')).toBeVisible();
+    expect(screen.getByText('조정 제안')).toBeVisible();
+    expect(screen.getByText(/지금 루틴은 그대로예요/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: '그대로 둘게요' }));
+    await waitFor(() => expect(posts[0]?.body).toMatchObject({ response: 'rejected' }));
+  });
+
+  it('asks for a change when the reason is repeated skips', async () => {
+    const adjustment = { reason: 'repeated_skips', from: { departure: '08:05' }, observed: 3, baseProposalId: 'b' };
+    setup([{ ...timed, mode: 'adjust', adjustment }]).renderPage();
+    expect(await screen.findByLabelText('출발 시각')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument();
   });
 
   it('offers to make a routine without waiting for a proposal', async () => {

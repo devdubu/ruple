@@ -3,7 +3,7 @@
 // result, so sending again cannot register a routine twice.
 import { and, asc, eq, inArray, lte } from 'drizzle-orm';
 import * as schema from '../db/schema';
-import { createBaseline } from '../baseline/baselines';
+import { applyRoutineAdjustment, createBaseline } from '../baseline/baselines';
 import type { Clock, Db } from '../runtime-types';
 import type { OutboxEventType, OutboxPayload } from './events';
 
@@ -75,8 +75,11 @@ async function applyApproval(tx: Db, event: OutboxRow, result: DeliveryOutcome |
   }
   const first = waiting.find((r) => r.id === event.aggregateRef) ?? waiting[0];
   // Only a proposal still waiting for its answer becomes approved (review #7).
+  const adjusting = event.eventType === 'routine_adjustment_requested';
   const [proposal] = await tx.update(schema.routineProposal)
-    .set({ status: 'approved', approvedRoutineRef: routine.routineRef, approvedRoutineVersion: routine.routineVersion })
+    // An adjustment changes the routine the base proposal already points to, so reactions keep finding that proposal.
+    .set(adjusting ? { status: 'approved', baseRoutineVersion: routine.routineVersion }
+      : { status: 'approved', approvedRoutineRef: routine.routineRef, approvedRoutineVersion: routine.routineVersion })
     .where(and(eq(schema.routineProposal.proposalId, first.proposalId),
       eq(schema.routineProposal.version, first.version), eq(schema.routineProposal.status, 'proposed')))
     .returning();
@@ -87,7 +90,8 @@ async function applyApproval(tx: Db, event: OutboxRow, result: DeliveryOutcome |
     return;
   }
   await setAll({ approvalState: 'succeeded', approvalDetail: routine });
-  await createBaseline(tx, proposal, first, routine, now);
+  if (adjusting) await applyRoutineAdjustment(tx, proposal, first, routine, now);
+  else await createBaseline(tx, proposal, first, routine, now);
 }
 
 /**
@@ -108,7 +112,7 @@ async function finish(db: Db, event: OutboxRow, result: DeliveryOutcome | null, 
         nextAttemptAt: dead ? null : new Date(now.getTime() + outboxRule.retryDelaysMin[event.attempts - 1] * MIN),
       }).where(held).returning();
     if (!updated.length) return false;
-    if (event.eventType === 'routine_approval_requested') await applyApproval(tx, event, result, dead, now);
+    if (event.eventType === 'routine_approval_requested' || event.eventType === 'routine_adjustment_requested') await applyApproval(tx, event, result, dead, now);
     return true;
   });
 }

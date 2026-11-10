@@ -1,0 +1,2 @@
+ALTER TABLE "app"."routine_proposal" DROP CONSTRAINT "routine_proposal_mode_kind_check";--> statement-breakpoint
+ALTER TABLE "app"."routine_proposal" ADD CONSTRAINT "routine_proposal_mode_kind_check" CHECK ("mode" = 'adjust' OR ("routine_kind" = 'commute') = ("mode" IN ('timed', 'confirm')));

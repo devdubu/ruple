@@ -115,6 +115,6 @@ export const externalOutcomes = ['ok', 'unavailable'] as const;
 
 // ── Delivery to track B ─────────────────────────────────────────────────
 
-export const outboxEventTypes = ['routine_approval_requested', 'baseline_updated'] as const;
+export const outboxEventTypes = ['routine_approval_requested', 'baseline_updated', 'routine_adjustment_requested'] as const;
 export const outboxTargets = ['automation'] as const;
 export const outboxStatuses = ['pending', 'sending', 'delivered', 'failed', 'dead'] as const;

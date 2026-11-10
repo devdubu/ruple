@@ -21,7 +21,18 @@ export function proposalTitle(proposal: Proposal) {
   return '엔진오일 교체 챙기기';
 }
 
+function adjustmentSummary(proposal: Proposal) {
+  if (proposal.routineKind === 'maintenance' || !proposal.adjustment) return null;
+  const { from, reason } = proposal.adjustment;
+  if (proposal.routineKind === 'commute') {
+    return reason === 'drift' ? `출발 ${from.departure} → ${proposal.condition.departureLocalTime}` : `지금 ${from.departure} 출발`;
+  }
+  return `${intervalText(from.intervalDays as number)}마다 → ${intervalText(proposal.condition.intervalDays as number)}마다`;
+}
+
 function summaryOf(proposal: Proposal) {
+  const adjustment = adjustmentSummary(proposal);
+  if (adjustment) return adjustment;
   if (proposal.routineKind === 'commute') {
     const { weekdays, departureLocalTime } = proposal.condition;
     return `${weekdaysText(weekdays)} ${departureLocalTime ? `${departureLocalTime} 출발` : '출발 시각 미정'}`;
@@ -36,6 +47,7 @@ function summaryOf(proposal: Proposal) {
 }
 
 function basisBadge(proposal: Proposal) {
+  if (proposal.mode === 'adjust') return '조정 제안';
   if (proposal.routineKind === 'commute') {
     return proposal.basis.confidence === 'frequent' ? '자주 있는 일' : proposal.basis.confidence === 'sometimes' ? '가끔 있는 일' : '확인 필요';
   }
@@ -45,6 +57,11 @@ function basisBadge(proposal: Proposal) {
 
 /** Separates what the records suggest from what is still unknown, and from what the user said. */
 function certaintyNote(proposal: Proposal) {
+  if (proposal.routineKind !== 'maintenance' && proposal.adjustment) {
+    const { reason, observed } = proposal.adjustment;
+    if (reason === 'drift') return `추정: 승인 뒤 실제 기록 ${observed}건에서 읽었어요. 바꾸기 전까지 지금 루틴은 그대로예요.`;
+    return `확인: 최근 ${observed}번의 반응이에요. 바꾸기 전까지 지금 루틴은 그대로예요.`;
+  }
   if (proposal.routineKind === 'commute') {
     if (proposal.mode === 'confirm') return '미확인: 기록만으로는 출발 시각을 정하지 못했어요.';
     return `추정: 이동한 ${proposal.basis.observedDays}일 중 ${proposal.basis.matchedDays}일의 출발 시각에서 읽었어요.`;
@@ -59,7 +76,7 @@ function certaintyNote(proposal: Proposal) {
 
 /** The first answer needs input when the proposal has no value to approve yet. */
 const needsInput = (proposal: Proposal) => (proposal.routineKind === 'commute'
-  ? proposal.condition.departureLocalTime === null
+  ? proposal.condition.departureLocalTime === null || (proposal.adjustment !== undefined && proposal.adjustment.reason !== 'drift')
   : proposal.routineKind === 'accumulation' && proposal.condition.intervalDays === null);
 
 function CommuteEditor({ proposal, pending, onSubmit }: {
@@ -168,7 +185,7 @@ export function ProposalCard({ proposal, onAnswered }: {
         {editable && !mustEdit && <Button variant="secondary" disabled={respond.isPending}
           onClick={() => setEditing((open) => !open)}>{editing ? '고치기 닫기' : '고치기'}</Button>}
         <Button variant="ghost" disabled={respond.isPending} onClick={() => send('postponed')}>나중에</Button>
-        <Button variant="ghost" disabled={respond.isPending} onClick={() => send('rejected')}>거절</Button>
+        <Button variant="ghost" disabled={respond.isPending} onClick={() => send('rejected')}>{proposal.mode === 'adjust' ? '그대로 둘게요' : '거절'}</Button>
       </div>
     </CardContent>
   </Card>;

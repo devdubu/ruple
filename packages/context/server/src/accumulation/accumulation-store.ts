@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
+import type { Modification } from '../proposal/conditions';
 import type { DataMode, Db } from '../runtime-types';
 import { proposalSlot, recomputeTuning } from '../tuning/tuning-store';
 import {
@@ -125,7 +126,7 @@ export function proposalIdFor(subjectRef: string, decision: Decision) {
 /** km values are kept to 0.1 km so float noise (7299.800000000003) does not reach the screen or track B. */
 const tenth = (n: number | null) => (n === null ? null : Math.round(n * 10) / 10);
 
-function condition(decision: Decision) {
+function condition(decision: Decision, userValue: Modification | null) {
   if (decision.routineKind === 'maintenance') {
     return {
       kind: 'maintenance', item: decision.item, visitId: decision.visitId, baselineAt: decision.baselineAt.toISOString(),
@@ -136,9 +137,12 @@ function condition(decision: Decision) {
       nextDueAt: decision.nextDueAt.toISOString(), timeZone: TIME_ZONE,
     };
   }
+  // A value the user set before wins over what the records now suggest.
+  const userDays = userValue?.intervalDays;
   return {
-    kind: 'accumulation', intervalDays: decision.recordedIntervalDays, thresholdSource: decision.thresholdSource,
-    lastVisitId: decision.lastVisitId, lastVisitAt: decision.lastVisitAt.toISOString(), nextDueAt: decision.nextDueAt?.toISOString() ?? null,
+    kind: 'accumulation', intervalDays: userDays ?? decision.recordedIntervalDays, thresholdSource: userDays ? 'user' : decision.thresholdSource,
+    lastVisitId: decision.lastVisitId, lastVisitAt: decision.lastVisitAt.toISOString(),
+    nextDueAt: userDays ? new Date(decision.lastVisitAt.getTime() + userDays * 86_400_000).toISOString() : decision.nextDueAt?.toISOString() ?? null,
     visitCount: decision.visitCount, intervalsDays: decision.intervalsDays,
     choicesDays: decision.mode === 'ask' ? accumulationRule.askChoicesDays : null, timeZone: TIME_ZONE,
   };
@@ -206,7 +210,7 @@ export async function saveAccumulationDecision(db: Db, subjectRef: string, dataM
       proposalId, version, subjectRef, dataMode,
       proposalType: maintenance ? 'state' : 'movement', routineKind: decision.routineKind, mode: decision.mode,
       placeId: decision.placeId, stateTarget: maintenance ? 'engine_oil' : null, patternId,
-      estimatedCondition: condition(decision), checkItems: maintenance ? ['threshold'] : ['interval_days'],
+      estimatedCondition: condition(decision, slot.userValue), checkItems: maintenance ? ['threshold'] : ['interval_days'],
       explanation: explain(decision, now), explanationSource: 'template', status: 'proposed',
       includesSynthetic: decision.includesSynthetic, createdAt: now,
     });

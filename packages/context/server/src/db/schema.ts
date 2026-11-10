@@ -322,9 +322,9 @@ export const routineProposal = app.table('routine_proposal', {
   oneOf('routine_proposal', 'state_target', v.stateTargets),
   oneOf('routine_proposal', 'status', v.proposalStatuses),
   check('routine_proposal_version_check', sql.raw('"version" >= 1')),
-  // Commute proposals are timed or confirm; accumulation and maintenance use the D6 modes.
+  // Commute proposals are timed or confirm; accumulation and maintenance use the D6 modes. Any approved routine may be adjusted.
   check('routine_proposal_mode_kind_check', sql.raw(
-    `("routine_kind" = 'commute') = ("mode" IN ('timed', 'confirm'))`)),
+    `"mode" = 'adjust' OR ("routine_kind" = 'commute') = ("mode" IN ('timed', 'confirm'))`)),
   check('routine_proposal_explanation_pair_check',
     sql.raw('("explanation" IS NULL) = ("explanation_source" IS NULL)')),
 ]);
