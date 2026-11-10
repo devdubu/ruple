@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { explain } from './accumulation-store';
 import {
-  bundleVisits, dailyDistance, judgeAccumulation, judgeLongCycle, type AccumulationInput, type MaintenanceDecision,
+  bundleVisits, dailyDistance, judgeAccumulation, judgeLongCycle, type AccumulationDecision, type AccumulationInput, type MaintenanceDecision,
   type PlaceInput, type VisitInput,
 } from './judge-accumulation';
 
@@ -62,6 +62,46 @@ describe('long-cycle visits (D6)', () => {
     }
     const weekly = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22'].map((d) => visit(d));
     expect(judgeLongCycle(place(), weekly)).toBeNull();
+  });
+});
+
+describe('long-cycle visits that are not clearly a routine', () => {
+  const series = (placeId: string, gaps: number[], start = '2026-01-05') => {
+    let time = at(start).getTime();
+    return [{ ...visit(start, undefined, placeId) }, ...gaps.map((gap) => {
+      time += gap * 86_400_000;
+      return { ...visit(start, undefined, placeId), arrivedAt: new Date(time) };
+    })];
+  };
+  const judge = (places: ReturnType<typeof place>[], visits: VisitInput[]) => judgeAccumulation({ now: at('2026-11-01'), places, visits, answers: [], odometer: [] }) as AccumulationDecision[];
+
+  it('asks with the recorded interval when most intervals agree but too many stray to be sure', () => {
+    const [d] = judge([place({ placeId: 'wash' })], series('wash', [35, 36, 55, 34, 60, 33]));
+    expect(d).toMatchObject({ mode: 'ask', recordedIntervalDays: 36, nextDueAt: null });
+  });
+
+  it('stays quiet when the intervals agree on nothing', () => {
+    expect(judge([place({ placeId: 'mart' })], series('mart', [5, 80, 20, 45, 12, 70]))).toEqual([]);
+  });
+
+  it('proposes nothing from a place that only looks steady among many visited in turn', () => {
+    const scattered = Array.from({ length: 8 }, (_, i) => `client${i}`);
+    const places = [...scattered, 'lucky'].map((placeId) => place({ placeId }));
+    const visits = [...scattered.flatMap((id) => series(id, [5, 80, 20, 45])), ...series('lucky', [30, 31, 29, 30])];
+    expect(judge(places, visits)).toEqual([]);
+  });
+
+  it('still proposes for someone with a few places, one of them steady', () => {
+    const places = ['a', 'b', 'steady'].map((placeId) => place({ placeId }));
+    const visits = [...series('a', [5, 80, 20, 45]), ...series('b', [9, 60, 15, 44]), ...series('steady', [30, 31, 29, 30])];
+    expect(judge(places, visits).map((d) => [d.placeId, d.mode])).toEqual([['steady', 'propose']]);
+  });
+
+  it('keeps asking about a registered place among many visited in turn', () => {
+    const scattered = Array.from({ length: 8 }, (_, i) => `client${i}`);
+    const places = [...scattered.map((placeId) => place({ placeId })), place({ placeId: 'mine', registered: true })];
+    const decisions = judge(places, [...scattered.flatMap((id) => series(id, [5, 80, 20, 45])), visit('2026-10-01', undefined, 'mine')]);
+    expect(decisions.map((d) => d.placeId)).toEqual(['mine']);
   });
 });
 

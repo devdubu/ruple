@@ -5,8 +5,9 @@
 // - Registered place (bookmark), visited at least once and not enough record yet → ask: "how often do you go?"
 // - Unregistered place: 1–2 visits → nothing. 3 visits whose two intervals are within ±25% of each other → ask,
 //   prefilled with the recorded interval.
-// - 4 or more visits with every interval within ±25% of the median (one may be off when there are 4 or more
-//   intervals) → propose with the user's record as the threshold (A1).
+// - 4 or more visits with every interval within ±25% of the median (one in four may be off when there are 4 or more
+//   intervals) → propose with the user's record as the threshold (A1). Half or more within ±25% → ask, prefilled.
+// - Many unregistered places repeating with few steady ones (sales, delivery) → none of them is proposed.
 // - Visits within 3 days count as one (overnight stays). Thresholds outside 14–365 days are not proposed.
 // - Home, office, sensitive, learning-excluded and maintenance places are left out (maintenance has its own rule).
 // Maintenance (D12)
@@ -14,7 +15,7 @@
 //   whichever of km or months comes first (A3). km becomes a date through the recent daily distance (A4).
 // 'adjust' and 'continue' need an approved routine or a user-set interval; they come with step 5.
 
-export const ACCUMULATION_METHOD_VERSION = 'accumulation-v1';
+export const ACCUMULATION_METHOD_VERSION = 'accumulation-v2';
 const DAY = 86_400_000;
 
 export const accumulationRule = {
@@ -24,6 +25,9 @@ export const accumulationRule = {
   minThresholdDays: 14,
   maxThresholdDays: 365,
   askAtUnregisteredVisits: 3,
+  // Measured on the realistic history (2026-11-10): removed every false proposal for sales-like users, no change for the others.
+  crowdedPlaces: 8,
+  minSteadyShare: 0.25,
   historyAtVisits: 4,
   /** Choices on the ask card (D6): 2 weeks, 1 month, 3 months, or the user's own value. */
   askChoicesDays: [14, 30, 90],
@@ -152,10 +156,15 @@ export function bundleVisits(visits: VisitInput[]): VisitInput[][] {
   return bundles;
 }
 
+const offCount = (intervals: number[], center: number) => intervals.filter((i) => Math.abs(i - center) > accumulationRule.tolerance * center).length;
+
 function isSteady(intervals: number[], center: number) {
-  const off = intervals.filter((i) => Math.abs(i - center) > accumulationRule.tolerance * center).length;
-  return off === 0 || (intervals.length >= 4 && off <= 1);
+  const off = offCount(intervals, center);
+  return off === 0 || (intervals.length >= 4 && off <= Math.floor(intervals.length / 4));
 }
+
+/** Most intervals agree but too many stray to be sure: worth a question, not a proposal. */
+const isMostlySteady = (intervals: number[], center: number) => offCount(intervals, center) <= Math.floor(intervals.length / 2);
 
 const inRange = (d: number) => d >= accumulationRule.minThresholdDays && d <= accumulationRule.maxThresholdDays;
 
@@ -183,6 +192,9 @@ export function judgeLongCycle(place: PlaceInput, visits: VisitInput[]): Accumul
       const interval = Math.round(m);
       return { ...base, mode: 'propose', recordedIntervalDays: interval, thresholdSource: 'history',
         nextDueAt: addDays(lastVisitAt, interval) };
+    }
+    if (isMostlySteady(intervals, m) && inRange(m)) {
+      return { ...base, mode: 'ask', recordedIntervalDays: Math.round(m), thresholdSource: null, nextDueAt: null };
     }
   }
   if (!place.registered && bundles.length === accumulationRule.askAtUnregisteredVisits) {
@@ -253,13 +265,27 @@ export function judgeMaintenance(input: AccumulationInput, place: PlaceInput): M
   };
 }
 
+/**
+ * Someone who calls at many places in turn (sales, delivery) will show one place that looks steady by chance.
+ * When many unregistered places repeat and few of them are steady, none of them is treated as a routine.
+ */
+function steadyByChance(input: AccumulationInput) {
+  const repeated = input.places.filter((p) => !excludedFromLongCycle(p) && !p.registered).map((p) => {
+    const arrivals = bundleVisits(input.visits.filter((v) => v.placeId === p.placeId && v.arrivedAt <= input.now)).map((b) => b[0].arrivedAt);
+    return arrivals.slice(1).map((at, i) => Math.round(days(arrivals[i], at)));
+  }).filter((intervals) => intervals.length + 1 >= accumulationRule.historyAtVisits);
+  const steady = repeated.filter((intervals) => isSteady(intervals, median(intervals)) && inRange(median(intervals)));
+  return repeated.length >= accumulationRule.crowdedPlaces && steady.length / repeated.length < accumulationRule.minSteadyShare;
+}
+
 export function judgeAccumulation(input: AccumulationInput): Decision[] {
   const decisions: Decision[] = [];
+  const byChance = steadyByChance(input);
   for (const place of input.places) {
     const visits = input.visits.filter((v) => v.placeId === place.placeId && v.arrivedAt <= input.now);
     const maintenance = judgeMaintenance(input, place);
     if (maintenance) decisions.push(maintenance);
-    const longCycle = judgeLongCycle(place, visits);
+    const longCycle = byChance && !place.registered ? null : judgeLongCycle(place, visits);
     if (longCycle) decisions.push(longCycle);
   }
   return decisions;

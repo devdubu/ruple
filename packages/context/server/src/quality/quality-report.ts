@@ -43,12 +43,12 @@ export interface PersonaReport {
   medianDueErrorDays: number | null;
 }
 
-export async function qualityReport(tx: Db, seeds: number): Promise<PersonaReport[]> {
+export async function qualityReport(tx: Db, seeds: number, firstSeed = 1): Promise<PersonaReport[]> {
   const reports: PersonaReport[] = [];
   for (const persona of personas) {
     let score = emptyScore();
     let passByVisits = 0;
-    for (let seed = 1; seed <= seeds; seed += 1) {
+    for (let seed = firstSeed; seed < firstSeed + seeds; seed += 1) {
       const result = await measure(tx, buildHistory(persona, seed));
       score = addScores(score, result.score);
       passByVisits += result.passByVisits;

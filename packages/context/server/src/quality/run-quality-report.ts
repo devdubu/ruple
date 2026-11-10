@@ -1,5 +1,6 @@
 // Grades the judgments on the realistic synthetic history and leaves the database as it was.
-// Usage: CONTEXT_DATABASE_URL=<runtime URL> node packages/context/server/dist/quality/run-quality-report.js [--seeds 10]
+// Usage: CONTEXT_DATABASE_URL=<runtime URL> node packages/context/server/dist/quality/run-quality-report.js [--seeds 10] [--first 1]
+// Tune on one range of seeds and confirm on another (--first 31), so the rule is not fitted to the users it is graded on.
 import { createDatabase } from '../index';
 import { qualityReport, type PersonaReport } from './quality-report';
 
@@ -10,11 +11,13 @@ async function main() {
   if (!url) throw new Error('CONTEXT_DATABASE_URL is required');
   const index = process.argv.indexOf('--seeds');
   const seeds = index >= 0 ? Number(process.argv[index + 1]) : 10;
+  const firstIndex = process.argv.indexOf('--first');
+  const firstSeed = firstIndex >= 0 ? Number(process.argv[firstIndex + 1]) : 1;
   const resource = createDatabase(url);
   let reports: PersonaReport[] = [];
   try {
     await resource.db.transaction(async (tx) => {
-      reports = await qualityReport(tx, seeds);
+      reports = await qualityReport(tx, seeds, firstSeed);
       throw new RolledBack();
     });
   } catch (error) {
