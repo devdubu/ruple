@@ -20,6 +20,15 @@ export { routineReactions, vehicleMetrics } from './db/values';
 export { ContextError, type Clock, type Principal } from './runtime-types';
 
 // Lifecycle and the business schema are owned by this service.
-export function createDatabase(connectionString: string) {
-  return openDatabase(connectionString, schema, 'ruple_context');
+export function createDatabase(connectionString: string, maxConnections?: string) {
+  const resource = openDatabase(connectionString, schema, 'ruple_context');
+  // The shared database allows a developer 3 connections, fewer than the platform's pool of 5.
+  if (maxConnections !== undefined && maxConnections !== '') resource.pool.options.max = connectionLimit(maxConnections);
+  return resource;
+}
+
+function connectionLimit(value: string) {
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit < 1) throw new Error('CONTEXT_DATABASE_MAX_CONNECTIONS must be a positive whole number');
+  return limit;
 }

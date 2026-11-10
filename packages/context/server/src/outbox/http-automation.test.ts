@@ -17,6 +17,15 @@ describe('HTTP client for track B', () => {
     expect(JSON.parse(init?.body as string)).toEqual(payload);
   });
 
+  it('identifies itself only when a service token is set', async () => {
+    const plain = answer(201, { routineRef: 'r1', routineVersion: 1 });
+    await createHttpAutomationClient('http://b.local', plain).send(approval);
+    expect((plain.mock.calls[0][1]?.headers as Record<string, string>).authorization).toBeUndefined();
+    const signed = answer(201, { routineRef: 'r1', routineVersion: 1 });
+    await createHttpAutomationClient('http://b.local', signed, 'service-token').send(approval);
+    expect((signed.mock.calls[0][1]?.headers as Record<string, string>).authorization).toBe('Bearer service-token');
+  });
+
   it('records the routine a 201 created, with the version as text', async () => {
     const client = createHttpAutomationClient('http://b.local', answer(201, { routineRef: 'r1', routineVersion: 3 }));
     expect(await client.send(approval)).toEqual({ outcome: 'succeeded', routineRef: 'r1', routineVersion: '3' });

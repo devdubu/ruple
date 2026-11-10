@@ -10,6 +10,16 @@ export function principalOf(request: Request) {
   return principal;
 }
 
+/**
+ * The one place that decides whose data a caller may read. Service-to-service identity is still undecided, so only a
+ * development identity may name another user; when the decision is made, this function is what changes.
+ */
+export function subjectFor(request: Request, requestedUserId?: string) {
+  const principal = principalOf(request);
+  if (requestedUserId && requestedUserId !== principal.userId && principal.source !== 'development') throw new NotFoundException();
+  return requestedUserId ?? principal.userId;
+}
+
 export async function answer<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;

@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import type { PlaceService } from '@ruple/context-server';
 import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { answer, principalOf, type Request } from '../proposals/http';
+import { answer, principalOf, subjectFor, type Request } from '../proposals/http';
 
 export const PLACES = Symbol('PlaceService');
 
@@ -26,12 +26,9 @@ class EvidenceContextQuery {
 export class PlacesController {
   constructor(@Inject(PLACES) private readonly places: PlaceService) {}
 
-  // Service-to-service identity is still undecided, so only a development identity may ask about another user.
   @Get('evidence-context')
   evidenceContext(@Req() request: Request, @Query() query: EvidenceContextQuery) {
-    const principal = principalOf(request);
-    if (query.userId && query.userId !== principal.userId && principal.source !== 'development') throw new NotFoundException();
-    return answer(this.places.evidenceContext(query.userId ?? principal.userId, query.placeId));
+    return answer(this.places.evidenceContext(subjectFor(request, query.userId), query.placeId));
   }
 
   @Get('place-options')

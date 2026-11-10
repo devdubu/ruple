@@ -10,14 +10,14 @@ import { serviceOptions } from './app';
 function options() {
   const url = process.env.CONTEXT_DATABASE_URL;
   if (!url) return serviceOptions();
-  const resource = createDatabase(url);
+  const resource = createDatabase(url, process.env.CONTEXT_DATABASE_MAX_CONNECTIONS);
   const clock = { now: () => new Date() };
   const job = createJudgmentJob(resource.db, clock);
   const intervalMs = judgmentIntervalMs(process.env.CONTEXT_JUDGMENT_INTERVAL_SECONDS);
   if (intervalMs) job.start(intervalMs);
   // Approved proposals reach track B only when its address is given; until then they wait in the outbox.
   const automationUrl = process.env.CONTEXT_AUTOMATION_URL;
-  const delivery = automationUrl ? createDeliveryJob(resource.db, createHttpAutomationClient(automationUrl), clock) : undefined;
+  const delivery = automationUrl ? createDeliveryJob(resource.db, createHttpAutomationClient(automationUrl, fetch, process.env.CONTEXT_SERVICE_TOKEN), clock) : undefined;
   delivery?.start(DELIVERY_INTERVAL_MS);
   // TMAP answers are short-lived by its terms, so this runs whether or not a key is set.
   const retention = createExternalRetentionJob(resource.db, clock);

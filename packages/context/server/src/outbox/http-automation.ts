@@ -27,13 +27,15 @@ async function reasonOf(response: Response): Promise<string> {
   return typeof body?.error?.code === 'string' ? `${response.status} ${body.error.code}` : String(response.status);
 }
 
-export function createHttpAutomationClient(baseUrl: string, fetchFn: Fetch = fetch): AutomationClient {
+/** `serviceToken` is how this service identifies itself to track B once that is decided; it is never logged. */
+export function createHttpAutomationClient(baseUrl: string, fetchFn: Fetch = fetch, serviceToken?: string): AutomationClient {
   // Built now, so a wrong address stops the server at startup instead of failing on every delivery.
   const urls = Object.fromEntries(Object.entries(ENDPOINTS).map(([type, path]) => [type, new URL(path, baseUrl)])) as Record<OutboxEventType, URL>;
   return {
     async send(event) {
       const response = await fetchFn(urls[event.eventType], {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(event.payload),
+        method: 'POST', headers: { 'content-type': 'application/json', ...(serviceToken ? { authorization: `Bearer ${serviceToken}` } : {}) },
+        body: JSON.stringify(event.payload),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (response.ok) return succeeded(response);
