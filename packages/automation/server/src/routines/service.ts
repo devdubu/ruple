@@ -4,6 +4,7 @@ import { DEFAULT_POLICY } from '../domain/policy';
 import { nextDueAt, validateSchedule, type Schedule } from '../domain/schedule';
 import type { Clock } from '../domain/time';
 import { parseApprovalRequest, toCreateInput, type ApprovalResult } from './approvals';
+import { appendReaction, reactionOf, routineReactionOf } from '../outbox/reactions';
 import { baselineSchedule, parseBaselineUpdate, type BaselineResult } from './baselines';
 import { runCommand } from './command-runner';
 import { RoutineError } from './errors';
@@ -197,6 +198,7 @@ export class RoutineService {
       const next = input.active ? 'active' : 'inactive';
       let open = await uow.listOpenExecutions([routine.id]);
       if (routine.status !== next) {
+        const previous = routine.status;
         routine.status = next;
         routine.updatedAt = now;
         await uow.updateRoutine(routine);
@@ -207,6 +209,7 @@ export class RoutineService {
           if (planned) open = [...open, planned];
         }
         await uow.appendOutbox(routineChanged(routine, now));
+        await appendReaction(uow, routine, routineReactionOf(previous, next), now);
       }
       return { status: 200, body: toView(routine, version, open) };
     });
@@ -223,6 +226,7 @@ export class RoutineService {
       await uow.updateRoutine(routine);
       await this.cancelOpen(uow, await uow.listOpenExecutions([routine.id]), 'routine_deleted', now);
       await uow.appendOutbox(routineChanged(routine, now));
+      await appendReaction(uow, routine, 'routine_deleted', now);
       return { status: 200, body: { id: routine.id, status: 'deleted', deletedAt: now.toISOString() } };
     });
   }
@@ -238,6 +242,7 @@ export class RoutineService {
       const result = transition(next, { type: 'cancel', reason: 'user_skip', commandRef: input.commandRef }, { now, actionType: version.action.type, policy: DEFAULT_POLICY });
       if (!result.ok) throw new RoutineError('state_conflict', result.code);
       await uow.updateExecution(result.execution, result.event);
+      await appendReaction(uow, routine, reactionOf(result.event, result.execution), now);
       const remaining = open.filter((e) => e.id !== next.id);
       const planned = await this.plan(uow, routine, version, next.dueAt, now);
       return { status: 200, body: toView(routine, version, planned ? [...remaining, planned] : remaining) };

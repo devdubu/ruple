@@ -3,6 +3,7 @@ import { canDispatchGuidance, computeExpiresAt, createPlanned, isWithinLeadTime,
 import { resolvePolicy, type NotificationPolicy } from '../domain/policy';
 import { nextDueAt } from '../domain/schedule';
 import type { Clock } from '../domain/time';
+import { appendReaction, reactionOf } from '../outbox/reactions';
 import type { RoutineRecord, RoutineStore, RoutineVersionRecord, SchedulerUnitOfWork, TestClockRecord } from '../routines/types';
 
 // M4 판정 루프. 워커가 1분마다 부릅니다. 저장 규칙 문서의 "판정 루프"를 코드로 옮긴 것입니다.
@@ -50,7 +51,7 @@ export async function runEvaluationCycle(store: RoutineStore, clock: Clock, opti
       const policy = resolvePolicy(await uow.findPolicy(routine.subjectRef, routine.id));
       let open = await uow.listOpenExecutions([routine.id]);
 
-      open = await applyTimeouts(uow, open, now, version, policy, summary);
+      open = await applyTimeouts(uow, open, now, routine, version, policy, summary);
 
       if (!open.length) {
         const planned = await plan(uow, routine, version, now, newId);
@@ -79,7 +80,7 @@ export async function runEvaluationCycle(store: RoutineStore, clock: Clock, opti
 }
 
 async function applyTimeouts(
-  uow: SchedulerUnitOfWork, open: ExecutionState[], now: Date, version: RoutineVersionRecord, policy: NotificationPolicy, summary: CycleSummary,
+  uow: SchedulerUnitOfWork, open: ExecutionState[], now: Date, routine: RoutineRecord, version: RoutineVersionRecord, policy: NotificationPolicy, summary: CycleSummary,
 ): Promise<ExecutionState[]> {
   const kept: ExecutionState[] = [];
   for (const execution of open) {
@@ -88,6 +89,7 @@ async function applyTimeouts(
     const result = transition(execution, command, { now, actionType: version.action.type, policy });
     if (!result.ok) { kept.push(execution); continue; }
     await uow.updateExecution(result.execution, result.event);
+    await appendReaction(uow, routine, reactionOf(result.event, result.execution), now);
     if (command.type === 'wake') { summary.woken += 1; kept.push(result.execution); }
     else if (command.type === 'expire') summary.expired += 1;
     else summary.unconfirmed += 1;

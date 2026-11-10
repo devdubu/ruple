@@ -175,6 +175,22 @@ describe('RoutineService', () => {
       expect(await failure(service.applyBaseline(carwashOwner, { ...event, commandRef: 'baseline:unknown-routine', routineRef: '00000000-0000-4000-8000-000000000000' }))).toBe('not_found');
     });
 
+    it('tells track A what the user does to an approved routine, and nothing about routines registered by hand', async () => {
+      const id = ((await service.approve(owner, approval())).body as { routineRef: string }).routineRef;
+      await service.toggle(owner, id, { commandRef: 'cmd-off', seenVersion: 1, active: false });
+      await service.toggle(owner, id, { commandRef: 'cmd-on', seenVersion: 1, active: true });
+      await service.skipNext(owner, id, { commandRef: 'cmd-skip' });
+      await service.remove(owner, id, { commandRef: 'cmd-del', seenVersion: 1 });
+      const reactions = store.snapshot().outbox.filter((o) => o.eventType === 'RoutineReaction').map((o) => o.payload);
+      expect(reactions.map((r) => r.reaction)).toEqual(['routine_disabled', 'routine_enabled', 'execution_skipped', 'routine_deleted']);
+      expect(reactions[0]).toEqual({ routineId: id, routineVersion: 1, subjectRef: 'synthetic-user-01', reaction: 'routine_disabled', occurredAt: nowIso });
+
+      const manual = ((await service.create(actor, commute('cmd-1'))).body as { id: string }).id;
+      await service.skipNext(actor, manual, { commandRef: 'cmd-2' });
+      await service.remove(actor, manual, { commandRef: 'cmd-3', seenVersion: 1 });
+      expect(store.snapshot().outbox.filter((o) => o.eventType === 'RoutineReaction')).toHaveLength(4);
+    });
+
     it('rejects a second approval of the same proposal under another command key and keeps the user scope', async () => {
       await service.approve(owner, approval());
       const again = { ...approval(), commandRef: 'approval:11111111-2222-4333-8444-555555555555' };

@@ -76,6 +76,23 @@
 - 같은 `commandRef`(`baseline:<기준점 ID>:<방문 ID>`)는 처음 결과(200)를 재생합니다. 트랙 A는 `2xx`를 "받았다"로 보고 배달을 끝내며, `4xx`는 답한 것으로 보고 다시 보내지 않습니다. 🚧 타이어·기타 항목은 1차 범위 밖이라 400.
 - 호출 신원은 "트랙 A 승인 등록"과 같습니다.
 
+## 트랙 A로 보내는 반응
+
+제안에서 나온 루틴(`source: proposal`)에 일어난 일을 트랙 A 초안 `context-routine-reaction` 0.1의 `POST /api/v1/context/routine-reactions`로 보냅니다(트랙 A 요청 B4, 2026-11-10). 트랙 A는 이것으로 다음 제안을 조정하고 루틴은 바꾸지 않습니다. 직접 등록한 루틴은 트랙 A가 모르므로 보내지 않습니다.
+
+| 이쪽에서 일어난 일 | `reaction` |
+| --- | --- |
+| 사용자가 루틴 삭제 / 끔 / 다시 켬 | `routine_deleted` / `routine_disabled` / `routine_enabled` |
+| 다음 회차 건너뛰기, 예정 단계의 취소, 차량에 보낸 뒤 사용자 취소가 차량 보고(`cancelled`)로 확정됨 | `execution_skipped` |
+| 알림 연기 | `alert_snoozed` |
+| 길안내 종료 보고 또는 알림 전달됨 | `execution_succeeded` |
+| 차량 실패 보고 또는 알림 전달 못 함 | `execution_failed` |
+| 요청 뒤 보고 없음 / 예정 시각 뒤 만료 | `execution_unconfirmed` / `execution_expired` |
+
+- 루틴 변경·삭제·끔으로 자동 취소된 실행 건은 보내지 않습니다. 루틴 쪽 반응 하나로 충분합니다.
+- 상태를 바꾼 트랜잭션에서 outbox에 넣고, automation-worker가 사이클마다 보냅니다. 본문은 그 초안의 `reactionRequest` 필드만(`eventId`는 outbox 사건 ID, `occurredAt`은 전이 시각). 답이 없으면 다시 보내고 `4xx`는 답한 것으로 둡니다. 워커 설정은 `CONTEXT_API_URL`이고, 없으면 "소비자 없음"으로 기록만 남깁니다.
+- 🚧 호출 신원은 서버 사이 인증 결정 대기. 지금은 헤더 없이 보내며, 트랙 A가 검증된 신원의 `userId`를 소유자로 쓰므로 개발 신원에서만 맞습니다.
+
 ## 변경·동시성·시간
 
 | 항목 | 결정 내용 |

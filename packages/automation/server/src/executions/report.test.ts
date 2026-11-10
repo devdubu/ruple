@@ -24,9 +24,10 @@ describe('ExecutionService.applyReport', () => {
     store = new MemoryRoutineStore(); service = new ExecutionService(store, clock); nowIso = '2026-11-03T09:00:00.000Z';
   });
 
-  async function requested(action: { type: 'navigate' } | { type: 'notify'; message?: string }) {
+  async function requested(action: { type: 'navigate' } | { type: 'notify'; message?: string }, source: 'manual' | 'proposal' = 'manual') {
     await new RoutineService(store, clock).create(actor, {
-      commandRef: 'cmd-1', kind: 'movement', source: 'manual', approvedFrom: 'phone', action, target: office,
+      commandRef: 'cmd-1', kind: 'movement', source, approvedFrom: source === 'manual' ? 'phone' : null, action, target: office,
+      ...(source === 'proposal' ? { proposalRef: 'f2275c27-efda-5c8a-a960-d531fadf7a7f', proposalVersion: 1 } : {}),
       schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:30', tz: KST },
     });
     nowIso = '2026-11-03T22:25:00.000Z';
@@ -59,6 +60,19 @@ describe('ExecutionService.applyReport', () => {
     expect(failed).toMatchObject({ status: 'failed', lastError: 'NAV_UNAVAILABLE', allowed: { retry: true } });
     expect(await failure(service.applyReport(actor, id, { reportRef: 'report-2', kind: 'delivery_receipt', status: 'delivered' }))).toBe('state_conflict');
     expect(await failure(service.applyReport(actor, id, { reportRef: 'bad ref', kind: 'vehicle_report', status: 'accepted' }))).toBe('invalid');
+  });
+
+  it('queues the outcome of a run from a track A proposal as a reaction, but not for a routine registered by hand', async () => {
+    const id = await requested({ type: 'navigate' }, 'proposal');
+    await service.applyReport(actor, id, { reportRef: 'report-1', kind: 'vehicle_report', status: 'in_progress' });
+    await service.applyReport(actor, id, { reportRef: 'report-2', kind: 'vehicle_report', status: 'succeeded', reportedAt: '2026-11-03T22:50:00.000Z' });
+    const reactions = store.snapshot().outbox.filter((o) => o.eventType === 'RoutineReaction').map((o) => o.payload);
+    expect(reactions).toEqual([{ routineId: expect.any(String), routineVersion: 1, subjectRef: 'dev-user', reaction: 'execution_succeeded', occurredAt: '2026-11-03T22:50:00.000Z' }]);
+
+    store = new MemoryRoutineStore(); service = new ExecutionService(store, clock); nowIso = '2026-11-03T09:00:00.000Z';
+    const manual = await requested({ type: 'navigate' });
+    await service.applyReport(actor, manual, { reportRef: 'report-3', kind: 'vehicle_report', status: 'failed', detail: 'NAV_UNAVAILABLE' });
+    expect(store.snapshot().outbox.filter((o) => o.eventType === 'RoutineReaction')).toHaveLength(0);
   });
 
   it('finishes a reminder run when the screen reports delivery, and fails it when undelivered', async () => {

@@ -37,17 +37,18 @@ async function storeWithRequest() {
 }
 
 describe('outbox publishing', () => {
-  it('routes vehicle, presentation and cancel events and leaves routine state changes for nobody', () => {
-    expect(routeFor('VehicleActionRequest')).toEqual({ method: 'POST', path: '/api/v1/vehicle-actions' });
-    expect(routeFor('PresentationRequest')).toEqual({ method: 'POST', path: '/api/v1/presentations' });
-    expect(routeFor('ExecutionCancelRequested')).toEqual({ method: 'POST', path: '/api/v1/vehicle-actions/cancel-requests' });
+  it('routes vehicle, presentation and cancel events to interaction, reactions to context, and routine state changes to nobody', () => {
+    expect(routeFor('VehicleActionRequest')).toEqual({ peer: 'interaction', method: 'POST', path: '/api/v1/vehicle-actions' });
+    expect(routeFor('PresentationRequest')).toEqual({ peer: 'interaction', method: 'POST', path: '/api/v1/presentations' });
+    expect(routeFor('ExecutionCancelRequested')).toEqual({ peer: 'interaction', method: 'POST', path: '/api/v1/vehicle-actions/cancel-requests' });
+    expect(routeFor('RoutineReaction')).toEqual({ peer: 'context', method: 'POST', path: '/api/v1/context/routine-reactions' });
     expect(routeFor('RoutineStateChanged')).toBeNull();
   });
 
   it('sends each claimed event once with its id as the duplicate key and marks it published', async () => {
     const { store, clock } = await storeWithRequest();
     const peer = fakePeer(() => 201);
-    const summary = await publishOutbox(store, peer.client, clock);
+    const summary = await publishOutbox(store, { interaction: peer.client }, clock);
     expect(summary).toEqual({ claimed: 2, published: 1, answered4xx: 0, failed: 0, noConsumer: 1 });
     expect(peer.calls).toHaveLength(1);
     expect(peer.calls[0].route.path).toBe('/api/v1/vehicle-actions');
@@ -56,28 +57,49 @@ describe('outbox publishing', () => {
     const outbox = store.snapshot().outbox;
     expect(outbox.every((o) => o.publishedAt !== null)).toBe(true);
     expect(outbox.find((o) => o.eventType === 'RoutineStateChanged')?.lastError).toBe('no consumer');
-    expect(await publishOutbox(store, peer.client, clock)).toMatchObject({ claimed: 0 });
+    expect(await publishOutbox(store, { interaction: peer.client }, clock)).toMatchObject({ claimed: 0 });
     expect(peer.calls).toHaveLength(1);
   });
 
   it('keeps an unanswered event for the next cycle and counts the attempt', async () => {
     const { store, clock } = await storeWithRequest();
     const failing = fakePeer(() => new Error('connect ECONNREFUSED'));
-    expect(await publishOutbox(store, failing.client, clock)).toMatchObject({ failed: 1, noConsumer: 1 });
+    expect(await publishOutbox(store, { interaction: failing.client }, clock)).toMatchObject({ failed: 1, noConsumer: 1 });
     const row = store.snapshot().outbox.find((o) => o.eventType === 'VehicleActionRequest')!;
     expect(row).toMatchObject({ publishedAt: null, attempts: 1, lastError: 'connect ECONNREFUSED' });
     const ok = fakePeer(() => 201);
-    expect(await publishOutbox(store, ok.client, clock)).toMatchObject({ claimed: 1, published: 1 });
+    expect(await publishOutbox(store, { interaction: ok.client }, clock)).toMatchObject({ claimed: 1, published: 1 });
     expect(ok.calls[0].payload.eventId).toBe(row.id);
   });
 
   it('treats a 4xx as answered: no resend, reason kept', async () => {
     const { store, clock } = await storeWithRequest();
     const rejecting = fakePeer(() => 400);
-    expect(await publishOutbox(store, rejecting.client, clock)).toMatchObject({ answered4xx: 1 });
+    expect(await publishOutbox(store, { interaction: rejecting.client }, clock)).toMatchObject({ answered4xx: 1 });
     const row = store.snapshot().outbox.find((o) => o.eventType === 'VehicleActionRequest')!;
     expect(row.publishedAt).not.toBeNull();
     expect(row.lastError).toBe('http 400');
+  });
+
+  it('sends a reaction to context with only the contract fields, or records no consumer when context is not configured', async () => {
+    const store = new MemoryRoutineStore();
+    const clock = { now: () => new Date('2026-11-10T09:00:00.000Z') };
+    await store.transaction((uow) => uow.appendOutbox({
+      aggregateKind: 'routine', aggregateId: 'r1', eventType: 'RoutineReaction', createdAt: clock.now(),
+      payload: { routineId: 'r1', routineVersion: 2, subjectRef: 'dev-user', reaction: 'routine_deleted', occurredAt: '2026-11-10T09:00:00.000Z' },
+    }));
+    expect(await publishOutbox(store, { interaction: fakePeer(() => 201).client }, clock)).toMatchObject({ claimed: 1, noConsumer: 1 });
+    expect(store.snapshot().outbox[0]).toMatchObject({ lastError: 'no consumer: context' });
+
+    await store.transaction((uow) => uow.appendOutbox({
+      aggregateKind: 'routine', aggregateId: 'r1', eventType: 'RoutineReaction', createdAt: clock.now(),
+      payload: { routineId: 'r1', routineVersion: 2, subjectRef: 'dev-user', reaction: 'execution_skipped', occurredAt: '2026-11-10T09:00:00.000Z' },
+    }));
+    const context = fakePeer(() => 200);
+    expect(await publishOutbox(store, { context: context.client }, clock)).toMatchObject({ claimed: 1, published: 1 });
+    expect(context.calls[0].route.path).toBe('/api/v1/context/routine-reactions');
+    expect(Object.keys(context.calls[0].payload).sort()).toEqual(['eventId', 'occurredAt', 'reaction', 'routineId', 'routineVersion']);
+    expect(context.calls[0].payload).toMatchObject({ routineId: 'r1', routineVersion: 2, reaction: 'execution_skipped', occurredAt: '2026-11-10T09:00:00.000Z' });
   });
 
   it('posts json over http, returns 2xx and 4xx as answers and throws on 5xx', async () => {

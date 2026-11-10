@@ -60,7 +60,7 @@ M4가 판정한 실행 건을 차량과 화면에 전하고, 차량·화면의 �
 
 - 저장 소유: `ruple_interaction`의 `vehicle_action`·`vehicle_action_report`·`presentation_request`·`device`·`delivery`·`outbox`. 목적지 이름·주소·좌표 사본이 들어가므로 로그에는 ID와 상태만 남깁니다.
 - 보존·삭제: 🚧 트랙 B DB 설계의 90일 규칙을 따를 예정, 삭제 작업 미구현.
-- 설정: `INTERACTION_DATABASE_URL`(없으면 개발·시험에서 메모리 저장소), `AUTOMATION_API_URL`(없으면 outbox가 쌓이기만 함). automation-worker 쪽은 `INTERACTION_API_URL`.
+- 설정: `INTERACTION_DATABASE_URL`(없으면 개발·시험에서 메모리 저장소), `AUTOMATION_API_URL`(없으면 outbox가 쌓이기만 함). automation-worker 쪽은 `INTERACTION_API_URL`(트랙 A 반응은 `CONTEXT_API_URL`).
 
 ## 검증과 등록
 

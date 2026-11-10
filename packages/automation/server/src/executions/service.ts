@@ -1,8 +1,10 @@
 import {
-  ACTIVE_STATUSES, TERMINAL_STATUSES, allowedUserCommands, transition, type AllowedUserCommands, type EventSource, type ExecutionStatus,
+  ACTIVE_STATUSES, TERMINAL_STATUSES, allowedUserCommands, transition, type AllowedUserCommands, type EventSource, type ExecutionEvent, type ExecutionState,
+  type ExecutionStatus,
 } from '../domain/execution';
 import { resolvePolicy } from '../domain/policy';
 import { dayWindow, isValidTimeZone, type Clock } from '../domain/time';
+import { appendReaction, reactionOf } from '../outbox/reactions';
 import { runCommand } from '../routines/command-runner';
 import { RoutineError } from '../routines/errors';
 import type { Actor } from '../routines/service';
@@ -105,10 +107,11 @@ export class ExecutionService {
   /** "다음에". 예정 단계의 건만, 정책의 간격·횟수 안에서 연기합니다. 차량에 요청한 뒤라면 먼저 취소해야 합니다. */
   snooze(actor: Actor, executionId: string, input: ExecutionCommandInput): Promise<ReceiptResult> {
     return this.command(actor, executionId, input, async (uow, now, execution, version, policy) => {
-      await this.requireActiveRoutine(uow, actor, execution);
+      const routine = await this.requireActiveRoutine(uow, actor, execution);
       const result = transition(execution, { type: 'snooze', commandRef: input.commandRef }, { now, actionType: version.action.type, policy });
       if (!result.ok) throw new RoutineError('state_conflict', result.code);
       await uow.updateExecution(result.execution, result.event);
+      await appendReaction(uow, routine, reactionOf(result.event, result.execution), now);
       return { status: 200, body: await this.view(uow, { ...execution, ...result.execution }, now) };
     });
   }
@@ -140,6 +143,7 @@ export class ExecutionService {
       const result = transition(execution, { type: 'cancel', reason: 'user_cancel', commandRef: input.commandRef }, { now, actionType: version.action.type, policy });
       if (!result.ok) throw new RoutineError('state_conflict', result.code);
       await uow.updateExecution(result.execution, result.event);
+      await this.react(uow, actor, execution, result);
       return { status: 200, body: await this.view(uow, { ...execution, ...result.execution }, now) };
     });
   }
@@ -177,8 +181,17 @@ export class ExecutionService {
       const result = transition(execution, command, { now, actionType: version.action.type, policy });
       if (!result.ok) throw new RoutineError('state_conflict', result.code);
       await uow.updateExecution(result.execution, result.event);
+      await this.react(uow, actor, execution, result);
       return { status: 200, body: await this.view(uow, { ...execution, ...result.execution }, now) };
     });
+  }
+
+  /** 전이가 트랙 A에 알릴 반응이면 루틴을 찾아 outbox에 넣습니다. 시각은 전이 시각(보고에 시각이 있으면 그 시각). 루틴이 꺼져 있거나 삭제됐어도 보냅니다. */
+  private async react(uow: SchedulerUnitOfWork, actor: Actor, execution: StoredExecution, result: { ok: true; execution: ExecutionState; event: ExecutionEvent }) {
+    const reaction = reactionOf(result.event, result.execution);
+    if (!reaction) return;
+    const routine = await uow.findRoutine(actor.subjectRef, execution.routineId);
+    if (routine) await appendReaction(uow, routine, reaction, result.event.at);
   }
 
   private command(
@@ -203,9 +216,10 @@ export class ExecutionService {
   }
 
   /** 꺼지거나 지운 루틴의 실행 건은 다시 살리지 않습니다. 취소는 허용합니다. */
-  private async requireActiveRoutine(uow: SchedulerUnitOfWork, actor: Actor, execution: StoredExecution) {
+  private async requireActiveRoutine(uow: SchedulerUnitOfWork, actor: Actor, execution: StoredExecution): Promise<RoutineRecord> {
     const routine = await uow.findRoutine(actor.subjectRef, execution.routineId);
     if (!routine || routine.status !== 'active') throw new RoutineError('state_conflict', 'routine is off');
+    return routine;
   }
 
   private async subjectTime(uow: SchedulerUnitOfWork, actor: Actor, real = this.clock.now()): Promise<Date> {

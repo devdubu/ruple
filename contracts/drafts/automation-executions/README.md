@@ -39,7 +39,7 @@
 
 ## interaction의 보고 수신
 
-M4는 차량 작업 요청(`VehicleActionRequest`)과 표시 요청(`PresentationRequest`)을 자기 outbox에 쌓고, automation-worker가 사이클마다 interaction-api(`POST /api/v1/vehicle-actions`, `/presentations`, `/vehicle-actions/cancel-requests`)로 보냅니다. 본문에는 사건 ID(`eventId`)가 들어가 재전달을 한 번으로 처리하게 합니다. 답이 없으면 다음 사이클에 다시 보내고, 4xx는 답한 것으로 보고 다시 보내지 않습니다. `RoutineStateChanged`는 소비자가 없어 기록만 남깁니다.
+M4는 차량 작업 요청(`VehicleActionRequest`)과 표시 요청(`PresentationRequest`)을 자기 outbox에 쌓고, automation-worker가 사이클마다 interaction-api(`POST /api/v1/vehicle-actions`, `/presentations`, `/vehicle-actions/cancel-requests`)로 보냅니다. 본문에는 사건 ID(`eventId`)가 들어가 재전달을 한 번으로 처리하게 합니다. 답이 없으면 다음 사이클에 다시 보내고, 4xx는 답한 것으로 보고 다시 보내지 않습니다. `RoutineStateChanged`는 소비자가 없어 기록만 남깁니다. 제안에서 나온 루틴의 반응(`RoutineReaction`)은 context-api로 보냅니다(`automation-routines` README의 "트랙 A로 보내는 반응").
 
 반대 방향은 interaction이 `POST /executions/{id}/reports`로 전해 줍니다.
 
