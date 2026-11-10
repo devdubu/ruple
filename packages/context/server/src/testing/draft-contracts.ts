@@ -8,6 +8,7 @@ import { expect } from 'vitest';
 const drafts = [
   'context-evidence-ingest', 'context-routine-proposal', 'context-proposal-response', 'context-baseline-updated',
   'context-routine-approval-request', 'context-routine-reaction', 'context-learned-places',
+  'context-evidence-context', 'context-place-options',
 ] as const;
 type Draft = (typeof drafts)[number];
 

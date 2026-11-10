@@ -1,6 +1,6 @@
 # context-evidence-context 계약 작성 초안
 
-- 상태: 🚧 초안, 공개 계약으로 등록되지 않음. 구현 없음(트랙 B 확인 뒤 구현)
+- 상태: 🚧 초안, 공개 계약으로 등록되지 않음. 트랙 A 구현 있음(트랙 B 검토 전)
 - 검토 버전: `0.1.0`. 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: context(트랙 A, M1). 근거와 방문 판정은 `ruple_context`가 정본
 - 소비 서비스·화면: automation(트랙 B, M4)
@@ -22,7 +22,7 @@
 
 | 항목 | 결정 내용 |
 |---|---|
-| 호출 또는 이벤트 | 요청·응답. 트랙 B 서버 → 트랙 A. 🚧 경로 예: `GET /api/v1/context/evidence-context?userId=…&placeId=…` |
+| 호출 또는 이벤트 | 요청·응답. 트랙 B 서버 → 트랙 A. `GET /api/v1/context/evidence-context?placeId=…`. 서비스 사이 인증이 정해질 때까지 다른 사용자를 묻는 `userId`는 개발 신원에서만 받음 |
 | 입력·정상 출력 | 응답은 `$defs/evidenceContext`(예시 `registered-place-fresh`, `registered-place-stale-list`, `unregistered-place-no-list`, `intended-place-never-visited`) |
 | 정상 응답 코드·접수 의미 | `200`. `asOf` 시점에 트랙 A가 아는 사실 |
 | 인증·인가 | 🚧 서비스 사이 인증은 공통 결정 대기(E4). 트랙 A는 `userId`의 장소인지 확인하고, 아니면 없는 장소와 같게 `404` |
@@ -87,8 +87,8 @@
 pnpm contract:check context-evidence-context
 ```
 
-- 정상 예시 4개와 거부 예시 7개. 구현 전이라 예시는 합성 시나리오 S1·S2·S3·S6의 값을 바탕으로 손으로 만듦(근거 행 ID 일부는 임의의 UUID)
-- 🚧 생산자 시험: 구현 뒤 응답을 이 스키마와 대조
+- 정상 예시 4개와 거부 예시 7개. 예시는 합성 시나리오 S1·S2·S3·S6의 값을 바탕으로 손으로 만듦(근거 행 ID 일부는 임의의 UUID)
+- 생산자 시험: `place-facts.db.test.ts`에서 응답을 이 스키마와 대조
 - 🚧 소비자 검토: 트랙 B 담당자
 - 🚧 프로젝트 책임자 확인 근거
 

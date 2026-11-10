@@ -115,6 +115,8 @@ describe('context proposals HTTP API', () => {
   describe('learned places', () => {
     const placeId = '33333333-3333-4333-8333-333333333333';
     const stubPlaces = () => ({
+      evidenceContext: vi.fn(async () => ({ placeId }) as never),
+      options: vi.fn(async () => ({ options: [] }) as never),
       list: vi.fn(async () => ({ places: [] })),
       setLearning: vi.fn(async () => ({ placeId, learningExcluded: true })),
       forget: vi.fn(async () => ({ placeId, forgotten: true })),
@@ -150,6 +152,44 @@ describe('context proposals HTTP API', () => {
       const response = await (await startPlaces(places)).inject({ method: 'POST', url: `${url}/${proposalId}/release` });
       expect(response.statusCode).toBe(200);
       expect(places.release).toHaveBeenCalledWith(expect.objectContaining({ userId: 'synthetic-user-01' }), proposalId);
+    });
+
+    describe('facts about places', () => {
+      const factsUrl = '/api/v1/context/evidence-context';
+
+      it('answers for the verified user unless a development identity names another', async () => {
+        const places = stubPlaces();
+        const running = await startPlaces(places);
+        expect((await running.inject({ method: 'GET', url: `${factsUrl}?placeId=${placeId}` })).statusCode).toBe(200);
+        expect(places.evidenceContext).toHaveBeenLastCalledWith('synthetic-user-01', placeId);
+        await running.inject({ method: 'GET', url: `${factsUrl}?placeId=${placeId}&userId=synthetic-user-02` });
+        expect(places.evidenceContext).toHaveBeenLastCalledWith('synthetic-user-02', placeId);
+      });
+
+      it.each([
+        ['a place ID that is not a UUID', '?placeId=x'],
+        ['no place ID', ''],
+        ['an unknown parameter', `?placeId=${placeId}&extra=1`],
+      ])('rejects %s', async (_name, query) => {
+        const places = stubPlaces();
+        const response = await (await startPlaces(places)).inject({ method: 'GET', url: `${factsUrl}${query}` });
+        expect(response.statusCode).toBe(400);
+        expect(places.evidenceContext).not.toHaveBeenCalled();
+      });
+
+      it('answers a missing place with 404', async () => {
+        const places = stubPlaces();
+        places.evidenceContext.mockRejectedValueOnce(new ContextError('NOT_FOUND', 'place not found'));
+        const response = await (await startPlaces(places)).inject({ method: 'GET', url: `${factsUrl}?placeId=${placeId}` });
+        expect(response.statusCode).toBe(404);
+      });
+
+      it('gives place options to the verified user', async () => {
+        const places = stubPlaces();
+        const response = await (await startPlaces(places)).inject({ method: 'GET', url: '/api/v1/context/place-options' });
+        expect(response.statusCode).toBe(200);
+        expect(places.options).toHaveBeenCalledWith(expect.objectContaining({ userId: 'synthetic-user-01' }));
+      });
     });
   });
 

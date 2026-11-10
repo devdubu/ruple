@@ -1,6 +1,6 @@
 # context-place-options 계약 작성 초안
 
-- 상태: 🚧 초안, 공개 계약으로 등록되지 않음. 구현 없음(트랙 B 확인과 최근 목적지 수집 뒤 구현)
+- 상태: 🚧 초안, 공개 계약으로 등록되지 않음. 트랙 A 구현 있음(트랙 B 검토 전)
 - 검토 버전: `0.1.0`. 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: context(트랙 A, M1). 장소와 목록 근거는 `ruple_context`가 정본
 - 소비 서비스·화면: 루틴 직접 등록 화면(트랙 B 시안 `feat/track-b-mockup`의 장소 고르기). 화면이 사용자 신원으로 트랙 A에 직접 물음(E4)
@@ -17,7 +17,7 @@
 
 | 항목 | 결정 내용 |
 |---|---|
-| 호출 또는 이벤트 | 요청·응답. 🚧 경로 예: `GET /api/v1/context/place-options` |
+| 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/place-options` |
 | 입력·정상 출력 | 응답은 `$defs/placeOptions`(예시 `bookmarks-and-recent`, `empty-bookmarks-recent-not-received`) |
 | 정상 응답 코드·접수 의미 | `200`. `asOf` 시점에 마지막으로 받은 두 목록으로 만든 선택지 |
 | 인증·인가 | 서버가 확인한 신원(`platform-http` `principal.userId`)의 장소만. 클라이언트가 보낸 사용자 값을 쓰지 않음 |
@@ -65,7 +65,6 @@
 ## 자료·운영 책임
 
 - 저장 소유: 트랙 A `ruple_context`
-- 구현 전제: 최근 목적지 목록 수집(`recent_destination_list`)이 아직 없음. 수집 계약 확장(6단계 ⑤) 뒤 구현
 - 보존·삭제: 🚧 미정. `Share/db/rules.md` "이용을 멈출 때"를 따름
 
 ## 검증과 등록
@@ -74,8 +73,8 @@
 pnpm contract:check context-place-options
 ```
 
-- 정상 예시 2개와 거부 예시 6개. 구현 전이라 합성 시나리오 S1·S2 값을 바탕으로 손으로 만듦(세차장의 장소 ID는 임의의 UUID)
-- 🚧 생산자 시험: 구현 뒤 응답을 이 스키마와 대조
+- 정상 예시 2개와 거부 예시 6개. 합성 시나리오 S1·S2 값을 바탕으로 손으로 만듦(세차장의 장소 ID는 임의의 UUID)
+- 생산자 시험: `place-facts.db.test.ts`에서 응답을 이 스키마와 대조
 - 🚧 소비자 검토: 트랙 B 담당자
 
 스키마 검증 통과는 계약 승인이나 업무 상태 전이의 검증을 뜻하지 않습니다. 세부 절차는 `docs/development/contract-authoring.md`를 따릅니다.
