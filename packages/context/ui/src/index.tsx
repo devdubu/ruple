@@ -34,6 +34,8 @@ function ContextPage() {
           onAnswered={(result) => setNotice(noticeFor(result))} />)}
       </div>}
     </AsyncContent>
+    {/* Registering a routine belongs to track B; the places it offers come from GET /context/place-options. */}
+    <a href="#/routines" className="justify-self-start text-sm font-medium underline underline-offset-4">제안을 기다리지 않고 루틴 직접 만들기</a>
     <LearnedPlaces />
   </div>;
 }

@@ -14,7 +14,7 @@ export interface CommuteProposal extends ProposalCommon {
   routineKind: 'commute';
   mode: 'timed' | 'confirm';
   condition: { weekdays: number[]; departureLocalTime: string | null };
-  basis: { confidence: 'frequent' | 'sometimes' | null };
+  basis: { confidence: 'frequent' | 'sometimes' | null; observedDays: number; matchedDays: number };
 }
 export interface AccumulationProposal extends ProposalCommon {
   routineKind: 'accumulation';
@@ -25,7 +25,7 @@ export interface AccumulationProposal extends ProposalCommon {
 export interface MaintenanceProposal extends ProposalCommon {
   routineKind: 'maintenance';
   mode: 'propose';
-  condition: { item: 'engine_oil'; nextDueAt: string };
+  condition: { item: 'engine_oil'; nextDueAt: string; baselineOdometerKm: number | null };
 }
 export type Proposal = CommuteProposal | AccumulationProposal | MaintenanceProposal;
 

@@ -37,10 +37,24 @@ function summaryOf(proposal: Proposal) {
 
 function basisBadge(proposal: Proposal) {
   if (proposal.routineKind === 'commute') {
-    return proposal.basis.confidence === 'frequent' ? '자주 있는 일' : proposal.basis.confidence === 'sometimes' ? '가끔 있는 일' : null;
+    return proposal.basis.confidence === 'frequent' ? '자주 있는 일' : proposal.basis.confidence === 'sometimes' ? '가끔 있는 일' : '확인 필요';
   }
-  if (proposal.routineKind === 'accumulation') return `내 기록 ${proposal.basis.visitCount}회`;
+  if (proposal.routineKind === 'accumulation') return proposal.mode === 'ask' ? '확인 필요' : `내 기록 ${proposal.basis.visitCount}회`;
   return '공식 기준';
+}
+
+/** Separates what the records suggest from what is still unknown, and from what the user said. */
+function certaintyNote(proposal: Proposal) {
+  if (proposal.routineKind === 'commute') {
+    if (proposal.mode === 'confirm') return '미확인: 기록만으로는 출발 시각을 정하지 못했어요.';
+    return `추정: 이동한 ${proposal.basis.observedDays}일 중 ${proposal.basis.matchedDays}일의 출발 시각에서 읽었어요.`;
+  }
+  if (proposal.routineKind === 'accumulation') {
+    if (proposal.mode === 'ask') return '미확인: 방문 기록이 적어 간격을 정하지 못했어요.';
+    return `추정: 방문 ${proposal.basis.visitCount}회의 간격에서 읽었어요.`;
+  }
+  const distance = proposal.condition.baselineOdometerKm === null ? ' 정비 당시 주행거리를 받지 못해 기간으로만 계산했어요.' : '';
+  return `확인: 교체 사실은 직접 답한 내용이에요. 추정: 다음 시기는 공식 주기로 계산했어요.${distance}`;
 }
 
 /** The first answer needs input when the proposal has no value to approve yet. */
@@ -140,6 +154,7 @@ export function ProposalCard({ proposal, onAnswered }: {
     </CardHeader>
     <CardContent className="grid gap-4">
       <p className="leading-relaxed">{proposal.explanation.text}</p>
+      <p className="text-xs text-muted-foreground">{certaintyNote(proposal)}</p>
       {editing && proposal.routineKind === 'commute'
         && <CommuteEditor proposal={proposal} pending={respond.isPending} onSubmit={(change) => send('approved_modified', change)} />}
       {editing && proposal.routineKind === 'accumulation'

@@ -16,7 +16,7 @@ const common = {
 const place = (name: string) => ({ placeId: 'p', name, registeredCategory: null, category: null });
 const timed = {
   ...common, proposalId: '10000000-0000-4000-8000-000000000001', routineKind: 'commute', mode: 'timed', place: place('회사'),
-  condition: { weekdays: [1, 2, 3, 4, 5], departureLocalTime: '08:05', timeZone: 'Asia/Seoul' }, basis: { confidence: 'frequent' },
+  condition: { weekdays: [1, 2, 3, 4, 5], departureLocalTime: '08:05', timeZone: 'Asia/Seoul' }, basis: { confidence: 'frequent', observedDays: 16, matchedDays: 15 },
 };
 const confirm = { ...timed, proposalId: '10000000-0000-4000-8000-000000000002', mode: 'confirm',
   condition: { ...timed.condition, departureLocalTime: null }, basis: { confidence: null } };
@@ -26,7 +26,7 @@ const ask = {
 };
 const maintenance = {
   ...common, proposalId: '10000000-0000-4000-8000-000000000004', routineKind: 'maintenance', mode: 'propose', place: place('정비소'),
-  condition: { item: 'engine_oil', nextDueAt: '2027-05-09T00:00:00.000Z' },
+  condition: { item: 'engine_oil', nextDueAt: '2027-05-09T00:00:00.000Z', baselineOdometerKm: null },
 };
 
 type Answer = () => Response;
@@ -130,6 +130,22 @@ describe('proposal cards', () => {
     await screen.findByText('엔진오일 교체 챙기기');
     expect(screen.getByText('공식 기준')).toBeVisible();
     expect(screen.queryByRole('button', { name: '고치기' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a commute read from trips', timed, '자주 있는 일', /^추정: 이동한/],
+    ['a commute with no usable time', confirm, '확인 필요', /^미확인: 기록만으로는/],
+    ['a place visited too rarely', ask, '확인 필요', /^미확인: 방문 기록이 적어/],
+    ['maintenance without the odometer', maintenance, '공식 기준', /^확인: 교체 사실은.*기간으로만/],
+  ])('tells estimated from unknown on %s', async (_name, proposal, badge, note) => {
+    setup([proposal]).renderPage();
+    expect(await screen.findByText(badge)).toBeVisible();
+    expect(screen.getByText(note)).toBeVisible();
+  });
+
+  it('offers to make a routine without waiting for a proposal', async () => {
+    setup([]).renderPage();
+    expect(await screen.findByRole('link', { name: '제안을 기다리지 않고 루틴 직접 만들기' })).toHaveAttribute('href', '#/routines');
   });
 
   it('reuses the command key after no answer and takes a new one after a server answer', async () => {
