@@ -3,9 +3,10 @@
 트랙 A가 소유하는 DB `ruple_context`의 테이블 구성과 데이터 흐름, 공유 DB 적용 방법을 정리합니다. 2026년 11월 10일 현재 구조를 확정 기준으로 삼습니다.
 
 - 작성: 2026년 11월 10일, 트랙 A 담당
-- 기준 커밋: `feat/context-core` `99899cd`
+- 갱신: 2026년 11월 11일, migration 0005·0006과 승인 뒤 반응 흐름 반영
+- 기준 커밋: `master` `cdf7a0a`
 - 테이블: 업무 테이블 21개와 개발 도구용 `development_probe` 1개, 외래 키 28개
-- 11월 3일 초안(`Share/db/`, 테이블 13개)을 구현하면서 테이블이 늘었습니다. 이 문서가 최신입니다
+- 11월 3일 초안(`docs/share-pleos-sdk` 브랜치의 `Share/db/`, 테이블 13개)을 구현하면서 테이블이 늘었습니다. 이 문서가 최신입니다
 
 ![트랙 A 전체 ERD](track-a-db-erd.svg)
 
@@ -62,6 +63,22 @@ SDK 수집기 또는 합성 이력
   -> B가 준 루틴 ID를 제안에 저장, 기준점 생성
 ```
 
+승인 뒤에는 B의 실행 결과와 새 방문이 다시 제안으로 이어집니다.
+
+```text
+B가 실행 반응을 POST /api/v1/context/routine-reactions로 보냄
+  -> evidence와 user_feedback에 저장
+  -> 판정이 반복된 건너뜀·미룸(routine_tuning)이나 달라진 실제 출발 시각(place_visit)을 찾음
+  -> 조정 제안: routine_proposal의 mode adjust
+  -> 승인이면 outbox_event에 routine_adjustment_requested 기록
+  -> 전달 작업이 B의 PATCH /api/v1/routines/{id}로 일정을 바꿈
+
+승인된 장주기 장소에 새 방문이 생김
+  -> accumulation_baseline의 다음 시점 갱신
+  -> outbox_event에 baseline_updated 기록
+  -> 전달 작업이 B의 POST /api/v1/routines/baselines 호출
+```
+
 수집과 응답은 요청이 오면 바로 저장합니다. 판정은 `CONTEXT_JUDGMENT_INTERVAL_SECONDS`를 주면 새 값이 들어온 사용자만 주기적으로 돌고, B 전달은 `CONTEXT_AUTOMATION_URL`을 주면 5초마다 돕니다.
 
 ## 로컬에서 바로 띄우기
@@ -83,11 +100,11 @@ docker compose up -d --wait
 
 옮기는 것은 빈 테이블 구조뿐입니다. 로컬의 합성 자료와 에뮬레이터 값은 옮기지 않습니다.
 
-- 적용 파일: `feat/context-core`의 `packages/context/server/db/migrations` 0000~0004
+- 적용 파일: `packages/context/server/db/migrations` 0000~0006
 - 실행 계정: `ruple_context_migrator`. 개발자 계정은 테이블을 만들 수 없습니다
 - 이 Docker용 SQL을 공유 DB에 직접 실행하면 적용 기록이 남지 않아 다음 migration이 실패합니다. 공유 DB는 아래 명령으로 적용합니다
 - 명령: 저장소에는 로컬 DB용 명령만 있습니다. `CONTEXT_MIGRATION_URL`에 공유 DB 주소를 주고 `drizzle-kit migrate --config packages/context/server/drizzle.config.ts`를 실행하는 방법이 후보이며, 공유 DB에서는 시험하지 못했습니다
-- 로컬 검증: 같은 PostgreSQL 17 계열의 로컬 DB에 5개 모두 적용합니다
+- 로컬 검증: 같은 PostgreSQL 17 계열의 로컬 DB에 7개 모두 적용합니다
 
 적용 뒤 아래 쿼리의 결과가 22이면 정상입니다.
 
