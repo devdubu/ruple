@@ -8,6 +8,7 @@ export interface LearnedPlace {
   placeId: string;
   name: string | null;
   address: string | null;
+  category?: string | null;
   source: string;
   learningExcluded: boolean;
   visitCount: number;

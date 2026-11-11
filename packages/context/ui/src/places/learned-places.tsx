@@ -4,21 +4,22 @@ import {
   DialogTitle, DialogTrigger,
 } from '@ruple/presentation';
 import { useState } from 'react';
+import { Art, placeArt } from '../visuals';
 import { useLearnedPlaces, usePlaceAction, type LearnedPlace, type PlaceHold } from './api';
 
 const holdText: Record<string, string> = {
-  rejected: '거절해서 잠시 제안하지 않아요',
-  rejected_twice: '두 번 거절해서 제안하지 않아요',
-  postponed_twice: '연속으로 미뤄서 잠시 제안하지 않아요',
-  routine_deleted: '루틴을 지워서 잠시 제안하지 않아요',
-  routine_disabled: '루틴을 꺼서 제안하지 않아요',
+  rejected: '거절해서 잠시 추천하지 않아요',
+  rejected_twice: '두 번 거절해서 추천하지 않아요',
+  postponed_twice: '연속으로 미뤄서 잠시 추천하지 않아요',
+  routine_deleted: '루틴을 지워서 잠시 추천하지 않아요',
+  routine_disabled: '루틴을 꺼서 추천하지 않아요',
 };
 const seoulDay = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }).format(new Date(iso));
 
 function HoldRow({ hold, busy, onRelease }: { hold: PlaceHold; busy: boolean; onRelease: () => void }) {
   return <div className="flex flex-wrap items-center justify-between gap-2">
-    <p className="text-sm">{holdText[hold.reason] ?? '제안하지 않아요'}{hold.until ? ` (${seoulDay(hold.until)}까지)` : ''}</p>
-    <Button size="sm" variant="secondary" disabled={busy} onClick={onRelease}>다시 제안 받기</Button>
+    <p className="text-sm">{holdText[hold.reason] ?? '추천하지 않아요'}{hold.until ? ` (${seoulDay(hold.until)}까지)` : ''}</p>
+    <Button size="sm" variant="secondary" disabled={busy} onClick={onRelease}>다시 추천 받기</Button>
   </div>;
 }
 
@@ -33,11 +34,14 @@ function PlaceCard({ place }: { place: LearnedPlace }) {
     : '아직 방문 기록이 없어요';
   return <Card>
     <CardHeader>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>{name}</CardTitle>
+      <div className="flex items-center gap-3">
+        <Art src={placeArt(place.category, place.name)} size="sm" />
+        <div className="grid min-w-0 flex-1 gap-1">
+          <CardTitle>{name}</CardTitle>
+          <CardDescription>{facts}</CardDescription>
+        </div>
         {place.learningExcluded && <Badge tone="warning">학습 제외</Badge>}
       </div>
-      <CardDescription>{facts}</CardDescription>
     </CardHeader>
     <CardContent className="grid gap-3">
       {place.holds.map((hold) => <HoldRow key={hold.proposalId} hold={hold} busy={action.isPending}
@@ -52,7 +56,7 @@ function PlaceCard({ place }: { place: LearnedPlace }) {
           <DialogTrigger asChild><Button variant="ghost" size="sm" disabled={action.isPending}>삭제</Button></DialogTrigger>
           <DialogContent>
             <DialogTitle>{name}을(를) 삭제할까요?</DialogTitle>
-            <DialogDescription>이 장소의 방문 기록과 기다리는 제안이 사라지고 되돌릴 수 없어요. 이미 등록한 루틴은 그대로 남아요.</DialogDescription>
+            <DialogDescription>이 장소의 방문 기록과 기다리는 추천이 사라지고 되돌릴 수 없어요. 이미 등록한 루틴은 그대로 남아요.</DialogDescription>
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={() => setConfirming(false)}>취소</Button>
               <Button variant="destructive" onClick={() => { setConfirming(false); action.mutate({ path: `${base}/forget` }); }}>삭제</Button>

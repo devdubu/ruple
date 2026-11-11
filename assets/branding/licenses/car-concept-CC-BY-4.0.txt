@@ -1,0 +1,18 @@
+Vehicle image in the Ruple home screen
+
+Source model: Car Concept
+Model and textures: Eric Chadwick, Darmstadt Graphics Group GmbH
+Copyright (c) 2024 Darmstadt Graphics Group GmbH
+Source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+Changes made for Ruple: rendered as a single transparent still image with
+the Carmine Candy material variant. Iridescence was turned off. The license
+plate and steering emblem were removed, and the color, normal and occlusion
+textures of the tire sidewalls and side panels were cleared, so the Khronos
+Group and 3D Commerce marks do not appear.
+
+The Khronos Group and 3D Commerce marks are not licensed under CC BY 4.0
+and are not used in this image. Ruple is not endorsed by the model's authors,
+Darmstadt Graphics Group GmbH or the Khronos Group.

@@ -44,7 +44,7 @@ Grayscale의 흰색·회색·검정 값과 informative 원시 색상은 공식 �
 
 ## 주간·야간·자동
 
-앱 루트의 `ThemeProvider`가 기본 `system` 모드에서 브라우저/OS의 `prefers-color-scheme` 변경을 따릅니다. 앱 상단의 `화면 테마`에서 자동·주간·야간을 선택할 수 있습니다. 선택은 현재 앱 세션에 유지하고 재시작하면 자동으로 시작합니다.
+앱 루트의 `ThemeProvider`가 기본 `system` 모드에서 브라우저/OS의 `prefers-color-scheme` 변경을 따릅니다. 설정 화면의 `화면 테마`에서 자동·주간·야간을 선택할 수 있습니다. 선택은 현재 앱 세션에 유지하고 재시작하면 자동으로 시작합니다. 결정된 테마는 문서 루트에도 적용하므로 스크롤 표시줄과 화면 끝 바탕이 앱과 같은 테마를 따릅니다.
 
 ```tsx
 import { DeviceProvider, ThemeProvider } from '@ruple/presentation';
@@ -64,9 +64,9 @@ import { DeviceProvider, ThemeProvider } from '@ruple/presentation';
 
 ```bash
 pnpm dev:ui
-# /#/ui-preview → 상단 테마 + 폰/차량 프로필 확인
+# /#/ui-preview → 테마 + 폰/차량 프로필 확인
 pnpm test:ui
 pnpm check
 ```
 
-Chromium에서 320px 폰, 400px 차량 앱 창, 차량 팝업, 자동 테마 변경·수동 선택, 주요 색상 대비, 한글 폰트의 동일 origin 로딩·라이선스 제공을 검사합니다. 실제 Pleos 호스트·분할 창 이벤트·주행 중 입력 제한·음성·심사 적합성은 후속 검증입니다.
+Chromium에서 320px 폰, 400px 차량 앱 창, 1080×600 차량 가로 창, 차량 팝업, 자동 테마 변경·수동 선택, 주요 색상 대비, 한글 폰트의 동일 origin 로딩·라이선스 제공을 검사합니다. 실제 Pleos 호스트·분할 창 이벤트·주행 중 입력 제한·음성·심사 적합성은 후속 검증입니다.
