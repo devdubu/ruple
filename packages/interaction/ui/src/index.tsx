@@ -98,7 +98,7 @@ function ChevronIcon({ className }: { className?: string }) {
 }
 
 // 서버가 허용한 명령만 버튼으로. 서버는 요청 때 다시 검사한다.
-// 왼쪽에 "다음에"와 "지금 길안내"(알림 건은 "지금 알림")를 알림 카드와 같은 계열로, 취소는 오른쪽 끝에 글자로 둔다.
+// 왼쪽에 "다음에"와 "지금 길안내"(알림 건은 "지금 알림")를 알림 카드와 같은 계열로, 취소는 오른쪽 끝에 작은 회색 버튼으로 둔다.
 // 차량에 이미 요청한 건의 취소는 요청만 접수되지만 버튼 말은 "취소"로 두고 결과 안내로 구분한다.
 function CommandButtons({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
   const { allowed } = execution;
@@ -107,7 +107,7 @@ function CommandButtons({ execution, commands }: { execution: Execution; command
     {allowed.snooze && <Button variant="secondary" size="sm" onClick={() => commands.snooze(execution)}>다음에</Button>}
     {allowed.confirmNow && <Button variant="primary" size="sm" onClick={() => commands.confirmNow(execution)}>{nowLabel}</Button>}
     {allowed.retry && <Button variant="primary" size="sm" onClick={() => commands.retry(execution)}>다시 시도</Button>}
-    {allowed.cancel && <Button variant="ghost" size="sm" className="ml-auto px-2 font-medium text-muted-foreground" onClick={() => commands.cancel(execution)}>취소</Button>}
+    {allowed.cancel && <Button variant="secondary" size="sm" className="ml-auto text-muted-foreground" onClick={() => commands.cancel(execution)}>취소</Button>}
   </div>;
 }
 
