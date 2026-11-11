@@ -1,6 +1,7 @@
 import { apiErrorDetails, serviceQueryKey, useApiClient, useMutation, useQuery, useQueryClient } from '@ruple/platform-client';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, useDeviceProfile } from '@ruple/presentation';
 import { useState } from 'react';
+import { Art, art } from '../visuals';
 
 // Follows the draft contract context-place-check 0.1.0.
 
@@ -40,18 +41,23 @@ function CheckCard({ check }: { check: PlaceCheck }) {
   const reason = check.match ? `TMAP 업종: ${check.match.businessCategory} · ` : '';
   return <Card>
     <CardHeader>
-      <CardTitle>{title}</CardTitle>
-      <CardDescription>{reason}{seoulDay(check.arrivedAt)} 방문</CardDescription>
+      <div className="flex items-center gap-4">
+        <Art src={art.maintenance} />
+        <div className="grid min-w-0 gap-1">
+          <CardTitle className="text-xl">{title}</CardTitle>
+          <CardDescription>{reason}{seoulDay(check.arrivedAt)} 방문</CardDescription>
+        </div>
+      </div>
     </CardHeader>
     <CardContent className="grid gap-3">
       {failure && <p role="alert" className="text-sm text-destructive">{failure.message}</p>}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {confirmed
-          ? items.map(([item, label]) => <Button key={item} size="sm" variant="secondary" disabled={answer.isPending}
+          ? items.map(([item, label]) => <Button key={item} size="lg" variant="secondary" disabled={answer.isPending}
               onClick={() => answer.mutate({ isMaintenance: true, itemDone: item })}>{label}</Button>)
           : <>
-              <Button size="sm" onClick={() => setConfirmed(true)}>맞아요</Button>
-              <Button size="sm" variant="secondary" pending={answer.isPending} onClick={() => answer.mutate({ isMaintenance: false })}>아니에요</Button>
+              <Button size="lg" onClick={() => setConfirmed(true)}>맞아요</Button>
+              <Button size="lg" variant="secondary" pending={answer.isPending} onClick={() => answer.mutate({ isMaintenance: false })}>아니에요</Button>
             </>}
       </div>
     </CardContent>
