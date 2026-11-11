@@ -97,19 +97,21 @@ function ChevronIcon({ className }: { className?: string }) {
 }
 
 // 서버가 허용한 명령만 버튼으로. 서버는 요청 때 다시 검사한다.
-// "다음에"와 "지금 길안내"(알림 건은 "지금 알림")는 알림 카드와 같은 계열. 취소는 카드 윗줄의 X로 받고 확인창을 거친다.
-function CommandButtons({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
+// 왼쪽에 "지금 길안내"(알림 건은 "다음에"와 "지금 알림"), 오른쪽 끝에 작은 회색 "취소". 취소는 확인창을 거친다.
+// 길안내 건의 "다음에"는 화면에서 뺀다. 연기 간격(기본 7일)이 장주기 알림용이라 매일 도는 길안내를 일주일 멈추게 된다. 🚧 서버 정책도 맞출지 결정 뒤
+function CommandButtons({ execution, commands, onCancel }: { execution: Execution; commands: ExecutionCommands; onCancel: () => void }) {
   const { allowed } = execution;
-  const nowLabel = execution.action.type === 'notify' ? '지금 알림' : '지금 길안내';
-  if (!allowed.snooze && !allowed.confirmNow && !allowed.retry) return null;
+  const notify = execution.action.type === 'notify';
+  if (!allowed.snooze && !allowed.confirmNow && !allowed.retry && !allowed.cancel) return null;
   return <div className="flex flex-wrap items-center gap-2">
-    {allowed.snooze && <Button variant="secondary" size="sm" onClick={() => commands.snooze(execution)}>다음에</Button>}
-    {allowed.confirmNow && <Button variant="primary" size="sm" onClick={() => commands.confirmNow(execution)}>{nowLabel}</Button>}
+    {notify && allowed.snooze && <Button variant="secondary" size="sm" onClick={() => commands.snooze(execution)}>다음에</Button>}
+    {allowed.confirmNow && <Button variant="primary" size="sm" onClick={() => commands.confirmNow(execution)}>{notify ? '지금 알림' : '지금 길안내'}</Button>}
     {allowed.retry && <Button variant="primary" size="sm" onClick={() => commands.retry(execution)}>다시 시도</Button>}
+    {allowed.cancel && <Button variant="secondary" size="sm" className="ml-auto text-muted-foreground" onClick={onCancel}>취소</Button>}
   </div>;
 }
 
-// 카드의 X는 "이 실행 취소". 실수로 누르기 쉬운 자리라 한 번 확인한다. 차량에 이미 간 건은 요청만 보내는 것이므로 그렇게 적는다.
+// "취소"는 되돌릴 수 없어 한 번 확인한다. 차량에 이미 간 건은 요청만 보내는 것이므로 그렇게 적는다.
 function CancelDialog({ execution, onConfirm, onClose }: { execution: Execution; onConfirm: () => void; onClose: () => void }) {
   const requested = isActive(execution);
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -128,16 +130,10 @@ function CancelDialog({ execution, onConfirm, onClose }: { execution: Execution;
   </Dialog>;
 }
 
-// 오늘 실행 건 하나에 카드 하나: 시각, 루틴, 상태, 취소 X. 진행 중이면 아래에 타임라인. 누를 수 있는 명령은 서버의 allowed를 따른다.
+// 오늘 실행 건 하나에 카드 하나: 시각, 루틴, 상태. 진행 중이면 아래에 타임라인. 누를 수 있는 명령은 서버의 allowed를 따른다.
 function TodayCard({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
   const [confirming, setConfirming] = useState(false);
   return <li data-testid="execution-row" data-status={execution.status}><Card className="grid gap-4 border-0 p-6">
-    {/* X는 맨 윗줄에 혼자. 상태 글자 옆에 두면 상태의 일부처럼 읽힌다. */}
-    {execution.allowed.cancel && <div className="-mt-3 -mr-3 -mb-5 flex justify-end">
-      <Button variant="ghost" size="sm" aria-label="취소" className="min-w-0 px-2 text-muted-foreground" onClick={() => setConfirming(true)}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="m6 6 12 12M18 6 6 18" /></svg>
-      </Button>
-    </div>}
     <div className="flex items-baseline gap-4">
       <span className="w-12 shrink-0 text-sm text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
       <span className="min-w-0 flex-1 truncate font-medium">{execution.routineName}</span>
@@ -145,7 +141,7 @@ function TodayCard({ execution, commands }: { execution: Execution; commands: Ex
     </div>
     {isActive(execution) && <ExecutionTimeline execution={execution} />}
     {execution.status === 'snoozed' && execution.snoozedUntil && <p className="text-sm text-muted-foreground">{formatDateTime(execution.snoozedUntil)}에 다시 알려요.</p>}
-    <CommandButtons execution={execution} commands={commands} />
+    <CommandButtons execution={execution} commands={commands} onCancel={() => setConfirming(true)} />
     {confirming && <CancelDialog execution={execution} onConfirm={() => commands.cancel(execution)} onClose={() => setConfirming(false)} />}
   </Card></li>;
 }

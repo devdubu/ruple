@@ -66,21 +66,17 @@ describe('executions on the mock source', () => {
     expect(screen.getByText('지난 실행')).toBeInTheDocument();
   });
 
-  it('offers only the commands the server allows and reflects a snooze', async () => {
+  it('offers only the commands the server allows and hides snooze on guidance runs', async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findAllByTestId('execution-row');
     const planned = within(rows()[1]);
     expect(planned.getByRole('button', { name: '지금 길안내' })).toBeInTheDocument();
     expect(planned.getByRole('button', { name: '취소' })).toBeInTheDocument();
-    expect(within(rows()[0]).queryByRole('button', { name: '다음에' })).not.toBeInTheDocument();
+    // 길안내 건은 연기 간격이 장주기 알림용(기본 7일)이라 "다음에"를 보여 주지 않는다.
+    expect(planned.queryByRole('button', { name: '다음에' })).not.toBeInTheDocument();
+    expect(within(rows()[0]).queryByRole('button', { name: '지금 길안내' })).not.toBeInTheDocument();
     expect(within(rows()[0]).getByRole('button', { name: '취소' })).toBeInTheDocument();
-    await user.click(planned.getByRole('button', { name: '다음에' }));
-    expect(await screen.findByText(/에 다시 알려드려요\./)).toBeInTheDocument();
-    await waitFor(() => expect(rows()[1]).toHaveAttribute('data-status', 'snoozed'));
-    expect(rows()[1]).toHaveTextContent('미룸');
-    expect(within(rows()[1]).getByRole('button', { name: '지금 길안내' })).toBeInTheDocument();
-    expect(within(rows()[1]).queryByRole('button', { name: '다음에' })).not.toBeInTheDocument();
   });
 
   it('treats a cancel of a run the vehicle already has as a request, not a result', async () => {
