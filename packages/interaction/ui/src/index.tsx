@@ -232,13 +232,15 @@ export function LongCycleAlertCard({ execution, commands }: { execution: Executi
 
 // 차량 기본 화면: 오늘 길안내 목록. 알림이 있으면 맨 위에 크게. 실패한 건은 다시 시도할 수 있다.
 export function CarTodayView({ executions, alerts, commands }: { executions: Execution[]; alerts: Execution[]; commands: ExecutionCommands }) {
-  return <div className="grid gap-8 break-keep" data-testid="car-today">
+  // 열을 minmax(0,1fr)로 묶는다. 자동 열이면 카드가 제목 한 줄 폭(max-content)으로 늘어나 절반 폭 창을 넘친다.
+  return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 break-keep" data-testid="car-today">
     {alerts.map((alert) => <Card key={alert.id} data-testid="alert-card" className="grid gap-6 border-0 p-8">
       <div className="grid gap-2">
         <h2 className="text-3xl font-semibold">{alertTitle(alert)}</h2>
         <p className="text-xl text-muted-foreground">{placeName(alert)}</p>
       </div>
-      <div className="grid max-w-2xl grid-cols-2 gap-6">
+      {/* 차량 창이 절반 폭(분할 1:1, 세로)이면 버튼을 세로로 쌓는다. 자동 열 계산은 좁은 창에서도 2열을 잡아 카드가 넘쳤다. */}
+      <div className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
         <Button size="lg" variant="secondary" disabled={!alert.allowed.snooze} onClick={() => commands.snooze(alert)}>다음에</Button>
         <Button size="lg" disabled={!commands.resolve} onClick={() => commands.resolve?.(alert)}>다녀왔어요</Button>
       </div>
@@ -321,7 +323,8 @@ export function InteractionPage() {
   const alertError = alertQuery.isError
     ? <ErrorState message={alertFailure.message} requestId={alertFailure.requestId} onRetry={() => void alertQuery.refetch()} /> : null;
   if (device === 'car') {
-    return <div className="grid gap-8 break-keep">
+    // 열을 minmax(0,1fr)로 묶어야 절반 폭 창(분할 1:1)에서 안쪽 묶음이 제목 한 줄 폭으로 늘어나 넘치지 않는다.
+    return <div className="grid grid-cols-[minmax(0,1fr)] gap-8 break-keep">
       <Toast />
       {content((today) => {
         const prompt = today.find((execution) => isGuidancePrompt(execution) && !dismissed.includes(execution.id));
