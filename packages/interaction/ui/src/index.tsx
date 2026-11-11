@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { apiErrorDetails } from '@ruple/platform-client';
 import {
-  ActivityIcon, AsyncContent, Button, Card, EmptyState, ErrorState, HomeCard, LoadingState, PageHeading, useDeviceProfile,
-  type FeatureEntry,
+  ActivityIcon, AsyncContent, Button, Card, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState,
+  ErrorState, HomeCard, LoadingState, PageHeading, useDeviceProfile, type FeatureEntry,
 } from '@ruple/presentation';
 import { useAlerts, useCommandRunner, useExecutionSource, useTodayExecutions } from './data';
 import {
@@ -97,30 +97,53 @@ function ChevronIcon({ className }: { className?: string }) {
 }
 
 // 서버가 허용한 명령만 버튼으로. 서버는 요청 때 다시 검사한다.
-// 왼쪽에 "다음에"와 "지금 길안내"(알림 건은 "지금 알림")를 알림 카드와 같은 계열로, 취소는 오른쪽 끝에 작은 회색 버튼으로 둔다.
-// 차량에 이미 요청한 건의 취소는 요청만 접수되지만 버튼 말은 "취소"로 두고 결과 안내로 구분한다.
+// "다음에"와 "지금 길안내"(알림 건은 "지금 알림")는 알림 카드와 같은 계열. 취소는 카드 윗줄의 X로 받고 확인창을 거친다.
 function CommandButtons({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
   const { allowed } = execution;
   const nowLabel = execution.action.type === 'notify' ? '지금 알림' : '지금 길안내';
+  if (!allowed.snooze && !allowed.confirmNow && !allowed.retry) return null;
   return <div className="flex flex-wrap items-center gap-2">
     {allowed.snooze && <Button variant="secondary" size="sm" onClick={() => commands.snooze(execution)}>다음에</Button>}
     {allowed.confirmNow && <Button variant="primary" size="sm" onClick={() => commands.confirmNow(execution)}>{nowLabel}</Button>}
     {allowed.retry && <Button variant="primary" size="sm" onClick={() => commands.retry(execution)}>다시 시도</Button>}
-    {allowed.cancel && <Button variant="secondary" size="sm" className="ml-auto text-muted-foreground" onClick={() => commands.cancel(execution)}>취소</Button>}
   </div>;
 }
 
-// 오늘 실행 건 하나에 카드 하나: 시각, 루틴, 상태. 진행 중이면 아래에 타임라인. 누를 수 있는 명령은 서버의 allowed를 따른다.
+// 카드의 X는 "이 실행 취소". 실수로 누르기 쉬운 자리라 한 번 확인한다. 차량에 이미 간 건은 요청만 보내는 것이므로 그렇게 적는다.
+function CancelDialog({ execution, onConfirm, onClose }: { execution: Execution; onConfirm: () => void; onClose: () => void }) {
+  const requested = isActive(execution);
+  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <DialogContent className="border-0 break-keep">
+      <DialogTitle>{requested ? '길안내 요청을 취소할까요?' : '오늘 실행을 취소할까요?'}</DialogTitle>
+      <DialogDescription>
+        {requested
+          ? `${execution.routineName} 요청을 차량에 이미 보냈어요. 차량이 확인하면 취소돼요.`
+          : `${execution.routineName} 루틴은 그대로 두고 오늘 실행만 취소해요.`}
+      </DialogDescription>
+      <DialogFooter>
+        <DialogClose asChild><Button variant="secondary">돌아가기</Button></DialogClose>
+        <Button onClick={() => { onConfirm(); onClose(); }}>취소하기</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+// 오늘 실행 건 하나에 카드 하나: 시각, 루틴, 상태, 취소 X. 진행 중이면 아래에 타임라인. 누를 수 있는 명령은 서버의 allowed를 따른다.
 function TodayCard({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
+  const [confirming, setConfirming] = useState(false);
   return <li data-testid="execution-row" data-status={execution.status}><Card className="grid gap-4 border-0 p-6">
-    <div className="flex items-baseline gap-4">
+    <div className="flex items-center gap-4">
       <span className="w-12 shrink-0 text-sm text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
       <span className="min-w-0 flex-1 truncate font-medium">{execution.routineName}</span>
       <span className="shrink-0 text-sm text-muted-foreground">{statusText(execution)}</span>
+      {execution.allowed.cancel && <Button variant="ghost" size="sm" aria-label="취소" className="-my-3 -mr-3 min-w-0 px-2 text-muted-foreground" onClick={() => setConfirming(true)}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </Button>}
     </div>
     {isActive(execution) && <ExecutionTimeline execution={execution} />}
     {execution.status === 'snoozed' && execution.snoozedUntil && <p className="text-sm text-muted-foreground">{formatDateTime(execution.snoozedUntil)}에 다시 알려요.</p>}
     <CommandButtons execution={execution} commands={commands} />
+    {confirming && <CancelDialog execution={execution} onConfirm={() => commands.cancel(execution)} onClose={() => setConfirming(false)} />}
   </Card></li>;
 }
 

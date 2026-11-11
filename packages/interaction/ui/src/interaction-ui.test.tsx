@@ -88,6 +88,8 @@ describe('executions on the mock source', () => {
     renderPage();
     await screen.findAllByTestId('execution-row');
     await user.click(within(rows()[0]).getByRole('button', { name: '취소' }));
+    expect(await screen.findByRole('heading', { name: '길안내 요청을 취소할까요?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '취소하기' }));
     expect(await screen.findByText('취소 요청을 보냈어요. 차량이 확인하면 취소돼요.')).toBeInTheDocument();
     await waitFor(() => expect(rows()[0]).toHaveAttribute('data-status', 'cancelled'));
     expect(within(rows()[0]).queryByRole('button')).not.toBeInTheDocument();
