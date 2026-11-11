@@ -2,6 +2,7 @@ export * from './registry';
 export * from './app-shell';
 export * from './home';
 export * from './route-map';
+export { default as vehicleImage } from './assets/vehicle.webp';
 export * from './settings';
 export * from './icons';
 export * from './device';

@@ -12,7 +12,7 @@ export interface Adjustment {
 interface ProposalCommon {
   proposalId: string;
   version: number;
-  place: { placeId: string; name: string | null };
+  place: { placeId: string; name: string | null; category?: string | null };
   explanation: { text: string };
   includesSynthetic: boolean;
 }

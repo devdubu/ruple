@@ -9,6 +9,9 @@ import { contextFeature } from '../index';
 
 afterEach(cleanup);
 
+// The reasons sit behind one tap so the card stays short.
+const openWhy = async () => userEvent.click(await screen.findByText('왜 추천했나요?'));
+
 const common = {
   version: 1, status: 'proposed', includesSynthetic: true, dataMode: 'test',
   explanation: { text: '근거 문장', source: 'template' },
@@ -30,6 +33,8 @@ const maintenance = {
 };
 
 type Answer = () => Response;
+const openPlaces = async () => userEvent.click(await screen.findByRole('button', { name: '내가 다니는 곳 관리' }));
+
 function setup(proposals: unknown[], answers: Answer[] = [], places: unknown[] = []) {
   const posts: { url: string; body: Record<string, unknown> }[] = [];
   const fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -54,9 +59,13 @@ describe('proposal cards', () => {
   it('shows what is proposed, why, and that it comes from test data', async () => {
     setup([timed]).renderPage();
     expect(await screen.findByText('회사 출근')).toBeVisible();
-    expect(screen.getByText('평일 08:05 출발')).toBeVisible();
-    expect(screen.getByText('근거 문장')).toBeVisible();
+    expect(screen.getByText('08:05')).toBeVisible();
+    expect(screen.getByRole('img', { name: '반복 요일 월 화 수 목 금' })).toBeVisible();
+    expect(screen.getByText('16일 중 15일 이 시간에 나가셨어요')).toBeVisible();
     expect(screen.getByText('시험 자료')).toBeVisible();
+    expect(screen.getByText('근거 문장')).not.toBeVisible();
+    await openWhy();
+    expect(screen.getByText('근거 문장')).toBeVisible();
     expect(screen.getByText('자주 있는 일')).toBeVisible();
   });
 
@@ -64,7 +73,7 @@ describe('proposal cards', () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([timed]);
     renderPage();
-    await user.click(await screen.findByRole('button', { name: '승인' }));
+    await user.click(await screen.findByRole('button', { name: '챙겨 주세요' }));
     await screen.findByText('승인을 기록했어요. 루틴 반영은 진행 중이에요.');
     expect(posts[0].url).toContain(`/api/v1/context/proposals/${timed.proposalId}/responses`);
     expect(posts[0].body).toMatchObject({ version: 1, response: 'approved' });
@@ -76,9 +85,9 @@ describe('proposal cards', () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([timed]);
     renderPage();
-    await user.click(await screen.findByRole('button', { name: '고치기' }));
+    await user.click(await screen.findByRole('button', { name: '시간 바꾸기' }));
     fireEvent.change(screen.getByLabelText('출발 시각'), { target: { value: '08:30' } });
-    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    await user.click(screen.getByRole('button', { name: '이대로 챙겨 주세요' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0].body).toMatchObject({ response: 'approved_modified', modification: { departureLocalTime: '08:30' } });
     expect(posts[0].body.modification).not.toHaveProperty('weekdays');
@@ -88,8 +97,8 @@ describe('proposal cards', () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([timed]);
     renderPage();
-    await user.click(await screen.findByRole('button', { name: '고치기' }));
-    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    await user.click(await screen.findByRole('button', { name: '시간 바꾸기' }));
+    await user.click(screen.getByRole('button', { name: '이대로 챙겨 주세요' }));
     expect(await screen.findByText('바뀐 내용이 없어요.')).toBeVisible();
     expect(posts).toHaveLength(0);
   });
@@ -98,9 +107,9 @@ describe('proposal cards', () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([confirm]);
     renderPage();
-    await screen.findByText('평일 출발 시각 미정');
-    expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    await screen.findByText('몇 시에 나가시는지 알려 주세요');
+    expect(screen.queryByRole('button', { name: '챙겨 주세요' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '이대로 챙겨 주세요' }));
     expect(await screen.findByText('출발 시각을 입력해 주세요.')).toBeVisible();
     expect(posts).toHaveLength(0);
   });
@@ -110,7 +119,6 @@ describe('proposal cards', () => {
     const { posts, renderPage } = setup([ask]);
     renderPage();
     await user.click(await screen.findByRole('button', { name: '4주' }));
-    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0].body).toMatchObject({ response: 'approved_modified', modification: { intervalDays: 30 } });
   });
@@ -119,17 +127,31 @@ describe('proposal cards', () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([ask]);
     renderPage();
-    fireEvent.change(await screen.findByLabelText('방문 간격(일)'), { target: { value: '3' } });
-    await user.click(screen.getByRole('button', { name: '이대로 승인' }));
+    await user.click(await screen.findByText('직접 입력'));
+    fireEvent.change(screen.getByLabelText('방문 간격(일)'), { target: { value: '3' } });
+    await user.click(screen.getByRole('button', { name: '이대로 챙겨 주세요' }));
     expect(await screen.findByText('14일에서 365일 사이로 입력해 주세요.')).toBeVisible();
     expect(posts).toHaveLength(0);
+  });
+
+  it.each([
+    ['a due date already past', '2026-09-05T00:00:00.000Z', '지금 갈 때예요'],
+    ['a due date ahead', '2099-03-04T00:00:00.000Z', '다음 3월 4일'],
+  ])('shows an interval with %s', async (_name, nextDueAt, text) => {
+    const propose = { ...ask, proposalId: '10000000-0000-4000-8000-000000000005', mode: 'propose', place: place('세차장'),
+      condition: { intervalDays: 35, nextDueAt, choicesDays: null, timeZone: 'Asia/Seoul' }, basis: { visitCount: 4 } };
+    setup([propose]).renderPage();
+    expect(await screen.findByText('5주마다')).toBeVisible();
+    expect(screen.getByText(text)).toBeVisible();
   });
 
   it('offers no editing on a maintenance card', async () => {
     setup([maintenance]).renderPage();
     await screen.findByText('엔진오일 교체 챙기기');
+    expect(screen.getByText('2027년 5월쯤')).toBeVisible();
+    await openWhy();
     expect(screen.getByText('공식 기준')).toBeVisible();
-    expect(screen.queryByRole('button', { name: '고치기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /바꾸기/ })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -139,6 +161,7 @@ describe('proposal cards', () => {
     ['maintenance without the odometer', maintenance, '공식 기준', /^확인: 교체 사실은.*기간으로만/],
   ])('tells estimated from unknown on %s', async (_name, proposal, badge, note) => {
     setup([proposal]).renderPage();
+    await openWhy();
     expect(await screen.findByText(badge)).toBeVisible();
     expect(screen.getByText(note)).toBeVisible();
   });
@@ -147,7 +170,9 @@ describe('proposal cards', () => {
     const adjustment = { reason: 'drift', from: { departure: '08:05' }, observed: 7, baseProposalId: 'b' };
     const { posts, renderPage } = setup([{ ...timed, mode: 'adjust', adjustment, condition: { ...timed.condition, departureLocalTime: '07:40' } }]);
     renderPage();
-    expect(await screen.findByText('출발 08:05 → 07:40')).toBeVisible();
+    expect(await screen.findByText('07:40')).toBeVisible();
+    expect(screen.getByText('08:05')).toHaveClass('line-through');
+    await openWhy();
     expect(screen.getByText('조정 추천')).toBeVisible();
     expect(screen.getByText(/지금 루틴은 그대로예요/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: '그대로 둘게요' }));
@@ -158,7 +183,7 @@ describe('proposal cards', () => {
     const adjustment = { reason: 'repeated_skips', from: { departure: '08:05' }, observed: 3, baseProposalId: 'b' };
     setup([{ ...timed, mode: 'adjust', adjustment }]).renderPage();
     expect(await screen.findByLabelText('출발 시각')).toBeVisible();
-    expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '챙겨 주세요' })).not.toBeInTheDocument();
   });
 
   it('offers to make a routine without waiting for a proposal', async () => {
@@ -171,11 +196,11 @@ describe('proposal cards', () => {
     const conflict = () => Response.json({ error: { code: 'CONFLICT', message: 'x', requestId: 'r-1' } }, { status: 409 });
     const { posts, renderPage } = setup([timed], [() => { throw new TypeError('offline'); }, conflict]);
     renderPage();
-    await user.click(await screen.findByRole('button', { name: '승인' }));
+    await user.click(await screen.findByRole('button', { name: '챙겨 주세요' }));
     expect(await screen.findByText('네트워크 연결을 확인해주세요.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: '승인' }));
+    await user.click(screen.getByRole('button', { name: '챙겨 주세요' }));
     expect(await screen.findByText('정보가 변경됐어요. 최신 내용을 확인해주세요.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: '승인' }));
+    await user.click(screen.getByRole('button', { name: '챙겨 주세요' }));
     await waitFor(() => expect(posts).toHaveLength(3));
     expect(posts[1].body.commandId).toBe(posts[0].body.commandId);
     expect(posts[2].body.commandId).not.toBe(posts[1].body.commandId);
@@ -202,6 +227,7 @@ describe('learned places', () => {
 
   it('shows what was learned', async () => {
     setup([], [], [place]).renderPage();
+    await openPlaces();
     expect(await screen.findByText('세차장')).toBeVisible();
     expect(screen.getByText('방문 4회 · 마지막 8월 1일')).toBeVisible();
   });
@@ -210,6 +236,7 @@ describe('learned places', () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([], [() => Response.json({ placeId: place.placeId, learningExcluded: true })], [place]);
     renderPage();
+    await openPlaces();
     await user.click(await screen.findByRole('button', { name: '학습에서 빼기' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toMatchObject({ body: { excluded: true } });
@@ -220,6 +247,7 @@ describe('learned places', () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([], [() => Response.json({ placeId: place.placeId, forgotten: true })], [place]);
     renderPage();
+    await openPlaces();
     await user.click(await screen.findByRole('button', { name: '삭제' }));
     await user.click(await screen.findByRole('button', { name: '취소' }));
     expect(posts).toHaveLength(0);
@@ -234,6 +262,7 @@ describe('learned places', () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([], [() => Response.json({ proposalId: ask.proposalId, released: true })], [held]);
     renderPage();
+    await openPlaces();
     expect(await screen.findByText('두 번 거절해서 추천하지 않아요')).toBeVisible();
     await user.click(screen.getByRole('button', { name: '다시 추천 받기' }));
     await waitFor(() => expect(posts).toHaveLength(1));

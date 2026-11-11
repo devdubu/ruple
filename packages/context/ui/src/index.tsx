@@ -1,5 +1,5 @@
 import { apiErrorDetails } from '@ruple/platform-client';
-import { AsyncContent, HomeCard, PageHeading, ProposalIcon, useDeviceProfile, type FeatureEntry } from '@ruple/presentation';
+import { AsyncContent, BackIcon, Button, HomeCard, PageHeading, ProposalIcon, useDeviceProfile, type FeatureEntry } from '@ruple/presentation';
 import { useState } from 'react';
 import { CommuteBriefing } from './briefing/commute-briefing';
 import { LearnedPlaces } from './places/learned-places';
@@ -14,29 +14,47 @@ function noticeFor(result: ResponseResult) {
   return '승인을 기록했어요. 루틴 반영은 진행 중이에요.';
 }
 
+/** Managing learned places is not a daily task, so it lives behind one button instead of under every visit. */
+function PlacesView({ onBack }: { onBack: () => void }) {
+  return <div className="grid gap-6 break-keep">
+    <Button variant="ghost" className="justify-self-start" onClick={onBack}><BackIcon aria-hidden="true" className="size-5" />추천으로 돌아가기</Button>
+    <PageHeading title="내가 다니는 곳" description="추천에 쓰지 않을 곳은 빼거나 지울 수 있어요." />
+    <LearnedPlaces />
+  </div>;
+}
+
 function ContextPage() {
   const proposals = useProposals();
   const [notice, setNotice] = useState<string>();
+  const [managing, setManaging] = useState(false);
   // One decision at a time while driving.
   const shown = useDeviceProfile() === 'car' ? 1 : Number.POSITIVE_INFINITY;
   const failure = proposals.error ? apiErrorDetails(proposals.error) : undefined;
-  return <div className="grid gap-8">
-    <PageHeading title="추천 루틴" description="이동 기록과 등록 장소를 바탕으로 나에게 맞는 루틴을 살펴보세요." />
-    <p role="status" className={notice ? 'text-sm font-medium' : 'sr-only'}>{notice}</p>
-    <CommuteBriefing />
+  if (managing) return <PlacesView onBack={() => setManaging(false)} />;
+  const count = proposals.data?.length ?? 0;
+  // Korean wraps between words, not inside one: "엔진오일 교체", never "엔진오일 교 / 체".
+  return <div className="grid gap-8 break-keep">
+    <PageHeading title="추천 루틴" description="내 이동 기록에서 찾았어요." />
+    <p role="status" className={notice ? 'rounded-lg bg-primary/10 px-4 py-3 text-base font-medium' : 'sr-only'}>{notice}</p>
+    <section className="grid gap-4" aria-labelledby="decide-title">
+      <h2 id="decide-title" className="text-lg font-semibold">{count ? `골라 주세요 · ${count}건` : '골라 주세요'}</h2>
+      <AsyncContent data={proposals.data} isPending={proposals.isPending} isError={proposals.isError} fetchStatus={proposals.fetchStatus}
+        isEmpty={(items) => items.length === 0} errorMessage={failure?.message} requestId={failure?.requestId}
+        onRetry={() => void proposals.refetch()} emptyTitle="지금은 추천할 루틴이 없어요"
+        emptyDescription="이동 기록이 쌓이면 나에게 맞는 루틴을 추천해 드릴게요.">
+        {(items) => <div className="grid gap-4">
+          {items.slice(0, shown).map((proposal) => <ProposalCard key={`${proposal.proposalId}:${proposal.version}`} proposal={proposal}
+            onAnswered={(result) => setNotice(noticeFor(result))} />)}
+        </div>}
+      </AsyncContent>
+    </section>
     <PlaceChecks />
-    <AsyncContent data={proposals.data} isPending={proposals.isPending} isError={proposals.isError} fetchStatus={proposals.fetchStatus}
-      isEmpty={(items) => items.length === 0} errorMessage={failure?.message} requestId={failure?.requestId}
-      onRetry={() => void proposals.refetch()} emptyTitle="지금은 추천할 루틴이 없어요"
-      emptyDescription="이동 기록이 쌓이면 나에게 맞는 루틴을 추천해 드릴게요.">
-      {(items) => <div className="grid gap-4">
-        {items.slice(0, shown).map((proposal) => <ProposalCard key={`${proposal.proposalId}:${proposal.version}`} proposal={proposal}
-          onAnswered={(result) => setNotice(noticeFor(result))} />)}
-      </div>}
-    </AsyncContent>
-    {/* Registering a routine belongs to track B; the places it offers come from GET /context/place-options. */}
-    <a href="#/routines" className="justify-self-start text-sm font-medium underline underline-offset-4">추천을 기다리지 않고 루틴 직접 만들기</a>
-    <LearnedPlaces />
+    <CommuteBriefing />
+    <div className="flex flex-wrap gap-x-6 gap-y-2">
+      {/* Registering a routine belongs to track B; the places it offers come from GET /context/place-options. */}
+      <a href="#/routines" className="text-base font-medium underline underline-offset-4">추천을 기다리지 않고 루틴 직접 만들기</a>
+      <button type="button" className="text-base font-medium underline underline-offset-4" onClick={() => setManaging(true)}>내가 다니는 곳 관리</button>
+    </div>
   </div>;
 }
 

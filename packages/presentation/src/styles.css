@@ -2,7 +2,8 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 @import "tailwindcss" source(none);
 @source "./";
-@source "../../*/ui/src";
+/* A glob source is read as a file pattern, so it must name the files. Ending at the src folder matched no file. */
+@source "../../*/ui/src/**/*.{ts,tsx}";
 @source "../../../apps/web/src";
 
 /* Pleos grayscale values: official Colors guide, reviewed 2026-10-29.

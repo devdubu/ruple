@@ -4,6 +4,7 @@ import {
   DialogTitle, DialogTrigger,
 } from '@ruple/presentation';
 import { useState } from 'react';
+import { Art, placeArt } from '../visuals';
 import { useLearnedPlaces, usePlaceAction, type LearnedPlace, type PlaceHold } from './api';
 
 const holdText: Record<string, string> = {
@@ -33,11 +34,14 @@ function PlaceCard({ place }: { place: LearnedPlace }) {
     : '아직 방문 기록이 없어요';
   return <Card>
     <CardHeader>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>{name}</CardTitle>
+      <div className="flex items-center gap-3">
+        <Art src={placeArt(place.category, place.name)} size="sm" />
+        <div className="grid min-w-0 flex-1 gap-1">
+          <CardTitle>{name}</CardTitle>
+          <CardDescription>{facts}</CardDescription>
+        </div>
         {place.learningExcluded && <Badge tone="warning">학습 제외</Badge>}
       </div>
-      <CardDescription>{facts}</CardDescription>
     </CardHeader>
     <CardContent className="grid gap-3">
       {place.holds.map((hold) => <HoldRow key={hold.proposalId} hold={hold} busy={action.isPending}

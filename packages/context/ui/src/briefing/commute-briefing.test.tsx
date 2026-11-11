@@ -42,9 +42,11 @@ describe('commute briefing', () => {
   it('compares both ways, naming each source and the time it refers to', async () => {
     show(ready);
     expect(await screen.findByText('자동차가 24분 더 빨라요')).toBeVisible();
-    expect(screen.getByText('41분 · 24.1km · 통행료 1,200원')).toBeVisible();
+    expect(screen.getByText('41')).toBeVisible();
+    expect(screen.getByText('24.1km · 통행료 1,200원')).toBeVisible();
     expect(screen.getByText(/TMAP 출발 시각 예측/)).toBeVisible();
-    expect(screen.getByText('65분 · 환승 1회 · 도보 9분 · 1,650원')).toBeVisible();
+    expect(screen.getByText('65')).toBeVisible();
+    expect(screen.getByText('환승 1회 · 도보 9분 · 1,650원')).toBeVisible();
     expect(screen.getByText(/TMAP 지금 시각 기준/)).toBeVisible();
     expect(screen.getByText(/평소 08:05 출발 기준/)).toBeVisible();
     expect(screen.getByText('시험 자료')).toBeVisible();
@@ -99,7 +101,7 @@ describe('commute briefing', () => {
     const trip = ready.trip as NonNullable<Briefing['trip']>;
     show({ ...ready, trip: { ...trip, transit: { status: 'unavailable', reason: 'quota_exceeded' }, comparison: null } });
     expect(await screen.findByText('오늘 확인할 수 있는 횟수를 다 썼어요')).toBeVisible();
-    expect(screen.getByText('41분 · 24.1km · 통행료 1,200원')).toBeVisible();
+    expect(screen.getByText('24.1km · 통행료 1,200원')).toBeVisible();
     expect(screen.getByText('합성 회사까지')).toBeVisible();
   });
 

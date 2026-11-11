@@ -1,5 +1,6 @@
 import { apiErrorDetails } from '@ruple/platform-client';
 import { AsyncContent, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, useDeviceProfile } from '@ruple/presentation';
+import { Art, art } from '../visuals';
 import { useCommuteBriefing, type CarReady, type CommuteBriefing as Briefing, type TransitReady, type Unavailable, type VehicleFact } from './api';
 
 const unavailableText: Record<Unavailable['reason'], string> = {
@@ -16,18 +17,22 @@ const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 const seoulTime = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 const seoulDateTime = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
-function Row({ label, answer, summary, source }: { label: string; answer: { status: 'ok' } | Unavailable; summary: string; source: string }) {
-  return <div className="grid gap-1">
-    <p className="text-sm font-medium">{label}</p>
-    {answer.status === 'ok'
-      ? <><p className="text-lg font-semibold">{summary}</p><p className="text-xs text-muted-foreground">{source}</p></>
-      : <p className="text-sm text-muted-foreground">{unavailableText[answer.reason]}</p>}
+/** One way to get there: a picture, the minutes in large type, and one small line of detail. */
+function Tile({ label, picture, answer, durationS, detail, faster }: {
+  label: string; picture: string; answer: { status: 'ok' } | Unavailable; durationS: number | null; detail: string; faster: boolean;
+}) {
+  return <div className={`grid content-start gap-2 rounded-lg border p-4 ${faster ? 'border-primary bg-primary/5' : ''}`}>
+    <div className="flex items-center gap-2"><Art src={picture} size="sm" /><p className="text-base font-medium">{label}</p></div>
+    {answer.status === 'ok' && durationS !== null
+      ? <><p className="text-4xl leading-none font-bold tabular-nums">{wholeMinutes(durationS)}<span className="ml-1 text-lg font-semibold">분</span></p>
+        <p className="text-sm text-muted-foreground">{detail}</p></>
+      : <p className="text-sm text-muted-foreground">{answer.status === 'ok' ? '' : unavailableText[answer.reason]}</p>}
   </div>;
 }
 
-function carSummary(car: CarReady) {
+function carDetail(car: CarReady) {
   const toll = car.tollWon ? ` · 통행료 ${won(car.tollWon)}` : '';
-  return `${minutes(car.durationS)} · ${(car.distanceM / 1000).toFixed(1)}km${toll}`;
+  return `${(car.distanceM / 1000).toFixed(1)}km${toll}`;
 }
 
 function carSource(car: CarReady) {
@@ -35,9 +40,9 @@ function carSource(car: CarReady) {
   return `TMAP ${car.basis === 'predicted' ? '출발 시각 예측' : '지금 교통'} · ${seoulTime(car.fetchedAt)} 확인`;
 }
 
-function transitSummary(transit: TransitReady) {
+function transitDetail(transit: TransitReady) {
   const fare = transit.fareWon === null ? '' : ` · ${won(transit.fareWon)}`;
-  return `${minutes(transit.durationS)} · 환승 ${transit.transfers}회 · 도보 ${minutes(transit.walkS)}${fare}`;
+  return `환승 ${transit.transfers}회 · 도보 ${minutes(transit.walkS)}${fare}`;
 }
 
 /** The difference of the two times shown on the card, so the numbers on the screen add up. */
@@ -82,12 +87,12 @@ function VehicleFacts({ facts }: { facts: VehicleFact[] }) {
   if (!shown.length) return <p className="text-sm text-muted-foreground">받은 차량 상태가 아직 없어요</p>;
   const latest = shown.map((fact) => fact.lastConfirmedAt ?? fact.receivedAt).sort().at(-1) as string;
   return <div className="grid gap-2">
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+    <dl className="flex flex-wrap gap-2 text-sm">
       {shown.map((fact) => {
         const [label, value] = factLabels[fact.metric](fact.value as number | string);
-        return <div key={`${fact.metric}:${fact.area ?? ''}`} className="flex justify-between gap-2">
+        return <div key={`${fact.metric}:${fact.area ?? ''}`} className="flex items-baseline gap-1.5 rounded-full bg-muted px-3 py-1.5">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="font-medium">{value}{fact.status === 'stale' ? ' (오래된 값)' : ''}</dd>
+          <dd className="text-base font-semibold">{value}{fact.status === 'stale' ? ' (오래된 값)' : ''}</dd>
         </div>;
       })}
     </dl>
@@ -115,12 +120,19 @@ function Body({ briefing }: { briefing: Briefing }) {
       <CardDescription>{trip.from.name ?? '집'} → {trip.to.name ?? '회사'} · {leaving}</CardDescription>
     </CardHeader>
     <CardContent className="grid gap-4">
-      <Row label="자동차" answer={trip.car} summary={trip.car.status === 'ok' ? carSummary(trip.car) : ''} source={trip.car.status === 'ok' ? carSource(trip.car) : ''} />
-      {versusUsual(trip) && <p className="text-sm font-medium">{versusUsual(trip)}</p>}
-      <Row label="대중교통" answer={trip.transit} summary={trip.transit.status === 'ok' ? transitSummary(trip.transit) : ''}
-        source={trip.transit.status === 'ok' ? `TMAP 지금 시각 기준 · ${seoulTime(trip.transit.fetchedAt)} 확인` : ''} />
-      <p className="text-xs text-muted-foreground">{habitText(trip.habit)} · 차량 기록 기준</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Tile label="자동차" picture={art.car} answer={trip.car} durationS={trip.car.status === 'ok' ? trip.car.durationS : null}
+          detail={trip.car.status === 'ok' ? carDetail(trip.car) : ''} faster={trip.comparison?.faster === 'car'} />
+        <Tile label="대중교통" picture={art.transit} answer={trip.transit} durationS={trip.transit.status === 'ok' ? trip.transit.durationS : null}
+          detail={trip.transit.status === 'ok' ? transitDetail(trip.transit) : ''} faster={trip.comparison?.faster === 'transit'} />
+      </div>
+      {versusUsual(trip) && <p className="text-base font-medium">{versusUsual(trip)}</p>}
       <VehicleFacts facts={briefing.vehicle} />
+      <p className="text-xs text-muted-foreground">
+        {[trip.car.status === 'ok' ? carSource(trip.car) : null,
+          trip.transit.status === 'ok' ? `대중교통 TMAP 지금 시각 기준 · ${seoulTime(trip.transit.fetchedAt)} 확인` : null,
+          `${habitText(trip.habit)} · 차량 기록 기준`].filter(Boolean).join(' / ')}
+      </p>
     </CardContent>
   </Card>;
 }
@@ -130,7 +142,7 @@ export function CommuteBriefing() {
   const briefing = useCommuteBriefing(surface);
   const failure = briefing.error ? apiErrorDetails(briefing.error) : undefined;
   return <section className="grid gap-4" aria-labelledby="commute-briefing-title">
-    <h2 id="commute-briefing-title" className="text-lg font-semibold">출근 브리핑</h2>
+    <h2 id="commute-briefing-title" className="text-lg font-semibold">출근 미리보기</h2>
     <AsyncContent data={briefing.data} isPending={briefing.isPending} isError={briefing.isError} fetchStatus={briefing.fetchStatus}
       isEmpty={() => false} errorMessage={failure?.message} requestId={failure?.requestId} onRetry={() => void briefing.refetch()}
       emptyTitle="" emptyDescription="">
