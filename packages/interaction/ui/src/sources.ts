@@ -2,7 +2,9 @@
 import { ApiError, type ApiClients } from '@ruple/platform-client';
 import type { DeviceProfile } from '@ruple/presentation';
 import { decodeExecution, decodePastPage, decodePresentationList, decodeTodayList, decodeVehicleAction, decodeVehicleActionList } from './decode';
-import { newCommandRef, randomId, screenTimeZone, type Execution, type ExecutionCommand, type ExecutionPage, type VehicleAction } from './model';
+import {
+  isOpenAlert, newCommandRef, randomId, screenTimeZone, type Execution, type ExecutionCommand, type ExecutionPage, type VehicleAction,
+} from './model';
 
 export interface ExecutionSource {
   mode: 'mock' | 'api';
@@ -49,10 +51,11 @@ export function createApiExecutionSource({ automation, interaction }: SourceClie
     command: (id, command) => automation.request(`/api/v1/executions/${encodeURIComponent(id)}/${command}`, decodeExecution, {
       method: 'POST', body: { commandRef: newCommandRef(device) },
     }),
+    // 전달 목록은 만료 전까지 남으므로, 실행 건 쪽에서 연기·종료된 알림은 카드에서 뺀다.
     async listAlerts() {
       const presentations = await interaction.get(`/api/v1/presentations?device=${device}`, decodePresentationList);
       const refs = [...new Set(presentations.map((item) => item.executionRef))];
-      return Promise.all(refs.map(execution));
+      return (await Promise.all(refs.map(execution))).filter(isOpenAlert);
     },
     vehicle: {
       // 접수 뒤 시작. 차량 앱이 요청을 받고(accepted) 내비가 안내를 시작한(in_progress) 두 보고를 그대로 흉내 낸다.

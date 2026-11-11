@@ -145,14 +145,21 @@ describe.skipIf(!todayExample || !dispatchExample('vehicle-action-list-sent'))('
 });
 
 describe.skipIf(!todayExample || !dispatchExample('presentation-list-delivered'))('alerts on the api source', () => {
-  it('reads the presentations delivered to this device and the execution behind each one', async () => {
+  it('reads the presentations delivered to this device and keeps only the alerts still open on the execution side', async () => {
     const [execution] = (todayExample as { items: Record<string, unknown>[] }).items;
+    // 전달됨(accepted)은 열린 알림, 연기된 건은 카드에서 빠진다. 길안내 건은 알림이 아니다.
+    const delivered = { ...sampleExecutions[2], id: 'alert-delivered', status: 'accepted', timeline: null };
+    const snoozed = { ...sampleExecutions[2], id: 'alert-snoozed', status: 'snoozed', timeline: null };
+    const executions: Record<string, unknown> = { [delivered.id]: delivered, [snoozed.id]: snoozed, [execution.id as string]: execution };
     const presentations = dispatchExample('presentation-list-delivered') as { items: Record<string, unknown>[] };
-    const items = [{ ...presentations.items[0], executionRef: execution.id }, { ...presentations.items[0], id: 'second', executionRef: execution.id }];
-    const { calls, clients } = fakeApi((call) => (call.path.includes('/presentations') ? { body: { items } } : { body: execution }));
+    const items = [delivered.id, delivered.id, snoozed.id, execution.id].map((ref, i) => ({ ...presentations.items[0], id: `p${i}`, executionRef: ref }));
+    const { calls, clients } = fakeApi((call) => (call.path.includes('/presentations') ? { body: { items } } : { body: executions[call.path.split('/').pop()!] }));
     const alerts = await createApiExecutionSource(clients, 'phone').listAlerts();
-    expect(calls.map((call) => call.path)).toEqual(['/services/interaction/api/v1/presentations?device=phone', `/services/automation/api/v1/executions/${execution.id}`]);
-    expect(alerts.map((alert) => alert.id)).toEqual([execution.id]);
+    expect(calls.map((call) => call.path)).toEqual([
+      '/services/interaction/api/v1/presentations?device=phone', '/services/automation/api/v1/executions/alert-delivered',
+      '/services/automation/api/v1/executions/alert-snoozed', `/services/automation/api/v1/executions/${execution.id}`,
+    ]);
+    expect(alerts.map((alert) => alert.id)).toEqual(['alert-delivered']);
     const { calls: carCalls, clients: carClients } = fakeApi(() => ({ body: { items: [] } }));
     expect(await createApiExecutionSource(carClients, 'car').listAlerts()).toEqual([]);
     expect(carCalls[0].path).toBe('/services/interaction/api/v1/presentations?device=car');

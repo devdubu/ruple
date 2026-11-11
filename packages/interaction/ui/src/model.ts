@@ -69,12 +69,13 @@ export const statusLabel: Record<ExecutionStatus, string> = {
   succeeded: '길안내 종료', failed: '실패', unconfirmed: '확인 안 됨', cancelled: '취소', expired: '지남',
 };
 
-/** 알림형 건은 차량 동작이 없다. 전달 대기·전달됨으로 읽는다. 길안내 건은 statusLabel 그대로. */
+/** 알림형 건은 차량 동작이 없다. 전달 대기 → 전달됨(열린 상태) → 연기·확인·지남으로 읽는다. 길안내 건은 statusLabel 그대로. */
 export function statusText(execution: Pick<Execution, 'status' | 'action'>): string {
   if (execution.action.type !== 'notify') return statusLabel[execution.status];
   switch (execution.status) {
     case 'requested': return '알림 전달 대기';
-    case 'succeeded': return '알림 전달됨';
+    case 'accepted': return '알림 전달됨';
+    case 'succeeded': return '확인됨';
     case 'failed': return '전달 실패';
     default: return statusLabel[execution.status];
   }
