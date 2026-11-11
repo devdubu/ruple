@@ -4,15 +4,15 @@ import {
   ActivityIcon, AsyncContent, Button, Card, EmptyState, ErrorState, HomeCard, LoadingState, PageHeading, useDeviceProfile,
   type FeatureEntry,
 } from '@ruple/presentation';
-import { useCommandRunner, useExecutionSource, useTodayExecutions } from './data';
+import { useAlerts, useCommandRunner, useExecutionSource, useTodayExecutions } from './data';
 import {
   alertTitle, executionSteps, formatDateTime, formatShortDate, formatTime, isActive, isGuidancePrompt, isOpenAlert, placeAddress, placeName,
-  reportedAt, statusLabel, type Execution, type ExecutionStatus,
+  reportedAt, statusText, type Execution, type ExecutionStatus,
 } from './model';
 import { clearNotice, useNotice } from './notice';
 import type { ExecutionSource } from './sources';
 
-export { ExecutionSourceProvider, mockExecutions, todayKey, useExecutionSource, type DataSourceMode } from './data';
+export { ExecutionSourceProvider, alertsKey, mockExecutions, todayKey, useAlerts, useExecutionSource, type DataSourceMode } from './data';
 export * from './model';
 export type { ExecutionSource } from './sources';
 
@@ -37,8 +37,10 @@ export interface ExecutionCommands {
   confirmNow: (execution: Execution) => void;
   cancel: (execution: Execution) => void;
   retry: (execution: Execution) => void;
-  /** 목업에서만 있다. 차량 앱의 길안내 시작 보고를 대신한다 */
-  start?: (execution: Execution) => void;
+  /** 차량 앱 대역. 차량 화면이 길안내 시작 보고를 올린다. 보고가 받아들여졌으면 true. 🚧 실제 차량 앱이 생기면 그쪽이 한다 */
+  start?: (execution: Execution) => Promise<boolean>;
+  /** 차량 앱 대역. 길안내 종료 보고. 도착이 아니다 */
+  finish?: (execution: Execution) => Promise<boolean>;
   /** 목업에서만 있다. 알림형 건의 "다녀왔어요" */
   resolve?: (execution: Execution) => void;
 }
@@ -52,7 +54,8 @@ function useExecutionCommands(): ExecutionCommands {
     confirmNow: (execution) => { void run(() => source.command(execution.id, 'confirm-now'), () => (execution.action.type === 'navigate' ? '차량에 길안내 요청을 보냈어요.' : '지금 알림으로 보냈어요.')); },
     cancel: (execution) => { void run(() => source.command(execution.id, 'cancel'), (next) => (next.status === 'cancelled' ? '취소했어요.' : '취소 요청을 보냈어요. 차량이 확인하면 취소돼요.')); },
     retry: (execution) => { void run(() => source.command(execution.id, 'retry'), () => '다시 차량에 요청했어요.'); },
-    start: vehicle ? (execution) => { void run(() => vehicle.start(execution.id), () => '길안내를 시작했어요.'); } : undefined,
+    start: vehicle ? async (execution) => (await run(() => vehicle.start(execution.id), () => '길안내를 시작했어요.')) !== undefined : undefined,
+    finish: vehicle ? async (execution) => (await run(() => vehicle.finish(execution.id), () => '길안내를 종료했어요.')) !== undefined : undefined,
     resolve: resolve ? (execution) => { void run(() => resolve(execution.id), () => '확인했어요. 다음 알림은 루틴 주기에 맞춰 잡혀요.'); } : undefined,
   };
 }
@@ -113,7 +116,7 @@ function TodayCard({ execution, commands }: { execution: Execution; commands: Ex
     <div className="flex items-baseline gap-4">
       <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
       <span className="min-w-0 flex-1 truncate font-medium">{execution.routineName}</span>
-      <span className="shrink-0 text-sm text-muted-foreground">{statusLabel[execution.status]}</span>
+      <span className="shrink-0 text-sm text-muted-foreground">{statusText(execution)}</span>
     </div>
     {isActive(execution) && <div className="pl-[calc(3rem+1rem)]"><ExecutionTimeline execution={execution} /></div>}
     {execution.status === 'snoozed' && execution.snoozedUntil && <p className="text-sm text-muted-foreground">{formatDateTime(execution.snoozedUntil)}에 다시 알려요.</p>}
@@ -136,7 +139,7 @@ function PastRow({ execution }: { execution: Execution }) {
       <span className="text-sm text-muted-foreground tabular-nums">{formatShortDate(execution.dueAt)} {formatTime(execution.dueAt)}</span>
       <span className="truncate font-medium">{execution.routineName}</span>
     </div>
-    <span className={`shrink-0 text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{statusLabel[execution.status]}</span>
+    <span className={`shrink-0 text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{statusText(execution)}</span>
   </li>;
 }
 
@@ -227,7 +230,7 @@ export function CarTodayView({ executions, alerts, commands }: { executions: Exe
             <Card className="flex items-center gap-8 border-0 p-8">
               <span className="shrink-0 text-2xl text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
               <span className="min-w-0 flex-1 truncate text-2xl font-semibold">{execution.routineName}</span>
-              <span className={`shrink-0 text-xl ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{statusLabel[execution.status]}</span>
+              <span className={`shrink-0 text-xl ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{statusText(execution)}</span>
               {execution.allowed.retry && <Button size="lg" variant="secondary" className="shrink-0" onClick={() => commands.retry(execution)}>다시 시도</Button>}
             </Card>
           </li>;
@@ -237,9 +240,12 @@ export function CarTodayView({ executions, alerts, commands }: { executions: Exe
   </div>;
 }
 
-// 차량이 요청을 받은 뒤의 확인 화면. 버튼은 서버가 허용한 명령만. 길안내 시작 자체는 차량 앱(M5)의 일이라 API 모드에서는 보고를 기다린다.
-function CarExecutionView({ execution, commands, onDismiss }: { execution: Execution; commands: ExecutionCommands; onDismiss: () => void }) {
-  const started = execution.status === 'in_progress';
+// 차량이 요청을 받은 뒤의 확인 화면. 버튼은 서버가 허용한 명령만. 이 화면이 차량 앱 대역이라 길안내 시작·종료를 interaction에 보고한다.
+// 보고가 M4에 닿기 전에는 실행 건 상태가 그대로이므로, 이 화면에서 시작한 건은 서버가 따라올 때까지 안내 중으로 본다.
+function CarExecutionView({ execution, commands, started: startedHere, onStarted, onDismiss }: {
+  execution: Execution; commands: ExecutionCommands; started: boolean; onStarted: () => void; onDismiss: () => void;
+}) {
+  const started = execution.status === 'in_progress' || startedHere;
   const place = placeName(execution);
   const { allowed } = execution;
   const canStart = (execution.status === 'requested' || execution.status === 'accepted') && commands.start;
@@ -258,16 +264,19 @@ function CarExecutionView({ execution, commands, onDismiss }: { execution: Execu
     </div>
     {/* 버튼은 운전석(왼쪽)에서 손이 닿는 폭 안에 둔다. 본문은 화면 폭을 따라 넓어진다. */}
     {started
-      ? <div className="grid max-w-md"><Button size="lg" variant="secondary" onClick={onDismiss}>닫기</Button></div>
+      ? <div className="grid max-w-2xl grid-cols-2 gap-6">
+        <Button size="lg" variant="secondary" onClick={onDismiss}>닫기</Button>
+        {commands.finish && <Button size="lg" onClick={() => { void commands.finish?.(execution); onDismiss(); }}>안내 종료</Button>}
+      </div>
       : <div className="grid max-w-2xl grid-cols-2 gap-6">
         {allowed.snooze
           ? <Button size="lg" variant="secondary" onClick={() => commands.snooze(execution)}>나중에</Button>
           : allowed.cancel && <Button size="lg" variant="secondary" onClick={() => { commands.cancel(execution); onDismiss(); }}>오늘은 안 할게요</Button>}
         {allowed.confirmNow
           ? <Button size="lg" onClick={() => commands.confirmNow(execution)}>지금 시작</Button>
-          : canStart && <Button size="lg" onClick={() => commands.start?.(execution)}>길안내 시작</Button>}
+          : canStart && <Button size="lg" onClick={() => { void commands.start?.(execution).then((ok) => { if (ok) onStarted(); }); }}>길안내 시작</Button>}
       </div>}
-    <p className="sr-only" role="status">{statusLabel[execution.status]}</p>
+    <p className="sr-only" role="status">{statusText(execution)}</p>
   </div>;
 }
 
@@ -275,33 +284,44 @@ export function InteractionPage() {
   const device = useDeviceProfile();
   const source = useExecutionSource();
   const query = useTodayExecutions();
+  const alertQuery = useAlerts();
   const commands = useExecutionCommands();
   // 차량에서 "닫기"나 취소 요청을 누른 건은 이 화면에서 치운다. 상태는 서버가 정한다.
   const [dismissed, setDismissed] = useState<string[]>([]);
+  // 이 차량 화면에서 길안내 시작을 보고한 건. 보고가 M4에 닿아 상태가 바뀔 때까지 안내 중으로 보여준다.
+  const [started, setStarted] = useState<string[]>([]);
   const failure = apiErrorDetails(query.error);
   const content = (render: (today: Execution[]) => ReactNode) => <AsyncContent data={query.data} isPending={query.isPending} isError={query.isError}
     fetchStatus={query.fetchStatus} errorMessage={failure.message} requestId={failure.requestId} onRetry={() => void query.refetch()}>{render}</AsyncContent>;
+  // 알림은 기기에 전달된 것을 따로 읽는다. 읽지 못한 것은 없는 것과 다르므로 알린다.
+  const alerts = alertQuery.data ?? [];
+  const alertFailure = apiErrorDetails(alertQuery.error);
+  const alertError = alertQuery.isError
+    ? <ErrorState message={alertFailure.message} requestId={alertFailure.requestId} onRetry={() => void alertQuery.refetch()} /> : null;
   if (device === 'car') {
     return <div className="grid gap-8 break-keep">
       <Toast />
       {content((today) => {
         const prompt = today.find((execution) => isGuidancePrompt(execution) && !dismissed.includes(execution.id));
-        if (prompt) return <CarExecutionView execution={prompt} commands={commands} onDismiss={() => setDismissed((ids) => [...ids, prompt.id])} />;
-        return <CarTodayView executions={today.filter((execution) => !isOpenAlert(execution))} alerts={today.filter(isOpenAlert)} commands={commands} />;
+        if (prompt) return <CarExecutionView execution={prompt} commands={commands} started={started.includes(prompt.id)}
+          onStarted={() => setStarted((ids) => [...ids, prompt.id])} onDismiss={() => setDismissed((ids) => [...ids, prompt.id])} />;
+        return <>
+          {alertError}
+          <CarTodayView executions={today.filter((execution) => !isOpenAlert(execution))} alerts={alerts} commands={commands} />
+        </>;
       })}
     </div>;
   }
   return <div className="grid gap-10 break-keep">
     <PageHeading title="실행과 알림" />
     <Toast />
-    {/* 🚧 장주기 알림을 11.15 범위에 넣을지 미정. 우상단 알림 아이콘은 셸(기초팀) 변경이라 진민에게 요청. 알림이 없으면 자리를 비워 둔다. */}
-    {content((today) => <>
-      {today.filter(isOpenAlert).map((alert) => <LongCycleAlertCard key={alert.id} execution={alert} commands={commands} />)}
-      <section aria-labelledby="today-heading" className="grid gap-4">
-        <h2 id="today-heading" className="text-sm font-medium text-muted-foreground">오늘</h2>
-        <TodayExecutions executions={today.filter((execution) => !isOpenAlert(execution))} commands={commands} />
-      </section>
-    </>)}
+    {/* 🚧 우상단 알림 아이콘은 셸(기초팀) 변경이라 진민에게 요청. 알림이 없으면 자리를 비워 둔다. */}
+    {alertError}
+    {alerts.map((alert) => <LongCycleAlertCard key={alert.id} execution={alert} commands={commands} />)}
+    {content((today) => <section aria-labelledby="today-heading" className="grid gap-4">
+      <h2 id="today-heading" className="text-sm font-medium text-muted-foreground">오늘</h2>
+      <TodayExecutions executions={today.filter((execution) => !isOpenAlert(execution))} commands={commands} />
+    </section>)}
     <PastExecutions source={source} />
   </div>;
 }
@@ -310,9 +330,9 @@ export function InteractionPage() {
 function RecentRunCard() {
   const { data, isError } = useTodayExecutions();
   const latest = data ? [...data].sort((a, b) => Date.parse(b.statusChangedAt) - Date.parse(a.statusChangedAt))[0] : undefined;
-  const status = !data ? (isError ? '연결 안 됨' : '확인 중') : latest ? statusLabel[latest.status] : '기록 없음';
+  const status = !data ? (isError ? '연결 안 됨' : '확인 중') : latest ? statusText(latest) : '기록 없음';
   const description = !data ? (isError ? '실행 상태를 불러오지 못했어요.' : '실행 상태를 불러오고 있어요.')
-    : latest ? `${formatShortDate(latest.dueAt)} ${formatTime(latest.dueAt)} ${latest.routineName} · ${statusLabel[latest.status]}` : '오늘 예정된 실행이 없어요.';
+    : latest ? `${formatShortDate(latest.dueAt)} ${formatTime(latest.dueAt)} ${latest.routineName} · ${statusText(latest)}` : '오늘 예정된 실행이 없어요.';
   return <HomeCard title="최근 실행 상태" status={status} description={description} href="#/activity" actionLabel="실행과 알림 열기" />;
 }
 

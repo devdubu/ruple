@@ -24,8 +24,19 @@ function fakeApi(responder: (call: Call) => { status?: number; body: unknown }) 
     const { status = 200, body } = responder(call);
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   };
-  return { calls, client: createApiClient({ baseUrl: 'http://api.test/services/automation', fetch }) };
+  const clients = {
+    automation: createApiClient({ baseUrl: 'http://api.test/services/automation', fetch }),
+    interaction: createApiClient({ baseUrl: 'http://api.test/services/interaction', fetch }),
+  };
+  return { calls, clients };
 }
+
+// interaction-dispatch 초안의 예시. 차량 작업 목록과 알림 목록은 화면이 그대로 해독해야 한다.
+const dispatchFile = new URL('../../../../contracts/drafts/interaction-dispatch/examples.json', import.meta.url);
+const dispatch = (existsSync(dispatchFile) ? JSON.parse(readFileSync(dispatchFile, 'utf8')) : { valid: [] }) as {
+  valid: { name: string; value: Record<string, unknown> }[];
+};
+const dispatchExample = (name: string) => dispatch.valid.find((item) => item.name === name)?.value;
 
 describeWithContract('execution contract examples', () => {
   it('decodes every valid response example of the draft contract', () => {
@@ -52,8 +63,8 @@ describeWithContract('execution contract examples', () => {
 describeWithContract('execution api source', () => {
   const sample = todayExample as { items: unknown[] };
   it('asks for today in the screen time zone and pages the past with the cursor', async () => {
-    const { calls, client } = fakeApi((call) => ({ body: call.path.includes('view=past') ? { items: sample.items, nextCursor: null } : sample }));
-    const source = createApiExecutionSource(client, 'phone');
+    const { calls, clients } = fakeApi((call) => ({ body: call.path.includes('view=past') ? { items: sample.items, nextCursor: null } : sample }));
+    const source = createApiExecutionSource(clients,'phone');
     const today = await source.listToday();
     expect(today).toHaveLength(sample.items.length);
     expect(calls[0].path).toMatch(/^\/services\/automation\/api\/v1\/executions\?view=today&tz=[A-Za-z_%0-9]+$/);
@@ -66,8 +77,8 @@ describeWithContract('execution api source', () => {
 
   it('posts each command with a fresh commandRef and returns the execution', async () => {
     const [execution] = sample.items;
-    const { calls, client } = fakeApi(() => ({ body: execution }));
-    const source = createApiExecutionSource(client, 'car');
+    const { calls, clients } = fakeApi(() => ({ body: execution }));
+    const source = createApiExecutionSource(clients,'car');
     const id = (execution as { id: string }).id;
     for (const command of ['snooze', 'confirm-now', 'cancel', 'retry'] as const) await source.command(id, command);
     expect(calls.map((call) => [call.method, call.path])).toEqual([
@@ -80,8 +91,71 @@ describeWithContract('execution api source', () => {
   });
 
   it('turns an error envelope into an http error', async () => {
-    const { client } = fakeApi(() => ({ status: 409, body: { error: { code: 'CONFLICT', message: 'state', requestId: 'req-1' } } }));
-    await expect(createApiExecutionSource(client, 'phone').command('x', 'retry')).rejects.toMatchObject({ kind: 'http', status: 409, code: 'CONFLICT' });
+    const { clients } = fakeApi(() => ({ status: 409, body: { error: { code: 'CONFLICT', message: 'state', requestId: 'req-1' } } }));
+    await expect(createApiExecutionSource(clients,'phone').command('x', 'retry')).rejects.toMatchObject({ kind: 'http', status: 409, code: 'CONFLICT' });
+  });
+});
+
+// 차량 화면은 차량 앱 대역이다. interaction에서 작업을 가져가(전달됨) 접수·시작·종료를 보고하고, 실행 건은 자동화에서 다시 읽는다.
+describe.skipIf(!todayExample || !dispatchExample('vehicle-action-list-sent'))('vehicle stand-in on the api source', () => {
+  const [execution] = (todayExample as { items: Record<string, unknown>[] }).items;
+  const list = dispatchExample('vehicle-action-list-sent') as { items: Record<string, unknown>[] };
+  const actionId = list.items[0].id as string;
+  const action = { ...list.items[0], executionRef: execution.id };
+  const reports = (calls: Call[]) => calls.filter((call) => call.method === 'POST').map((call) => call.body as { reportRef: string; status: string; sdkEvent?: string });
+
+  it('fetches the vehicle actions, reports accepted then in_progress on start, and rereads the execution', async () => {
+    let status = 'sent';
+    const { calls, clients } = fakeApi((call) => {
+      if (call.path.endsWith('/vehicle-actions')) return { body: { items: [{ ...action, status }] } };
+      if (call.path.endsWith('/reports')) { status = (call.body as { status: string }).status; return { status: 201, body: { ...action, status } }; }
+      return { body: { ...execution, status: 'requested' } };
+    });
+    const source = createApiExecutionSource(clients, 'car');
+    const result = await source.vehicle!.start(execution.id as string);
+    expect(calls.map((call) => [call.method, call.path])).toEqual([
+      ['GET', '/services/interaction/api/v1/vehicle-actions'],
+      ['POST', `/services/interaction/api/v1/vehicle-actions/${actionId}/reports`],
+      ['POST', `/services/interaction/api/v1/vehicle-actions/${actionId}/reports`],
+      ['GET', `/services/automation/api/v1/executions/${execution.id}`],
+    ]);
+    expect(reports(calls).map((report) => [report.status, report.sdkEvent])).toEqual([['accepted', undefined], ['in_progress', 'route_started']]);
+    expect(new Set(reports(calls).map((report) => report.reportRef)).size).toBe(2);
+    // 보고는 interaction outbox를 거쳐 M4에 닿으므로 실행 건은 아직 요청 상태일 수 있다.
+    expect(result.status).toBe('requested');
+  });
+
+  it('skips the accepted report when the vehicle already accepted, and reports succeeded on finish', async () => {
+    const { calls, clients } = fakeApi((call) => {
+      if (call.path.endsWith('/vehicle-actions')) return { body: { items: [{ ...action, status: 'accepted' }] } };
+      if (call.path.endsWith('/reports')) return { status: 201, body: { ...action, status: 'in_progress' } };
+      return { body: execution };
+    });
+    const source = createApiExecutionSource(clients, 'car');
+    await source.vehicle!.start(execution.id as string);
+    expect(reports(calls).map((report) => report.status)).toEqual(['in_progress']);
+    await source.vehicle!.finish(execution.id as string);
+    expect(reports(calls).map((report) => report.status)).toEqual(['in_progress', 'succeeded']);
+  });
+
+  it('fails with not found when the vehicle has no open action for the execution', async () => {
+    const { clients } = fakeApi(() => ({ body: { items: [] } }));
+    await expect(createApiExecutionSource(clients, 'car').vehicle!.start('missing')).rejects.toMatchObject({ kind: 'http', status: 404 });
+  });
+});
+
+describe.skipIf(!todayExample || !dispatchExample('presentation-list-delivered'))('alerts on the api source', () => {
+  it('reads the presentations delivered to this device and the execution behind each one', async () => {
+    const [execution] = (todayExample as { items: Record<string, unknown>[] }).items;
+    const presentations = dispatchExample('presentation-list-delivered') as { items: Record<string, unknown>[] };
+    const items = [{ ...presentations.items[0], executionRef: execution.id }, { ...presentations.items[0], id: 'second', executionRef: execution.id }];
+    const { calls, clients } = fakeApi((call) => (call.path.includes('/presentations') ? { body: { items } } : { body: execution }));
+    const alerts = await createApiExecutionSource(clients, 'phone').listAlerts();
+    expect(calls.map((call) => call.path)).toEqual(['/services/interaction/api/v1/presentations?device=phone', `/services/automation/api/v1/executions/${execution.id}`]);
+    expect(alerts.map((alert) => alert.id)).toEqual([execution.id]);
+    const { calls: carCalls, clients: carClients } = fakeApi(() => ({ body: { items: [] } }));
+    expect(await createApiExecutionSource(carClients, 'car').listAlerts()).toEqual([]);
+    expect(carCalls[0].path).toBe('/services/interaction/api/v1/presentations?device=car');
   });
 });
 

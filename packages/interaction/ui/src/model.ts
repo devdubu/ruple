@@ -42,10 +42,43 @@ export interface Execution {
 export interface ExecutionPage { items: Execution[]; nextCursor: string | null }
 export type ExecutionCommand = 'snooze' | 'confirm-now' | 'cancel' | 'retry';
 
+// interaction-api(contracts/drafts/interaction-dispatch)가 차량·기기 화면에 주는 모양. 실행 건 상태는 M4가 정하고, 여기는 전달 사실과 보고만 있다.
+export type VehicleActionStatus = 'received' | 'sent' | 'accepted' | 'in_progress' | 'succeeded' | 'failed' | 'cancelled' | 'unconfirmed';
+/** 차량이 가져간 길안내 작업. 처음 가져가는 순간 서버가 sent로 표시한다. */
+export interface VehicleAction {
+  id: string;
+  executionRef: string;
+  status: VehicleActionStatus;
+  routineName: string;
+  dueAt: string;
+  expiresAt: string;
+  target: Place;
+}
+/** 기기에 온 알림. 처음 가져간 기기에 전달 기록이 남고(delivered) M4에는 전달됨으로 보고된다. */
+export interface Presentation {
+  id: string;
+  executionRef: string;
+  message: string | null;
+  routineName: string | null;
+  dueAt: string;
+  status: 'pending' | 'delivered';
+}
+
 export const statusLabel: Record<ExecutionStatus, string> = {
   planned: '예정', due: '예정', snoozed: '미룸', requested: '차량 전달 대기', accepted: '차량 접수', in_progress: '길안내 중',
   succeeded: '길안내 종료', failed: '실패', unconfirmed: '확인 안 됨', cancelled: '취소', expired: '지남',
 };
+
+/** 알림형 건은 차량 동작이 없다. 전달 대기·전달됨으로 읽는다. 길안내 건은 statusLabel 그대로. */
+export function statusText(execution: Pick<Execution, 'status' | 'action'>): string {
+  if (execution.action.type !== 'notify') return statusLabel[execution.status];
+  switch (execution.status) {
+    case 'requested': return '알림 전달 대기';
+    case 'succeeded': return '알림 전달됨';
+    case 'failed': return '전달 실패';
+    default: return statusLabel[execution.status];
+  }
+}
 
 /** 차량에 요청한 뒤 끝나기 전. 차량 보고가 오면 상태가 넘어간다. */
 export const activeStatuses: readonly ExecutionStatus[] = ['requested', 'accepted', 'in_progress'];

@@ -14,23 +14,40 @@ const SourceContext = createContext<ExecutionSource | null>(null);
 
 export function ExecutionSourceProvider({ mode, children }: { mode: DataSourceMode; children: ReactNode }) {
   const automation = useApiClient('automation');
+  const interaction = useApiClient('interaction');
   const device = useDeviceProfile();
-  const value = useMemo<ExecutionSource>(() => (mode === 'api' ? createApiExecutionSource(automation, device) : mockExecutions), [mode, automation, device]);
+  const value = useMemo<ExecutionSource>(
+    () => (mode === 'api' ? createApiExecutionSource({ automation, interaction }, device) : mockExecutions),
+    [mode, automation, interaction, device],
+  );
   return <SourceContext value={value}>{children}</SourceContext>;
 }
 
 export const useExecutionSource = (): ExecutionSource => useContext(SourceContext) ?? mockExecutions;
 
 export const todayKey = serviceQueryKey('automation', 'executions', 'today');
+export const alertsKey = (device: 'phone' | 'car') => serviceQueryKey('interaction', 'presentations', device);
+
+// 실행 건 상태는 판정 루프와 interaction outbox를 거쳐 바뀌므로 화면이 명령을 보내도 바로 반영되지 않는다. API 모드에서는 주기적으로 다시 읽는다.
+const API_REFRESH_MS = 15_000;
+const refreshInterval = (source: ExecutionSource) => (source.mode === 'api' ? API_REFRESH_MS : false);
 
 export function useTodayExecutions() {
   const source = useExecutionSource();
-  return useQuery({ queryKey: todayKey, queryFn: () => source.listToday() });
+  return useQuery({ queryKey: todayKey, queryFn: () => source.listToday(), refetchInterval: refreshInterval(source) });
 }
 
-/** 명령 하나를 보내고 결과 문구를 토스트로 띄운다. 성공이든 실패든 오늘 목록을 다시 읽어 최신 상태를 보여준다. */
+/** 이 기기에 온 알림. API 모드에서는 읽는 순간 interaction이 전달됨으로 기록한다. */
+export function useAlerts() {
+  const source = useExecutionSource();
+  const device = useDeviceProfile();
+  return useQuery({ queryKey: alertsKey(device), queryFn: () => source.listAlerts(), refetchInterval: refreshInterval(source) });
+}
+
+/** 명령 하나를 보내고 결과 문구를 토스트로 띄운다. 성공이든 실패든 오늘 목록과 알림을 다시 읽어 최신 상태를 보여준다. */
 export function useCommandRunner() {
   const queryClient = useQueryClient();
+  const device = useDeviceProfile();
   return async <T,>(work: () => Promise<T>, done: (result: T) => string): Promise<T | undefined> => {
     try {
       const result = await work();
@@ -40,7 +57,7 @@ export function useCommandRunner() {
       notify(apiErrorDetails(error).message);
       return undefined;
     } finally {
-      await queryClient.invalidateQueries({ queryKey: todayKey });
+      await Promise.all([queryClient.invalidateQueries({ queryKey: todayKey }), queryClient.invalidateQueries({ queryKey: alertsKey(device) })]);
     }
   };
 }

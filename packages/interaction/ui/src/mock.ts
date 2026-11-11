@@ -1,7 +1,7 @@
 // DB·서버·차량 없이 도는 목업 저장소. 서버의 상태 전이 규칙을 흉내 내고, 판정 루프와 차량 앱의 응답은 바로 온 것으로 친다. 새로고침하면 샘플로 돌아간다.
 import { ApiError } from '@ruple/platform-client';
 import {
-  activeStatuses, isTerminal, type AllowedCommands, type Execution, type ExecutionStatus, type TimelineEntry,
+  activeStatuses, isOpenAlert, isTerminal, type AllowedCommands, type Execution, type ExecutionStatus, type TimelineEntry,
 } from './model';
 import { sampleExecutions } from './sample-data';
 import type { ExecutionSource } from './sources';
@@ -99,11 +99,19 @@ export function createMockExecutionSource(): MockExecutionSource {
           return dispatch(execution, { attempt: execution.attempt + 1, lastError: null });
       }
     },
+    async listAlerts() {
+      return (await this.listToday()).filter(isOpenAlert);
+    },
     vehicle: {
       async start(id) {
         const execution = find(id);
         if (execution.status !== 'requested' && execution.status !== 'accepted') throw conflict();
         return view(move(execution, 'in_progress', 'vehicle_report'));
+      },
+      async finish(id) {
+        const execution = find(id);
+        if (!activeStatuses.includes(execution.status)) throw conflict();
+        return view(move(execution, 'succeeded', 'vehicle_report'));
       },
     },
     async resolve(id) {

@@ -115,6 +115,19 @@ describe('executions on the mock source', () => {
     expect(rows()[0]).toHaveTextContent('길안내 중');
   });
 
+  it('ends navigation from the car as the vehicle app stand-in and never calls it an arrival', async () => {
+    const user = userEvent.setup();
+    renderPage('car');
+    await screen.findByRole('heading', { name: '회사로 길안내를 시작할까요?' });
+    await user.click(screen.getByRole('button', { name: '길안내 시작' }));
+    await screen.findByRole('heading', { name: '회사로 안내 중' });
+    await user.click(screen.getByRole('button', { name: '안내 종료' }));
+    expect(await screen.findByRole('heading', { name: '오늘 길안내' })).toBeInTheDocument();
+    await waitFor(() => expect(rows()[0]).toHaveTextContent('길안내 종료'));
+    expect(screen.queryByText(/도착/)).not.toBeInTheDocument();
+    expect(mockExecutions.snapshot().find((item) => item.id === commute.id)?.status).toBe('succeeded');
+  });
+
   it('returns to the car today list when the driver declines and shows the cancelled run', async () => {
     const user = userEvent.setup();
     renderPage('car');

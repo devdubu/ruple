@@ -1,6 +1,8 @@
 // API 응답을 화면 모양으로 확인한다. 모양이 다르면 던지고, 클라이언트가 invalid-response로 바꾼다.
 // 🚧 automation-ui에 같은 도우미가 있다. 공통으로 올릴지 진민과 상의.
-import type { Execution, ExecutionAction, ExecutionPage, ExecutionStatus, ExecutionTarget, TimelineEntry } from './model';
+import type {
+  Execution, ExecutionAction, ExecutionPage, ExecutionStatus, ExecutionTarget, Presentation, TimelineEntry, VehicleAction, VehicleActionStatus,
+} from './model';
 
 type Rec = Record<string, unknown>;
 export function rec(value: unknown, what: string): Rec {
@@ -76,3 +78,26 @@ export function decodePastPage(value: unknown): ExecutionPage {
   const v = rec(value, 'past page');
   return { items: arr(v.items, 'items', decodeExecution), nextCursor: nullableStr(v.nextCursor, 'nextCursor') };
 }
+
+// interaction-api 응답(contracts/drafts/interaction-dispatch). 화면이 쓰는 필드만 읽고 나머지는 지나친다.
+const actionStatuses: readonly VehicleActionStatus[] = ['received', 'sent', 'accepted', 'in_progress', 'succeeded', 'failed', 'cancelled', 'unconfirmed'];
+
+export function decodeVehicleAction(value: unknown): VehicleAction {
+  const v = rec(value, 'vehicle action');
+  const target = decodeTarget(v.target);
+  if (!('poiId' in target)) throw new TypeError('vehicle action target must be a place');
+  return {
+    id: str(v.id, 'id'), executionRef: str(v.executionRef, 'executionRef'), status: oneOf(v.status, 'status', actionStatuses),
+    routineName: str(v.routineName, 'routineName'), dueAt: str(v.dueAt, 'dueAt'), expiresAt: str(v.expiresAt, 'expiresAt'), target,
+  };
+}
+export const decodeVehicleActionList = (value: unknown): VehicleAction[] => arr(rec(value, 'vehicle action list').items, 'items', decodeVehicleAction);
+
+export function decodePresentation(value: unknown): Presentation {
+  const v = rec(value, 'presentation');
+  return {
+    id: str(v.id, 'id'), executionRef: str(v.executionRef, 'executionRef'), message: nullableStr(v.message, 'message'),
+    routineName: nullableStr(v.routineName, 'routineName'), dueAt: str(v.dueAt, 'dueAt'), status: oneOf(v.status, 'status', ['pending', 'delivered'] as const),
+  };
+}
+export const decodePresentationList = (value: unknown): Presentation[] => arr(rec(value, 'presentation list').items, 'items', decodePresentation);
