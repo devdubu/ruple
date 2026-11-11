@@ -98,15 +98,16 @@ function ChevronIcon({ className }: { className?: string }) {
 }
 
 // 서버가 허용한 명령만 버튼으로. 서버는 요청 때 다시 검사한다.
-function CommandButtons({ execution, commands, size = 'sm' }: { execution: Execution; commands: ExecutionCommands; size?: 'sm' | 'lg' }) {
+// 왼쪽에 "다음에"와 "지금 길안내"(알림 건은 "지금 알림")를 알림 카드와 같은 계열로, 취소는 오른쪽 끝에 글자로 둔다.
+// 차량에 이미 요청한 건의 취소는 요청만 접수되지만 버튼 말은 "취소"로 두고 결과 안내로 구분한다.
+function CommandButtons({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
   const { allowed } = execution;
-  const ghost = size === 'sm' ? '-my-2 min-h-0 px-2 py-1 text-xs font-medium text-muted-foreground' : '';
-  const variant = size === 'sm' ? 'ghost' : 'secondary';
-  return <div className={`flex flex-wrap ${size === 'sm' ? 'gap-1' : 'gap-4'}`}>
-    {allowed.confirmNow && <Button variant={variant} size={size} className={ghost} onClick={() => commands.confirmNow(execution)}>지금 보내기</Button>}
-    {allowed.snooze && <Button variant={variant} size={size} className={ghost} onClick={() => commands.snooze(execution)}>미루기</Button>}
-    {allowed.retry && <Button variant={variant} size={size} className={ghost} onClick={() => commands.retry(execution)}>다시 시도</Button>}
-    {allowed.cancel && <Button variant={variant} size={size} className={ghost} onClick={() => commands.cancel(execution)}>{isActive(execution) ? '취소 요청' : '취소'}</Button>}
+  const nowLabel = execution.action.type === 'notify' ? '지금 알림' : '지금 길안내';
+  return <div className="flex flex-wrap items-center gap-2">
+    {allowed.snooze && <Button variant="secondary" size="sm" onClick={() => commands.snooze(execution)}>다음에</Button>}
+    {allowed.confirmNow && <Button variant="primary" size="sm" onClick={() => commands.confirmNow(execution)}>{nowLabel}</Button>}
+    {allowed.retry && <Button variant="primary" size="sm" onClick={() => commands.retry(execution)}>다시 시도</Button>}
+    {allowed.cancel && <Button variant="ghost" size="sm" className="ml-auto px-2 font-medium text-muted-foreground" onClick={() => commands.cancel(execution)}>취소</Button>}
   </div>;
 }
 

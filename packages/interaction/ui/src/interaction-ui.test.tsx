@@ -71,23 +71,23 @@ describe('executions on the mock source', () => {
     renderPage();
     await screen.findAllByTestId('execution-row');
     const planned = within(rows()[1]);
-    expect(planned.getByRole('button', { name: '지금 보내기' })).toBeInTheDocument();
+    expect(planned.getByRole('button', { name: '지금 길안내' })).toBeInTheDocument();
     expect(planned.getByRole('button', { name: '취소' })).toBeInTheDocument();
-    expect(within(rows()[0]).queryByRole('button', { name: '미루기' })).not.toBeInTheDocument();
-    expect(within(rows()[0]).getByRole('button', { name: '취소 요청' })).toBeInTheDocument();
-    await user.click(planned.getByRole('button', { name: '미루기' }));
+    expect(within(rows()[0]).queryByRole('button', { name: '다음에' })).not.toBeInTheDocument();
+    expect(within(rows()[0]).getByRole('button', { name: '취소' })).toBeInTheDocument();
+    await user.click(planned.getByRole('button', { name: '다음에' }));
     expect(await screen.findByText(/에 다시 알려드려요\./)).toBeInTheDocument();
     await waitFor(() => expect(rows()[1]).toHaveAttribute('data-status', 'snoozed'));
     expect(rows()[1]).toHaveTextContent('미룸');
-    expect(within(rows()[1]).getByRole('button', { name: '지금 보내기' })).toBeInTheDocument();
-    expect(within(rows()[1]).queryByRole('button', { name: '미루기' })).not.toBeInTheDocument();
+    expect(within(rows()[1]).getByRole('button', { name: '지금 길안내' })).toBeInTheDocument();
+    expect(within(rows()[1]).queryByRole('button', { name: '다음에' })).not.toBeInTheDocument();
   });
 
   it('treats a cancel of a run the vehicle already has as a request, not a result', async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findAllByTestId('execution-row');
-    await user.click(within(rows()[0]).getByRole('button', { name: '취소 요청' }));
+    await user.click(within(rows()[0]).getByRole('button', { name: '취소' }));
     expect(await screen.findByText('취소 요청을 보냈어요. 차량이 확인하면 취소돼요.')).toBeInTheDocument();
     await waitFor(() => expect(rows()[0]).toHaveAttribute('data-status', 'cancelled'));
     expect(within(rows()[0]).queryByRole('button')).not.toBeInTheDocument();
