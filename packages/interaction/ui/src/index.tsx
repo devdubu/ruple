@@ -63,6 +63,7 @@ function useExecutionCommands(): ExecutionCommands {
 const rowClass = 'grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-2';
 const labelClass = 'text-sm text-muted-foreground';
 
+// 카드 윗줄(시각 | 이름 | 상태)과 같은 열에 맞춘다. 단계 시각은 왼쪽 시각 칸에, 점은 이름이 시작하는 자리에, 단계 이름은 그 옆에.
 export function ExecutionTimeline({ execution }: { execution: Execution }) {
   const reached = stepOrder.indexOf(execution.status);
   const at = reportedAt(execution);
@@ -73,17 +74,15 @@ export function ExecutionTimeline({ execution }: { execution: Execution }) {
       const last = index === executionSteps.length - 1;
       const time = at[step.status];
       return <li key={step.status} aria-current={current ? 'step' : undefined}
-        className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3">
+        className="grid grid-cols-[3rem_1.25rem_minmax(0,1fr)] gap-x-4">
+        <span className="text-sm leading-6 text-muted-foreground tabular-nums">{time ? formatTime(time) : ''}</span>
         {/* 선은 점 아래 끝에서 다음 점 위 끝까지 이어진다. 다음 점의 위 여백(mt-1.5)만큼 아래로 더 뻗는다. */}
         <div className="relative flex flex-col items-center">
           <span aria-hidden="true" className={`relative z-10 mt-1.5 size-3 rounded-full ${done ? 'bg-foreground' : 'border-2 border-border bg-card'}`} />
           {!last && <span aria-hidden="true" className={`absolute top-[1.125rem] -bottom-1.5 w-0.5 ${index < reached ? 'bg-foreground' : 'bg-border'}`} />}
         </div>
         <div className={`grid gap-1 ${last ? '' : 'pb-5'} ${done ? '' : 'text-muted-foreground'}`}>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className={current ? 'font-semibold' : 'font-medium'}>{step.label}</span>
-            {time && <span className="text-sm text-muted-foreground tabular-nums">{formatTime(time)}</span>}
-          </div>
+          <span className={current ? 'font-semibold' : 'font-medium'}>{step.label}</span>
           {current && <p className="text-sm text-muted-foreground">{step.description}</p>}
         </div>
       </li>;
@@ -115,11 +114,11 @@ function CommandButtons({ execution, commands }: { execution: Execution; command
 function TodayCard({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
   return <li data-testid="execution-row" data-status={execution.status}><Card className="grid gap-4 border-0 p-6">
     <div className="flex items-baseline gap-4">
-      <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
+      <span className="w-12 shrink-0 text-sm text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
       <span className="min-w-0 flex-1 truncate font-medium">{execution.routineName}</span>
       <span className="shrink-0 text-sm text-muted-foreground">{statusText(execution)}</span>
     </div>
-    {isActive(execution) && <div className="pl-[calc(3rem+1rem)]"><ExecutionTimeline execution={execution} /></div>}
+    {isActive(execution) && <ExecutionTimeline execution={execution} />}
     {execution.status === 'snoozed' && execution.snoozedUntil && <p className="text-sm text-muted-foreground">{formatDateTime(execution.snoozedUntil)}에 다시 알려요.</p>}
     <CommandButtons execution={execution} commands={commands} />
   </Card></li>;
