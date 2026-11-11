@@ -75,10 +75,12 @@ describe('ExecutionService.applyReport', () => {
     expect(store.snapshot().outbox.filter((o) => o.eventType === 'RoutineReaction')).toHaveLength(0);
   });
 
-  it('finishes a reminder run when the screen reports delivery, and fails it when undelivered', async () => {
+  it('keeps a reminder run open as accepted when the screen reports delivery, with snooze still allowed, and fails it when undelivered', async () => {
     const id = await requested({ type: 'notify', message: '세차한 지 3개월이 지났어요' });
-    expect(view(await service.applyReport(actor, id, { reportRef: 'delivery-1', kind: 'delivery_receipt', status: 'delivered' })).status).toBe('succeeded');
+    const delivered = view(await service.applyReport(actor, id, { reportRef: 'delivery-1', kind: 'delivery_receipt', status: 'delivered' }));
+    expect(delivered).toMatchObject({ status: 'accepted', allowed: { snooze: true, cancel: true, confirmNow: false } });
     expect(await failure(service.applyReport(actor, id, { reportRef: 'report-x', kind: 'vehicle_report', status: 'accepted' }))).toBe('state_conflict');
+    expect(view(await service.snooze(actor, id, { commandRef: 'later-1' })).status).toBe('snoozed');
     store = new MemoryRoutineStore(); service = new ExecutionService(store, clock); nowIso = '2026-11-03T09:00:00.000Z';
     const other = await requested({ type: 'notify' });
     expect(view(await service.applyReport(actor, other, { reportRef: 'delivery-2', kind: 'delivery_receipt', status: 'undelivered', detail: 'no device' }))).toMatchObject({ status: 'failed', lastError: 'no device' });

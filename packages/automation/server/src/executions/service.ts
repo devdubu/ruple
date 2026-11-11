@@ -251,7 +251,7 @@ export class ExecutionService {
         snoozedUntil: execution.snoozedUntil?.toISOString() ?? null, snoozeCount: execution.snoozeCount,
         expiresAt: execution.expiresAt?.toISOString() ?? null, cancelReason: execution.cancelReason, lastError: execution.lastError,
         statusChangedAt: execution.statusChangedAt.toISOString(),
-        allowed: allowedUserCommands(execution, now, policy),
+        allowed: allowedUserCommands(execution, now, policy, version.action.type),
         timeline: withTimeline
           ? events.filter((e) => e.executionId === execution.id).map((e) => ({ status: e.toStatus, at: e.at.toISOString(), source: e.source }))
           : null,

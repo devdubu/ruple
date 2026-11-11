@@ -110,11 +110,15 @@ export function canDispatchGuidance(sameVehicleStatuses: readonly ExecutionStatu
 }
 
 /** 시계만 보고 시스템이 해야 할 전이. 없으면 null. 판정 루프가 매 분 실행 건마다 부릅니다. */
-export function pendingTimeout(execution: ExecutionState, now: Date): ExecutionCommand | null {
+export function pendingTimeout(execution: ExecutionState, now: Date, actionType: ActionType = 'navigate'): ExecutionCommand | null {
   const t = now.getTime();
   switch (execution.status) {
     case 'snoozed':
       return execution.snoozedUntil && execution.snoozedUntil.getTime() <= t ? { type: 'wake' } : null;
+    case 'accepted':
+      // 알림 건의 accepted는 "화면에 전달됨"이고, 사용자가 손대지 않으면 만료 시각에 지남으로 끝납니다. 길안내 건의 accepted는 차량 보고를 기다립니다.
+      if (actionType !== 'notify') return null;
+      return execution.expiresAt && execution.expiresAt.getTime() <= t ? { type: 'expire' } : null;
     case 'planned':
     case 'due':
     case 'requested':
@@ -171,17 +175,18 @@ export function transition(current: ExecutionState, command: ExecutionCommand, c
     }
 
     case 'delivery_receipt': {
-      // 알림형 동작은 화면에 전달된 것이 성공입니다. 방문·정비 완료가 아닙니다.
+      // 알림형 동작은 화면에 전달되면 accepted(전달됨)로 열어 둡니다. 사용자가 "다음에"로 연기하거나, 손대지 않으면 만료 시각에 지남으로 끝납니다.
+      // 방문·정비 완료는 트랙 A의 기준점 갱신으로 알게 됩니다. 전달됨은 봤다는 뜻이 아닙니다.
       if (ctx.actionType !== 'notify' || s !== 'requested') return fail('conflict');
       const meta = { reportRef: command.reportRef, payload: command.detail ? { detail: command.detail } : undefined };
       return command.status === 'delivered'
-        ? move('succeeded', 'delivery_receipt', {}, meta)
+        ? move('accepted', 'delivery_receipt', {}, meta)
         : move('failed', 'delivery_receipt', { lastError: command.detail ?? 'undelivered' }, meta);
     }
 
     case 'snooze': {
-      // requested 이후의 연기는 먼저 차량 작업을 취소해야 하므로 여기서는 받지 않습니다.
-      if (s !== 'planned' && s !== 'due') return fail('conflict');
+      // 길안내 건은 requested 이후의 연기를 받지 않습니다(먼저 차량 작업을 취소해야 합니다). 알림 건은 차량 작업이 없으므로 전달 뒤에도 연기할 수 있습니다.
+      if (!canSnoozeFrom(s, ctx.actionType)) return fail('conflict');
       if (current.snoozeCount >= ctx.policy.maxSnoozes) return fail('snooze_limit');
       return move('snoozed', 'user', {
         snoozedUntil: new Date(ctx.now.getTime() + ctx.policy.snoozeS * 1000),
@@ -211,7 +216,7 @@ export function transition(current: ExecutionState, command: ExecutionCommand, c
       return move('due', 'user', { attempt: current.attempt + 1, lastError: null, vehicleActionRef: null, presentationRef: null, expiresAt: new Date(ctx.now.getTime() + EXPIRY_MS) }, { commandRef: command.commandRef });
 
     case 'expire':
-      if (s !== 'planned' && s !== 'due' && s !== 'requested') return fail('conflict');
+      if (s !== 'planned' && s !== 'due' && s !== 'requested' && !(s === 'accepted' && ctx.actionType === 'notify')) return fail('conflict');
       if (!current.expiresAt || current.expiresAt.getTime() > ctx.now.getTime()) return fail('not_yet');
       return move('expired', 'system');
 
@@ -233,7 +238,7 @@ function event(
 }
 
 export interface AllowedUserCommands {
-  /** "다음에". 예정 단계에서만, 최대 횟수 안에서 */
+  /** "다음에". 길안내 건은 예정 단계에서만, 알림 건은 전달 뒤에도. 최대 횟수 안에서 */
   snooze: boolean;
   /** 취소. 차량에 요청한 뒤라면 취소 요청을 보내고 확인을 기다립니다 */
   cancel: boolean;
@@ -243,11 +248,17 @@ export interface AllowedUserCommands {
   confirmNow: boolean;
 }
 
+/** "다음에"를 받는 상태. 길안내 건은 예정 단계까지, 알림 건은 화면에 보낸 뒤(requested)와 전달된 뒤(accepted)에도. */
+export function canSnoozeFrom(status: ExecutionStatus, actionType: ActionType): boolean {
+  if (status === 'planned' || status === 'due') return true;
+  return actionType === 'notify' && (status === 'requested' || status === 'accepted');
+}
+
 /** 화면이 어떤 버튼을 보여줄지. transition과 같은 규칙이며, 버튼을 숨겨도 서버는 다시 검사합니다. */
-export function allowedUserCommands(execution: ExecutionState, now: Date, policy: NotificationPolicy): AllowedUserCommands {
+export function allowedUserCommands(execution: ExecutionState, now: Date, policy: NotificationPolicy, actionType: ActionType = 'navigate'): AllowedUserCommands {
   const s = execution.status;
   return {
-    snooze: (s === 'planned' || s === 'due') && execution.snoozeCount < policy.maxSnoozes,
+    snooze: canSnoozeFrom(s, actionType) && execution.snoozeCount < policy.maxSnoozes,
     cancel: !['succeeded', 'cancelled', 'expired'].includes(s),
     retry: RETRYABLE_STATUSES.includes(s) && execution.dueAt.getTime() + RETRY_WINDOW_MS > now.getTime(),
     confirmNow: s === 'planned' || s === 'snoozed',

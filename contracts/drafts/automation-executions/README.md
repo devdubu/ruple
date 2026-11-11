@@ -50,7 +50,7 @@ M4는 차량 작업 요청(`VehicleActionRequest`)과 표시 요청(`Presentatio
 | | `succeeded` | in_progress → succeeded(길안내 종료. 도착이 아님) |
 | | `failed` | requested·accepted·in_progress → failed, `detail`을 `lastError`로 |
 | | `cancelled` | requested·accepted·in_progress → cancelled(차량이 취소를 확인) |
-| `delivery_receipt` | `delivered` | 알림 건 requested → succeeded(화면에 전달됨) |
+| `delivery_receipt` | `delivered` | 알림 건 requested → accepted(화면에 전달됨). 끝이 아니라 열린 상태이며, 사용자가 "다음에"로 연기하거나 손대지 않으면 만료 시각에 expired |
 | | `undelivered` | 알림 건 requested → failed |
 
 - 길안내 건은 차량 보고로만, 알림 건은 전달 결과로만 움직입니다. 바꿔 보내면 409.
