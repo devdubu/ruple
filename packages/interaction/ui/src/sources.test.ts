@@ -31,7 +31,8 @@ describeWithContract('execution contract examples', () => {
   it('decodes every valid response example of the draft contract', () => {
     let decoded = 0;
     for (const { value } of examples.valid) {
-      if ('commandRef' in value) continue;
+      // 명령·보고 요청 본문은 화면이 해독하는 응답이 아니다.
+      if ('commandRef' in value || 'reportRef' in value) continue;
       if ('nextCursor' in value) decodePastPage(value);
       else if ('items' in value) decodeTodayList(value);
       else decodeExecution(value);
