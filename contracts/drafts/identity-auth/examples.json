@@ -1,0 +1,670 @@
+{
+  "valid": [
+    {
+      "name": "create-account-request",
+      "value": {
+        "inviteCode": "EXAMP-LE2CD-EFGHJ-KMNPQ-RSTUV-W",
+        "email": "Tester@Example.com",
+        "password": "example-password-12",
+        "displayName": "시험 사용자"
+      }
+    },
+    {
+      "name": "login-request",
+      "value": {
+        "email": "tester@example.com",
+        "password": "example-password-12"
+      }
+    },
+    {
+      "name": "phone-session",
+      "value": {
+        "accessToken": "example-header.example-payload.example-signature",
+        "tokenType": "Bearer",
+        "expiresIn": 900,
+        "userId": "user-example-1",
+        "deviceId": "device-phone-1",
+        "displayName": "시험 사용자"
+      }
+    },
+    {
+      "name": "phone-cookie-body",
+      "value": {}
+    },
+    {
+      "name": "car-refresh-token-body",
+      "value": {
+        "refreshToken": "exampleRefreshTokenCar000000000000000000004"
+      }
+    },
+    {
+      "name": "car-session",
+      "value": {
+        "accessToken": "example-header.example-payload.example-signature",
+        "tokenType": "Bearer",
+        "expiresIn": 900,
+        "refreshToken": "exampleRefreshTokenCar000000000000000000008",
+        "userId": "user-example-1",
+        "deviceId": "device-car-1",
+        "vehicleId": "vehicle-example-1",
+        "displayName": "시험 사용자",
+        "accountHint": "t***@example.com"
+      }
+    },
+    {
+      "name": "session-ended",
+      "value": {
+        "result": "ended"
+      }
+    },
+    {
+      "name": "change-password-request",
+      "value": {
+        "currentPassword": "example-password-12",
+        "newPassword": "example-password-34"
+      }
+    },
+    {
+      "name": "password-reset-request",
+      "value": {
+        "email": "tester@example.com",
+        "resetCode": "RESETCDE2345678ABCDEFGHJKM",
+        "newPassword": "example-password-56"
+      }
+    },
+    {
+      "name": "password-reset-result",
+      "value": {
+        "result": "password_reset"
+      }
+    },
+    {
+      "name": "me-phone",
+      "value": {
+        "userId": "user-example-1",
+        "displayName": "시험 사용자",
+        "accountHint": "t***@example.com",
+        "device": {
+          "deviceId": "device-phone-1",
+          "kind": "phone",
+          "connectedAt": "2026-11-03T05:00:00Z",
+          "lastUsedAt": "2026-11-03T05:10:00Z",
+          "current": true
+        }
+      }
+    },
+    {
+      "name": "me-car",
+      "value": {
+        "userId": "user-example-1",
+        "displayName": "시험 사용자",
+        "accountHint": "t***@example.com",
+        "device": {
+          "deviceId": "device-car-1",
+          "kind": "car",
+          "vehicleId": "vehicle-example-1",
+          "vehicleName": "시험 차량",
+          "connectedAt": "2026-11-03T05:20:00Z",
+          "lastUsedAt": "2026-11-03T05:20:00Z",
+          "current": true
+        }
+      }
+    },
+    {
+      "name": "device-list",
+      "value": {
+        "devices": [
+          {
+            "deviceId": "device-phone-1",
+            "kind": "phone",
+            "connectedAt": "2026-11-03T05:00:00Z",
+            "lastUsedAt": "2026-11-03T05:10:00Z",
+            "current": true
+          },
+          {
+            "deviceId": "device-car-1",
+            "kind": "car",
+            "vehicleId": "vehicle-example-1",
+            "vehicleName": "시험 차량",
+            "connectedAt": "2026-11-03T05:20:00Z",
+            "lastUsedAt": "2026-11-03T05:20:00Z",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "device-revoked",
+      "value": {
+        "result": "revoked"
+      }
+    },
+    {
+      "name": "create-pairing-ed25519",
+      "value": {
+        "vehicleName": "시험 차량",
+        "installKey": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "exampleInstallKeyX0000000000000000000000004"
+        }
+      }
+    },
+    {
+      "name": "create-pairing-p256",
+      "value": {
+        "vehicleName": "시험 차량",
+        "installKey": {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "exampleInstallKeyX0000000000000000000000004",
+          "y": "exampleInstallKeyY0000000000000000000000004"
+        }
+      }
+    },
+    {
+      "name": "create-pairing-before-host",
+      "value": {
+        "vehicleName": "시험 차량"
+      }
+    },
+    {
+      "name": "pairing-created",
+      "value": {
+        "pairingId": "pairing-example-1",
+        "pollSecret": "examplePollSecret00000000000000000000000004",
+        "userCode": "WDJBMJHT",
+        "verificationUri": "https://ruple.example.com/#/pair",
+        "verificationUriComplete": "https://ruple.example.com/#/pair/WDJBMJHT",
+        "expiresIn": 600,
+        "interval": 5
+      }
+    },
+    {
+      "name": "lookup-request",
+      "value": {
+        "userCode": "wdjb-mjht"
+      }
+    },
+    {
+      "name": "lookup-pending",
+      "value": {
+        "vehicleName": "시험 차량",
+        "requestedAt": "2026-11-03T05:18:00Z",
+        "ageSeconds": 42,
+        "state": "pending",
+        "decidedByCaller": false
+      }
+    },
+    {
+      "name": "lookup-confirm-required-by-caller",
+      "value": {
+        "vehicleName": "시험 차량",
+        "requestedAt": "2026-11-03T05:18:00+00:00",
+        "ageSeconds": 75,
+        "state": "confirm_required",
+        "decidedByCaller": true
+      }
+    },
+    {
+      "name": "lookup-failed-wrong-number",
+      "value": {
+        "vehicleName": "시험 차량",
+        "requestedAt": "2026-11-03T05:18:00Z",
+        "ageSeconds": 130,
+        "state": "failed",
+        "decidedByCaller": true,
+        "failureReason": "wrong_number"
+      }
+    },
+    {
+      "name": "lookup-expired",
+      "value": {
+        "vehicleName": "시험 차량",
+        "requestedAt": "2026-11-03T05:18:00Z",
+        "ageSeconds": 605,
+        "state": "expired",
+        "decidedByCaller": false
+      }
+    },
+    {
+      "name": "decision-approve-request",
+      "value": {
+        "userCode": "WDJBMJHT",
+        "decision": "approve",
+        "password": "example-password-12"
+      }
+    },
+    {
+      "name": "decision-deny-request",
+      "value": {
+        "userCode": "WDJBMJHT",
+        "decision": "deny"
+      }
+    },
+    {
+      "name": "decision-withdraw-request",
+      "value": {
+        "userCode": "WDJBMJHT",
+        "decision": "withdraw"
+      }
+    },
+    {
+      "name": "decision-approved",
+      "value": {
+        "result": "approved",
+        "matchNumber": 47,
+        "confirmExpiresIn": 120
+      }
+    },
+    {
+      "name": "decision-denied",
+      "value": {
+        "result": "denied"
+      }
+    },
+    {
+      "name": "decision-withdrawn",
+      "value": {
+        "result": "withdrawn"
+      }
+    },
+    {
+      "name": "decision-not-pending",
+      "value": {
+        "result": "not_pending",
+        "state": "confirm_required",
+        "decidedByCaller": false
+      }
+    },
+    {
+      "name": "poll-secret-body",
+      "value": {
+        "pollSecret": "examplePollSecret00000000000000000000000004"
+      }
+    },
+    {
+      "name": "status-pending",
+      "value": {
+        "state": "pending"
+      }
+    },
+    {
+      "name": "status-slow-down",
+      "value": {
+        "state": "slow_down",
+        "interval": 10
+      }
+    },
+    {
+      "name": "status-confirm-required",
+      "value": {
+        "state": "confirm_required",
+        "candidates": [13, 21, 38, 47, 52, 66, 74, 85, 91],
+        "nonce": "exampleNonce0000000000000000000000000000004",
+        "confirmExpiresIn": 104
+      }
+    },
+    {
+      "name": "status-failed",
+      "value": {
+        "state": "failed"
+      }
+    },
+    {
+      "name": "confirm-request-signed",
+      "value": {
+        "pollSecret": "examplePollSecret00000000000000000000000004",
+        "matchNumber": 47,
+        "signature": "exampleSignature000000000000000000000000000000000000000000000000000000000000000000000A"
+      }
+    },
+    {
+      "name": "confirm-request-before-host",
+      "value": {
+        "pollSecret": "examplePollSecret00000000000000000000000004",
+        "matchNumber": 47
+      }
+    },
+    {
+      "name": "cancel-result",
+      "value": {
+        "state": "cancelled"
+      }
+    },
+    {
+      "name": "access-token-header",
+      "value": {
+        "alg": "EdDSA",
+        "typ": "at+jwt",
+        "kid": "identity-2026-11"
+      }
+    },
+    {
+      "name": "phone-access-claims",
+      "value": {
+        "iss": "https://ruple.example.com/services/identity",
+        "aud": "ruple-api",
+        "sub": "user-example-1",
+        "did": "device-phone-1",
+        "kind": "phone",
+        "iat": 1793682000,
+        "exp": 1793682900,
+        "jti": "token-example-1"
+      }
+    },
+    {
+      "name": "car-access-claims",
+      "value": {
+        "iss": "https://ruple.example.com/services/identity",
+        "aud": "ruple-api",
+        "sub": "user-example-1",
+        "did": "device-car-1",
+        "vid": "vehicle-example-1",
+        "kind": "car",
+        "iat": 1793683200,
+        "exp": 1793684100,
+        "jti": "token-example-2"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "login-extra-field",
+      "value": {
+        "email": "tester@example.com",
+        "password": "example-password-12",
+        "rememberMe": true
+      }
+    },
+    {
+      "name": "create-account-short-password",
+      "value": {
+        "inviteCode": "EXAMPLE2CDEFGHJKMNPQRSTUVW",
+        "email": "tester@example.com",
+        "password": "short-pass1",
+        "displayName": "시험 사용자"
+      }
+    },
+    {
+      "name": "create-account-bidi-display-name",
+      "value": {
+        "inviteCode": "EXAMPLE2CDEFGHJKMNPQRSTUVW",
+        "email": "tester@example.com",
+        "password": "example-password-12",
+        "displayName": "‮시험"
+      }
+    },
+    {
+      "name": "create-account-invisible-display-name",
+      "value": {
+        "inviteCode": "EXAMPLE2CDEFGHJKMNPQRSTUVW",
+        "email": "tester@example.com",
+        "password": "example-password-12",
+        "displayName": "ㅤ"
+      }
+    },
+    {
+      "name": "invite-code-too-short",
+      "value": {
+        "inviteCode": "EXAMPLE2CDEFGHJKMNPQRSTUV",
+        "email": "tester@example.com",
+        "password": "example-password-12",
+        "displayName": "시험 사용자"
+      }
+    },
+    {
+      "name": "user-code-confusable-letter",
+      "value": {
+        "userCode": "WDJO-MJHT"
+      }
+    },
+    {
+      "name": "decision-approve-without-password",
+      "value": {
+        "userCode": "WDJBMJHT",
+        "decision": "approve"
+      }
+    },
+    {
+      "name": "decision-deny-with-password",
+      "value": {
+        "userCode": "WDJBMJHT",
+        "decision": "deny",
+        "password": "example-password-12"
+      }
+    },
+    {
+      "name": "decision-withdraw-with-password",
+      "value": {
+        "userCode": "WDJBMJHT",
+        "decision": "withdraw",
+        "password": "example-password-12"
+      }
+    },
+    {
+      "name": "decision-not-pending-with-match-number",
+      "value": {
+        "result": "not_pending",
+        "state": "confirm_required",
+        "decidedByCaller": true,
+        "matchNumber": 47
+      }
+    },
+    {
+      "name": "lookup-with-match-number",
+      "value": {
+        "vehicleName": "시험 차량",
+        "requestedAt": "2026-11-03T05:18:00Z",
+        "ageSeconds": 75,
+        "state": "confirm_required",
+        "decidedByCaller": true,
+        "matchNumber": 47
+      }
+    },
+    {
+      "name": "lookup-without-decided-by-caller",
+      "value": {
+        "vehicleName": "시험 차량",
+        "requestedAt": "2026-11-03T05:18:00Z",
+        "ageSeconds": 42,
+        "state": "pending"
+      }
+    },
+    {
+      "name": "lookup-bidi-vehicle-name",
+      "value": {
+        "vehicleName": "‮시험 차량",
+        "requestedAt": "2026-11-03T05:18:00Z",
+        "ageSeconds": 42,
+        "state": "pending",
+        "decidedByCaller": false
+      }
+    },
+    {
+      "name": "lookup-line-separator-vehicle-name",
+      "value": {
+        "vehicleName": "시험 차량 확인된 차량",
+        "requestedAt": "2026-11-03T05:18:00Z",
+        "ageSeconds": 42,
+        "state": "pending",
+        "decidedByCaller": false
+      }
+    },
+    {
+      "name": "lookup-local-time-offset",
+      "value": {
+        "vehicleName": "시험 차량",
+        "requestedAt": "2026-11-03T14:18:00+09:00",
+        "ageSeconds": 42,
+        "state": "pending",
+        "decidedByCaller": false
+      }
+    },
+    {
+      "name": "create-pairing-long-vehicle-name",
+      "value": {
+        "vehicleName": "가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자"
+      }
+    },
+    {
+      "name": "install-key-private-component",
+      "value": {
+        "vehicleName": "시험 차량",
+        "installKey": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "exampleInstallKeyX0000000000000000000000004",
+          "d": "exampleInstallKeyY0000000000000000000000004"
+        }
+      }
+    },
+    {
+      "name": "pairing-created-non-https-uri",
+      "value": {
+        "pairingId": "pairing-example-1",
+        "pollSecret": "examplePollSecret00000000000000000000000004",
+        "userCode": "WDJBMJHT",
+        "verificationUri": "javascript:alert(1)",
+        "verificationUriComplete": "https://ruple.example.com/#/pair/WDJBMJHT",
+        "expiresIn": 600,
+        "interval": 5
+      }
+    },
+    {
+      "name": "candidates-eight",
+      "value": {
+        "state": "confirm_required",
+        "candidates": [13, 21, 38, 47, 52, 66, 74, 85],
+        "nonce": "exampleNonce0000000000000000000000000000004",
+        "confirmExpiresIn": 104
+      }
+    },
+    {
+      "name": "candidates-duplicate",
+      "value": {
+        "state": "confirm_required",
+        "candidates": [13, 21, 38, 47, 47, 66, 74, 85, 91],
+        "nonce": "exampleNonce0000000000000000000000000000004",
+        "confirmExpiresIn": 104
+      }
+    },
+    {
+      "name": "slow-down-without-interval",
+      "value": {
+        "state": "slow_down"
+      }
+    },
+    {
+      "name": "confirm-single-digit-number",
+      "value": {
+        "pollSecret": "examplePollSecret00000000000000000000000004",
+        "matchNumber": 7
+      }
+    },
+    {
+      "name": "confirm-short-signature",
+      "value": {
+        "pollSecret": "examplePollSecret00000000000000000000000004",
+        "matchNumber": 47,
+        "signature": "exampleSignature"
+      }
+    },
+    {
+      "name": "poll-secret-non-canonical",
+      "value": {
+        "pollSecret": "examplePollSecret00000000000000000000000001"
+      }
+    },
+    {
+      "name": "refresh-token-short",
+      "value": {
+        "refreshToken": "exampleRefreshToken"
+      }
+    },
+    {
+      "name": "phone-session-with-refresh-token",
+      "value": {
+        "accessToken": "example-header.example-payload.example-signature",
+        "tokenType": "Bearer",
+        "expiresIn": 900,
+        "refreshToken": "exampleRefreshTokenCar000000000000000000008",
+        "userId": "user-example-1",
+        "deviceId": "device-phone-1",
+        "displayName": "시험 사용자"
+      }
+    },
+    {
+      "name": "car-session-without-account-hint",
+      "value": {
+        "accessToken": "example-header.example-payload.example-signature",
+        "tokenType": "Bearer",
+        "expiresIn": 900,
+        "refreshToken": "exampleRefreshTokenCar000000000000000000008",
+        "userId": "user-example-1",
+        "deviceId": "device-car-1",
+        "vehicleId": "vehicle-example-1",
+        "displayName": "시험 사용자"
+      }
+    },
+    {
+      "name": "device-phone-with-vehicle",
+      "value": {
+        "devices": [
+          {
+            "deviceId": "device-phone-1",
+            "kind": "phone",
+            "vehicleId": "vehicle-example-1",
+            "connectedAt": "2026-11-03T05:00:00Z",
+            "lastUsedAt": "2026-11-03T05:10:00Z",
+            "current": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "header-alg-none",
+      "value": {
+        "alg": "none",
+        "typ": "at+jwt",
+        "kid": "identity-2026-11"
+      }
+    },
+    {
+      "name": "issued-header-with-jku",
+      "value": {
+        "alg": "EdDSA",
+        "typ": "at+jwt",
+        "kid": "identity-2026-11",
+        "jku": "https://attacker.example/keys"
+      }
+    },
+    {
+      "name": "phone-claims-with-vehicle",
+      "value": {
+        "iss": "https://ruple.example.com/services/identity",
+        "aud": "ruple-api",
+        "sub": "user-example-1",
+        "did": "device-phone-1",
+        "vid": "vehicle-example-1",
+        "kind": "phone",
+        "iat": 1793682000,
+        "exp": 1793682900,
+        "jti": "token-example-1"
+      }
+    },
+    {
+      "name": "car-claims-without-vehicle",
+      "value": {
+        "iss": "https://ruple.example.com/services/identity",
+        "aud": "ruple-api",
+        "sub": "user-example-1",
+        "did": "device-car-1",
+        "kind": "car",
+        "iat": 1793683200,
+        "exp": 1793684100,
+        "jti": "token-example-2"
+      }
+    }
+  ]
+}

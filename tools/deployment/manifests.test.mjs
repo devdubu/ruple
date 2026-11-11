@@ -100,6 +100,13 @@ test('the web proxy targets only the deployed services on their service ports', 
   assert.deepEqual(upstreams, services);
 });
 
+test('the web server types the map worker as a script and opens the policy to the map host only', () => {
+  assert.match(read('infra/deployment/nginx.conf'), /location ~ \\\.mjs\$ \{\s+types \{ \}\s+default_type text\/javascript;/);
+  const policy = read('infra/deployment/headers.inc').match(/Content-Security-Policy "([^"]+)"/)[1];
+  assert.match(policy, /(^|; )connect-src 'self' https:\/\/tiles\.openfreemap\.org;/);
+  assert.equal(policy.match(/https:/g).length, 1);
+});
+
 test('pinning replaces every placeholder with a registry image and digest, and refuses a missing digest', () => {
   const text = read('infra/k8s/overlays/dev/kustomization.yaml');
   const digest = `sha256:${'a'.repeat(64)}`;

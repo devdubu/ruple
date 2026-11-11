@@ -1,5 +1,5 @@
 import { apiErrorDetails } from '@ruple/platform-client';
-import { AsyncContent, HomeCard, PageHeading, useDeviceProfile, type FeatureEntry } from '@ruple/presentation';
+import { AsyncContent, HomeCard, PageHeading, ProposalIcon, useDeviceProfile, type FeatureEntry } from '@ruple/presentation';
 import { useState } from 'react';
 import { CommuteBriefing } from './briefing/commute-briefing';
 import { LearnedPlaces } from './places/learned-places';
@@ -52,7 +52,8 @@ function PendingProposalCard() {
 export const contextFeature: FeatureEntry = {
   id: 'context',
   path: '/context',
-  label: '근거와 제안',
+  label: '제안',
+  icon: ProposalIcon,
   Component: ContextPage,
   homeCards: [{ id: 'pending-proposal', order: 20, Component: PendingProposalCard }],
 };

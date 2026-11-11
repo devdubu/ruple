@@ -1,9 +1,17 @@
-import type { ComponentType } from 'react';
+import { isValidElement, type ComponentType } from 'react';
 
 export interface FeatureMetadata { id: string; path: string; label: string; description?: string }
-// Home cards are linked in code like Component, so they stay outside the registered metadata contract.
-export interface HomeCardEntry { id: string; order: number; Component: ComponentType }
-export interface FeatureEntry extends FeatureMetadata { Component: ComponentType; homeCards?: HomeCardEntry[] }
+// Home cards, icons and menu placement are linked in code like Component, so they stay outside the registered metadata contract.
+export interface HomeCardEntry { id: string; order: number; Component: ComponentType; hero?: boolean }
+export type FeatureIcon = ComponentType<{ className?: string }>;
+const navigations = ['main', 'utility', 'none'] as const;
+export type FeatureNavigation = typeof navigations[number];
+export interface FeatureEntry extends FeatureMetadata {
+  Component: ComponentType; homeCards?: HomeCardEntry[]; icon?: FeatureIcon; navigation?: FeatureNavigation;
+}
+
+const isComponent = (value: unknown) => typeof value === 'function'
+  || (typeof value === 'object' && value !== null && '$$typeof' in value && !isValidElement(value));
 
 export function validateFeatureMetadata(value: unknown): value is FeatureMetadata {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -21,14 +29,17 @@ export function defineFeatures(features: FeatureEntry[]): FeatureEntry[] {
   const ids = new Set<string>();
   const paths = new Set<string>();
   const cards = new Set<string>();
-  for (const { Component, homeCards = [], ...metadata } of features) {
-    if (!validateFeatureMetadata(metadata) || !Component || ids.has(metadata.id) || paths.has(metadata.path)) {
+  let heroes = 0;
+  for (const { Component, homeCards = [], icon, navigation = 'main', ...metadata } of features) {
+    if (!validateFeatureMetadata(metadata) || !Component || ids.has(metadata.id) || paths.has(metadata.path)
+      || !navigations.includes(navigation) || (icon !== undefined && !isComponent(icon))) {
       throw new Error('Invalid or duplicate feature registration');
     }
     ids.add(metadata.id); paths.add(metadata.path);
     for (const card of homeCards) {
       if (typeof card.id !== 'string' || card.id.length > 48 || !/^[a-z][a-z0-9-]*$/.test(card.id)
-        || !Number.isFinite(card.order) || !card.Component || cards.has(card.id)) {
+        || !Number.isFinite(card.order) || !card.Component || cards.has(card.id)
+        || (card.hero !== undefined && typeof card.hero !== 'boolean') || (card.hero && ++heroes > 1)) {
         throw new Error('Invalid or duplicate home card registration');
       }
       cards.add(card.id);

@@ -1,20 +1,33 @@
 import { useState } from 'react';
 import {
-  AsyncContent, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
+  AsyncContent, BareLayout, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
   DeviceProvider, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter,
   DialogTitle, DialogTrigger, EmptyState, ErrorState, InputField, LoadingState, PageHeading,
-  type DeviceProfile, type FeatureEntry,
+  ThemeSelect, buttonVariants, useFeatureSubPath, type DeviceProfile, type FeatureEntry,
 } from '@ruple/presentation';
 
+function BarePreview() {
+  return <BareLayout brandMark={`${import.meta.env.BASE_URL}ruple-symbol.png`}>
+    <PageHeading title="셸 밖 화면" description="로그인과 기기 연결이 메뉴 없이 표시되는 자리입니다." />
+    <a href="#/ui-preview" className={buttonVariants({ variant: 'secondary' })}>미리보기로 돌아가기</a>
+  </BareLayout>;
+}
+
 function UiPreview() {
+  const subPath = useFeatureSubPath();
   const [device, setDevice] = useState<DeviceProfile>('phone');
   const [name, setName] = useState('');
   const [error, setError] = useState<string>();
   const [result, setResult] = useState('');
   const [retries, setRetries] = useState(0);
+  if (subPath === '/bare') return <BarePreview />;
   return <div className="grid gap-8">
     <PageHeading eyebrow="개발용 미리보기" title="공통 UI 미리보기"
       description="실제 저장이나 차량 실행 없이 공통 요소와 화면 상태를 확인합니다." />
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card p-4">
+      <ThemeSelect />
+      <a href="#/ui-preview/bare" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>셸 밖 화면 보기</a>
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card p-4">
       <div><p className="font-medium">화면 프로필</p><p className="text-sm text-muted-foreground">같은 구성에 글자와 터치 크기를 적용합니다.</p></div>
       <div role="group" aria-label="화면 프로필" className="flex gap-2">
@@ -74,4 +87,4 @@ function UiPreview() {
   </div>;
 }
 
-export const uiPreviewFeature: FeatureEntry = { id: 'ui-preview', path: '/ui-preview', label: 'UI 미리보기', Component: UiPreview };
+export const uiPreviewFeature: FeatureEntry = { id: 'ui-preview', path: '/ui-preview', label: 'UI 미리보기', navigation: 'none', Component: UiPreview };
