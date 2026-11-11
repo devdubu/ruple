@@ -97,17 +97,17 @@ function ChevronIcon({ className }: { className?: string }) {
 }
 
 // 서버가 허용한 명령만 버튼으로. 서버는 요청 때 다시 검사한다.
-// 왼쪽에 "지금 길안내"(알림 건은 "다음에"와 "지금 알림"), 오른쪽 끝에 작은 회색 "취소". 취소는 확인창을 거친다.
+// 오른쪽 정렬로 "지금 길안내"(알림 건은 "다음에"와 "지금 알림") 다음에 작은 회색 "취소". 취소는 확인창을 거친다.
 // 길안내 건의 "다음에"는 화면에서 뺀다. 연기 간격(기본 7일)이 장주기 알림용이라 매일 도는 길안내를 일주일 멈추게 된다. 🚧 서버 정책도 맞출지 결정 뒤
 function CommandButtons({ execution, commands, onCancel }: { execution: Execution; commands: ExecutionCommands; onCancel: () => void }) {
   const { allowed } = execution;
   const notify = execution.action.type === 'notify';
   if (!allowed.snooze && !allowed.confirmNow && !allowed.retry && !allowed.cancel) return null;
-  return <div className="flex flex-wrap items-center gap-2">
+  return <div className="flex flex-wrap items-center justify-end gap-2">
     {notify && allowed.snooze && <Button variant="secondary" size="sm" onClick={() => commands.snooze(execution)}>다음에</Button>}
     {allowed.confirmNow && <Button variant="primary" size="sm" onClick={() => commands.confirmNow(execution)}>{notify ? '지금 알림' : '지금 길안내'}</Button>}
     {allowed.retry && <Button variant="primary" size="sm" onClick={() => commands.retry(execution)}>다시 시도</Button>}
-    {allowed.cancel && <Button variant="secondary" size="sm" className="ml-auto text-muted-foreground" onClick={onCancel}>취소</Button>}
+    {allowed.cancel && <Button variant="secondary" size="sm" className="text-muted-foreground" onClick={onCancel}>취소</Button>}
   </div>;
 }
 
