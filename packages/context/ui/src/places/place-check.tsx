@@ -53,7 +53,7 @@ function CheckCard({ check }: { check: PlaceCheck }) {
       {failure && <p role="alert" className="text-sm text-destructive">{failure.message}</p>}
       <div className="grid grid-cols-2 gap-2">
         {confirmed
-          ? items.map(([item, label]) => <Button key={item} size="lg" variant="secondary" disabled={answer.isPending}
+          ? items.map(([item, label]) => <Button key={item} variant="secondary" disabled={answer.isPending}
               onClick={() => answer.mutate({ isMaintenance: true, itemDone: item })}>{label}</Button>)
           : <>
               <Button size="lg" onClick={() => setConfirmed(true)}>맞아요</Button>

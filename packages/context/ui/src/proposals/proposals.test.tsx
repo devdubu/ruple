@@ -134,6 +134,17 @@ describe('proposal cards', () => {
     expect(posts).toHaveLength(0);
   });
 
+  it.each([
+    ['a due date already past', '2026-09-05T00:00:00.000Z', '지금 갈 때예요'],
+    ['a due date ahead', '2099-03-04T00:00:00.000Z', '다음 3월 4일'],
+  ])('shows an interval with %s', async (_name, nextDueAt, text) => {
+    const propose = { ...ask, proposalId: '10000000-0000-4000-8000-000000000005', mode: 'propose', place: place('세차장'),
+      condition: { intervalDays: 35, nextDueAt, choicesDays: null, timeZone: 'Asia/Seoul' }, basis: { visitCount: 4 } };
+    setup([propose]).renderPage();
+    expect(await screen.findByText('5주마다')).toBeVisible();
+    expect(screen.getByText(text)).toBeVisible();
+  });
+
   it('offers no editing on a maintenance card', async () => {
     setup([maintenance]).renderPage();
     await screen.findByText('엔진오일 교체 챙기기');

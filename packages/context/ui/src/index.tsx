@@ -16,7 +16,7 @@ function noticeFor(result: ResponseResult) {
 
 /** Managing learned places is not a daily task, so it lives behind one button instead of under every visit. */
 function PlacesView({ onBack }: { onBack: () => void }) {
-  return <div className="grid gap-6">
+  return <div className="grid gap-6 break-keep">
     <Button variant="ghost" className="justify-self-start" onClick={onBack}><BackIcon aria-hidden="true" className="size-5" />추천으로 돌아가기</Button>
     <PageHeading title="내가 다니는 곳" description="추천에 쓰지 않을 곳은 빼거나 지울 수 있어요." />
     <LearnedPlaces />
@@ -32,7 +32,8 @@ function ContextPage() {
   const failure = proposals.error ? apiErrorDetails(proposals.error) : undefined;
   if (managing) return <PlacesView onBack={() => setManaging(false)} />;
   const count = proposals.data?.length ?? 0;
-  return <div className="grid gap-8">
+  // Korean wraps between words, not inside one: "엔진오일 교체", never "엔진오일 교 / 체".
+  return <div className="grid gap-8 break-keep">
     <PageHeading title="추천 루틴" description="내 이동 기록에서 찾았어요." />
     <p role="status" className={notice ? 'rounded-lg bg-primary/10 px-4 py-3 text-base font-medium' : 'sr-only'}>{notice}</p>
     <section className="grid gap-4" aria-labelledby="decide-title">

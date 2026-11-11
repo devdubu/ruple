@@ -88,7 +88,10 @@ function Hero({ proposal }: { proposal: Proposal }) {
       <div className="grid gap-1">
         <p className="text-lg font-semibold">{intervalText(intervalDays)}마다</p>
         {before && <p className="text-sm text-muted-foreground line-through">{intervalText(before)}마다</p>}
-        {nextDueAt && <p className="text-base">다음 {seoulDate(nextDueAt, { month: 'long', day: 'numeric' })}</p>}
+        {/* A due date already behind us reads as a mistake, so say it is time instead (track B then reminds the next day). */}
+        {nextDueAt && (new Date(nextDueAt).getTime() < Date.now()
+          ? <p className="text-base font-semibold text-[var(--pleos-informative-positive)]">지금 갈 때예요</p>
+          : <p className="text-base">다음 {seoulDate(nextDueAt, { month: 'long', day: 'numeric' })}</p>)}
       </div>
     </div>;
   }
