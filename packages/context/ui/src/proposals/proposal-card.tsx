@@ -199,13 +199,14 @@ export function ProposalCard({ proposal, onAnswered }: {
 
   return <Card>
     <CardContent className="grid gap-5 pt-6">
-      <div className="flex items-center gap-4">
-        <Art src={picture} />
+      {/* Picture and title share one top line; the test-data mark sits above so the title keeps the full width. */}
+      <div className="flex items-start gap-3">
+        <Art src={picture} size="sm" />
         <div className="grid min-w-0 flex-1 gap-1">
-          <CardTitle className="text-xl">{proposalTitle(proposal)}</CardTitle>
+          {proposal.includesSynthetic && <Badge tone="warning" className="px-2 py-0.5 text-xs">시험 자료</Badge>}
+          <CardTitle className="text-xl leading-snug">{proposalTitle(proposal)}</CardTitle>
           <p className="text-base text-muted-foreground">{reasonLine(proposal)}</p>
         </div>
-        {proposal.includesSynthetic && <Badge tone="warning">시험 자료</Badge>}
       </div>
       <Hero proposal={proposal} />
       {editing && proposal.routineKind === 'commute'

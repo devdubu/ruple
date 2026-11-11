@@ -41,8 +41,8 @@ function CheckCard({ check }: { check: PlaceCheck }) {
   const reason = check.match ? `TMAP 업종: ${check.match.businessCategory} · ` : '';
   return <Card>
     <CardHeader>
-      <div className="flex items-center gap-4">
-        <Art src={art.maintenance} />
+      <div className="flex items-start gap-3">
+        <Art src={art.maintenance} size="sm" />
         <div className="grid min-w-0 gap-1">
           <CardTitle className="text-xl">{title}</CardTitle>
           <CardDescription>{reason}{seoulDay(check.arrivedAt)} 방문</CardDescription>

@@ -33,7 +33,7 @@ export function placeArt(category: string | null | undefined, name: string | nul
 }
 
 export function Art({ src, size = 'md' }: { src: string; size?: 'sm' | 'md' | 'lg' }) {
-  const box = size === 'lg' ? 'size-24' : size === 'sm' ? 'size-10' : 'size-16';
+  const box = size === 'lg' ? 'size-24' : size === 'sm' ? 'size-12' : 'size-16';
   return <img src={src} alt="" aria-hidden="true" draggable={false} className={`${box} shrink-0 object-contain drop-shadow-sm select-none`} />;
 }
 
