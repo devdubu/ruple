@@ -132,13 +132,16 @@ function CancelDialog({ execution, onConfirm, onClose }: { execution: Execution;
 function TodayCard({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
   const [confirming, setConfirming] = useState(false);
   return <li data-testid="execution-row" data-status={execution.status}><Card className="grid gap-4 border-0 p-6">
-    <div className="flex items-center gap-4">
+    {/* X는 맨 윗줄에 혼자. 상태 글자 옆에 두면 상태의 일부처럼 읽힌다. */}
+    {execution.allowed.cancel && <div className="-mt-3 -mr-3 -mb-5 flex justify-end">
+      <Button variant="ghost" size="sm" aria-label="취소" className="min-w-0 px-2 text-muted-foreground" onClick={() => setConfirming(true)}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </Button>
+    </div>}
+    <div className="flex items-baseline gap-4">
       <span className="w-12 shrink-0 text-sm text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
       <span className="min-w-0 flex-1 truncate font-medium">{execution.routineName}</span>
       <span className="shrink-0 text-sm text-muted-foreground">{statusText(execution)}</span>
-      {execution.allowed.cancel && <Button variant="ghost" size="sm" aria-label="취소" className="-my-3 -mr-3 min-w-0 px-2 text-muted-foreground" onClick={() => setConfirming(true)}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="m6 6 12 12M18 6 6 18" /></svg>
-      </Button>}
     </div>
     {isActive(execution) && <ExecutionTimeline execution={execution} />}
     {execution.status === 'snoozed' && execution.snoozedUntil && <p className="text-sm text-muted-foreground">{formatDateTime(execution.snoozedUntil)}에 다시 알려요.</p>}
