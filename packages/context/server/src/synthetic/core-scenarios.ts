@@ -22,7 +22,7 @@ export interface PlaceSpec {
   longitude: number;
   poiId: string;
   placeSource: 'registered' | 'intended';
-  category?: 'maintenance';
+  category?: 'home' | 'office' | 'maintenance';
 }
 
 interface Visit { date: string; enter: string; exit: string }
