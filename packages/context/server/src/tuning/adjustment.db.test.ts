@@ -143,7 +143,7 @@ describe.skipIf(!url)('adjusting approved routines', () => {
     await recomputeTuning(tx, subject, later(5.5));
     await skip(tx, routineRef, later(6));
     await recomputeTuning(tx, subject, later(6));
-    const [tuning] = await tx.select().from(schema.routineTuning).where(eq(schema.routineTuning.proposalId, card.adjustment?.baseProposalId as string));
+    const [tuning] = await tx.select().from(schema.routineTuning).where(eq(schema.routineTuning.proposalId, ('adjustment' in card ? card.adjustment?.baseProposalId : undefined) as string));
     expect(tuning.skipStreak).toBe(1);
   }));
 

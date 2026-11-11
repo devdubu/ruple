@@ -35,6 +35,17 @@ SELECT count(*) FROM information_schema.tables WHERE table_schema = 'app';
 
 `Share/track-a-db-docker/initdb`의 SQL을 공유 DB에 직접 실행하면 적용 기록이 남지 않아 다음 migration이 실패합니다. 그 SQL은 로컬 Docker 전용입니다. 공유 DB에는 합성 자료만 넣습니다.
 
+## A·B 흐름 대조 보고서
+
+한 사용자에 대해 트랙 A의 근거·추천·응답과 트랙 B의 루틴·실행, B가 A에 보낸 반응을 추천별로 나란히 적은 Markdown을 만듭니다. 양쪽 기록이 어긋나는 곳(B 실행 결과와 A가 받은 반응 수가 다름, A가 아는 루틴이 B에 없음, 켜짐·꺼짐이 다름, 전달 실패)을 함께 표시합니다. A DB와 B의 조회 API만 읽고 아무것도 바꾸지 않습니다.
+
+```bash
+CONTEXT_DATABASE_URL='<ruple_context runtime 주소>' CONTEXT_AUTOMATION_URL=http://127.0.0.1:3002 \
+  node packages/context/server/dist/trace/trace-subject.js showcase-user-01
+```
+
+결과는 `local-artifacts/trace/` 아래에 생깁니다. Git이 무시하는 폴더라 실제 위치가 담겨도 저장소에 올라가지 않습니다. `CONTEXT_AUTOMATION_URL`이 없으면 A 쪽만 적습니다. B는 B 서버의 개발 사용자로 읽으므로 B의 `DEV_USER_ID`를 대조할 사용자와 같게 둡니다.
+
 ## 이미지 빌드
 
 ```bash
