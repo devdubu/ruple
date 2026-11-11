@@ -1,0 +1,704 @@
+{
+  "valid": [
+    {
+      "name": "routine-active",
+      "value": {
+        "id": "7d6d3b1e-5f1a-4c2b-9a8e-1b2c3d4e5f60",
+        "name": "회사까지 길안내",
+        "kind": "movement",
+        "status": "active",
+        "source": "proposal",
+        "version": 1,
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2",
+          "category": "OFFICE"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "nextRunAt": "2026-11-03T22:30:00.000Z",
+        "createdAt": "2026-11-03T09:00:00.000Z",
+        "updatedAt": "2026-11-03T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "routine-inactive-notify",
+      "value": {
+        "id": "2f0c9a44-8b1d-4e6f-a3c7-5d6e7f809a1b",
+        "name": "세차 알림",
+        "kind": "movement",
+        "status": "inactive",
+        "source": "manual",
+        "version": 2,
+        "target": {
+          "poiId": "TEST-POI-0005",
+          "name": "시험 세차장",
+          "address": "서울특별시 시험구 시험로 5",
+          "category": "OTHER"
+        },
+        "schedule": {
+          "type": "interval",
+          "every": {
+            "months": 3
+          },
+          "anchor": "2026-08-01",
+          "time": "10:00",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "notify",
+          "message": "세차한 지 3개월이 됐어요"
+        },
+        "nextRunAt": null,
+        "createdAt": "2026-08-01T01:00:00.000Z",
+        "updatedAt": "2026-11-03T09:10:00.000Z"
+      }
+    },
+    {
+      "name": "routine-list-empty",
+      "value": {
+        "items": []
+      }
+    },
+    {
+      "name": "create-from-proposal",
+      "value": {
+        "commandRef": "phone-01K9ABCDEF-approve",
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2",
+          "category": "OFFICE"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "time": "07:20",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "proposal",
+        "proposalRef": "proposal-commute-am",
+        "proposalVersion": 1,
+        "approvedFrom": "phone",
+        "userEdited": true
+      }
+    },
+    {
+      "name": "create-manual-state",
+      "value": {
+        "commandRef": "phone-01K9ABCDEG-create",
+        "name": "엔진오일 점검",
+        "kind": "state",
+        "target": {
+          "subject": "engine_oil"
+        },
+        "schedule": {
+          "type": "state",
+          "when": {
+            "metric": "odometer_km",
+            "gte_since_last": 5000
+          }
+        },
+        "action": {
+          "type": "notify"
+        },
+        "source": "manual",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "update-schedule",
+      "value": {
+        "commandRef": "phone-01K9ABCDEH-update",
+        "seenVersion": 1,
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "time": "19:00",
+          "tz": "Asia/Seoul"
+        },
+        "changeNote": "금요일 제외"
+      }
+    },
+    {
+      "name": "update-name-only",
+      "value": {
+        "commandRef": "phone-01K9ABCDEI-rename",
+        "seenVersion": 2,
+        "name": "퇴근"
+      }
+    },
+    {
+      "name": "toggle-off",
+      "value": {
+        "commandRef": "car-01K9ABCDEJ-toggle",
+        "seenVersion": 2,
+        "active": false
+      }
+    },
+    {
+      "name": "delete",
+      "value": {
+        "commandRef": "phone-01K9ABCDEK-delete",
+        "seenVersion": 2
+      }
+    },
+    {
+      "name": "skip-next",
+      "value": {
+        "commandRef": "car-01K9ABCDEL-skip"
+      }
+    },
+    {
+      "name": "deleted",
+      "value": {
+        "id": "7d6d3b1e-5f1a-4c2b-9a8e-1b2c3d4e5f60",
+        "status": "deleted",
+        "deletedAt": "2026-11-03T09:30:00.000Z"
+      }
+    },
+    {
+      "name": "approve-commute-request",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:a624eb6b-f882-4c27-a477-f93afad87d42",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-01",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "timed",
+          "version": 1,
+          "response": "approved",
+          "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+          "responseId": "a624eb6b-f882-4c27-a477-f93afad87d42",
+          "routineKind": "commute"
+        },
+        "place": {
+          "name": "합성 회사(42dot 판교)",
+          "poiId": "synthetic-poi-office",
+          "address": "수정구 시흥동",
+          "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+          "latitude": 37.4129,
+          "poiSubId": null,
+          "longitude": 127.0938,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "commute",
+          "timeZone": "Asia/Seoul",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "departureLocalTime": "08:05"
+        },
+        "explanation": "최근 4주 평일 17일 중 16일, 08:05 전후(±30분)에 출발했습니다.",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "approve-accumulation-request",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-02",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "propose",
+          "version": 1,
+          "response": "approved",
+          "proposalId": "b9898845-6532-5ad7-a35e-b0f8628570e4",
+          "responseId": "1ff429e1-f3b4-41c9-bcdc-1b975cca5ee3",
+          "routineKind": "accumulation"
+        },
+        "place": {
+          "name": "합성 세차장",
+          "poiId": "synthetic-poi-carwash",
+          "address": "분당구 정자동",
+          "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+          "latitude": 37.367,
+          "poiSubId": null,
+          "longitude": 127.108,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "accumulation",
+          "timeZone": "Asia/Seoul",
+          "nextDueAt": "2026-11-03T00:00:00.000Z",
+          "lastVisitAt": "2026-08-01T05:10:00.000Z",
+          "intervalDays": 35,
+          "thresholdSource": "history"
+        },
+        "explanation": "합성 세차장에 보통 5주쯤마다 오셨어요(내 기록 기준 4회). 마지막 방문은 8월 1일이에요. 이 간격으로 챙겨 드릴까요?",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "approve-maintenance-request",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:39ec55df-e297-4d23-960b-b62047071374",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "proposalId": "288ee5d8-8a46-5cb3-bc0e-aeb2f1e5ce36",
+          "version": 1,
+          "routineKind": "maintenance",
+          "mode": "propose",
+          "responseId": "39ec55df-e297-4d23-960b-b62047071374",
+          "response": "approved"
+        },
+        "place": {
+          "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+          "name": "합성 정비소",
+          "address": "강남구 대치동",
+          "latitude": 37.494,
+          "longitude": 127.063,
+          "poiId": "synthetic-poi-shop",
+          "poiSubId": null,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "maintenance",
+          "item": "engine_oil",
+          "baselineAt": "2026-05-09T01:20:00.000Z",
+          "baselineOdometerKm": 31840.5,
+          "thresholdKm": 15000,
+          "thresholdMonths": 12,
+          "thresholdSource": "official",
+          "source": "현대자동차 취급설명서 일반 조건",
+          "nextDueAt": "2027-05-09T01:20:00.000Z",
+          "timeZone": "Asia/Seoul"
+        },
+        "explanation": "지난 정비(5월 9일, 31,840km) 뒤 7,300km를 달렸어요. 기준(15,000km/12개월 중 먼저 오는 쪽)으로 보면 다음 엔진오일 교체는 2027년 5월쯤이에요. 챙겨 드릴까요? 출처: 현대자동차 취급설명서 일반 조건",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "approval-result-succeeded",
+      "value": {
+        "outcome": "succeeded",
+        "routineRef": "2f0c6a4e-8d0b-4c1e-9f5a-6b7c8d9e0f11",
+        "routineVersion": 1,
+        "routine": {
+          "id": "2f0c6a4e-8d0b-4c1e-9f5a-6b7c8d9e0f11",
+          "name": "합성 회사(42dot 판교)까지 길안내",
+          "kind": "movement",
+          "status": "active",
+          "source": "proposal",
+          "version": 1,
+          "target": {
+            "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+            "poiId": "synthetic-poi-office",
+            "name": "합성 회사(42dot 판교)",
+            "address": "수정구 시흥동",
+            "latitude": 37.4129,
+            "longitude": 127.0938
+          },
+          "schedule": {
+            "type": "weekly",
+            "days": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "time": "08:05",
+            "tz": "Asia/Seoul"
+          },
+          "action": {
+            "type": "navigate"
+          },
+          "nextRunAt": "2026-11-09T23:05:00.000Z",
+          "createdAt": "2026-11-09T09:00:00.000Z",
+          "updatedAt": "2026-11-09T09:00:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "baseline-visit-event",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:0b6a2f4e-5c1d-5e7a-9f3b-2d8c4e6a1b90:7d3e9c21-4a5b-5c6d-8e7f-1a2b3c4d5e6f",
+        "updatedAt": "2026-11-14T15:00:00.000Z",
+        "userId": "synthetic-user-02",
+        "dataMode": "test",
+        "routineRef": "2f0c6a4e-8d0b-4c1e-9f5a-6b7c8d9e0f11",
+        "routineVersion": "1",
+        "item": "visit",
+        "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+        "baselineAt": "2026-11-14T02:00:00.000Z",
+        "baselineOdometerKm": null,
+        "thresholdDays": 35,
+        "thresholdKm": null,
+        "thresholdSource": "history",
+        "nextDueAt": "2026-12-19T02:00:00.000Z",
+        "reason": "new_visit"
+      }
+    },
+    {
+      "name": "baseline-engine-oil-event",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:65663a80-30cf-55d5-bcd9-c2aa0608d36a:381029c2-51f6-5d04-b859-03b26dee4c8b",
+        "updatedAt": "2026-11-10T15:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "dataMode": "test",
+        "routineRef": "9b1f0d2e-3c4a-4b5c-8d6e-7f8091a2b3c4",
+        "routineVersion": "1",
+        "item": "engine_oil",
+        "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+        "baselineAt": "2026-11-10T01:00:00.000Z",
+        "baselineOdometerKm": 39520,
+        "thresholdDays": 365,
+        "thresholdKm": 15000,
+        "thresholdSource": "official",
+        "nextDueAt": "2027-11-10T01:00:00.000Z",
+        "reason": "new_visit"
+      }
+    },
+    {
+      "name": "baseline-result-applied",
+      "value": {
+        "outcome": "applied",
+        "routineRef": "2f0c6a4e-8d0b-4c1e-9f5a-6b7c8d9e0f11",
+        "routineVersion": 2,
+        "routine": {
+          "id": "2f0c6a4e-8d0b-4c1e-9f5a-6b7c8d9e0f11",
+          "name": "합성 세차장 알림",
+          "kind": "movement",
+          "status": "active",
+          "source": "proposal",
+          "version": 2,
+          "target": {
+            "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+            "poiId": "synthetic-poi-carwash",
+            "name": "합성 세차장",
+            "address": "분당구 정자동",
+            "latitude": 37.367,
+            "longitude": 127.108
+          },
+          "schedule": {
+            "type": "once",
+            "at": "2026-12-19T02:00:00.000Z"
+          },
+          "action": {
+            "type": "notify"
+          },
+          "nextRunAt": "2026-12-19T02:00:00.000Z",
+          "createdAt": "2026-11-09T09:00:00.000Z",
+          "updatedAt": "2026-11-14T15:00:00.000Z"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "create-without-command-ref",
+      "value": {
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "manual",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "create-proposal-without-ref",
+      "value": {
+        "commandRef": "phone-x",
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "proposal",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "weekday-out-of-range",
+      "value": {
+        "commandRef": "phone-y",
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            0
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "manual",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "time-without-zone",
+      "value": {
+        "commandRef": "phone-z",
+        "kind": "movement",
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1
+          ],
+          "time": "07:30"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "source": "manual",
+        "approvedFrom": "phone"
+      }
+    },
+    {
+      "name": "unknown-field",
+      "value": {
+        "commandRef": "phone-v",
+        "seenVersion": 1,
+        "active": true,
+        "force": true
+      }
+    },
+    {
+      "name": "routine-with-local-offset-time",
+      "value": {
+        "id": "7d6d3b1e-5f1a-4c2b-9a8e-1b2c3d4e5f60",
+        "name": "회사까지 길안내",
+        "kind": "movement",
+        "status": "active",
+        "source": "manual",
+        "version": 1,
+        "target": {
+          "poiId": "TEST-POI-0002",
+          "name": "회사",
+          "address": "서울특별시 시험구 시험로 2"
+        },
+        "schedule": {
+          "type": "weekly",
+          "days": [
+            1
+          ],
+          "time": "07:30",
+          "tz": "Asia/Seoul"
+        },
+        "action": {
+          "type": "navigate"
+        },
+        "nextRunAt": "2026-11-04T07:30:00+09:00",
+        "createdAt": "2026-11-03T09:00:00.000Z",
+        "updatedAt": "2026-11-03T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "unreviewed-input",
+      "value": {}
+    },
+    {
+      "name": "approval-with-internal-judgment-detail",
+      "value": {
+        "schema": "ruple.context.routine-approval-request/0.1-draft",
+        "commandRef": "approval:39ec55df-e297-4d23-960b-b62047071374",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-04",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "proposalId": "288ee5d8-8a46-5cb3-bc0e-aeb2f1e5ce36",
+          "version": 1,
+          "routineKind": "maintenance",
+          "mode": "propose",
+          "responseId": "39ec55df-e297-4d23-960b-b62047071374",
+          "response": "approved"
+        },
+        "place": {
+          "placeId": "7bde3b94-654a-5239-8419-c6d11226560c",
+          "name": "합성 정비소",
+          "address": "강남구 대치동",
+          "latitude": 37.494,
+          "longitude": 127.063,
+          "poiId": "synthetic-poi-shop",
+          "poiSubId": null,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "maintenance",
+          "item": "engine_oil",
+          "baselineAt": "2026-05-09T01:20:00.000Z",
+          "baselineOdometerKm": 31840.5,
+          "thresholdKm": 15000,
+          "thresholdMonths": 12,
+          "thresholdSource": "official",
+          "source": "현대자동차 취급설명서 일반 조건",
+          "nextDueAt": "2027-05-09T01:20:00.000Z",
+          "timeZone": "Asia/Seoul",
+          "dailyKm": 39.6
+        },
+        "explanation": "지난 정비(5월 9일, 31,840km) 뒤 7,300km를 달렸어요. 기준(15,000km/12개월 중 먼저 오는 쪽)으로 보면 다음 엔진오일 교체는 2027년 5월쯤이에요. 챙겨 드릴까요? 출처: 현대자동차 취급설명서 일반 조건",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "approval-without-schema",
+      "value": {
+        "commandRef": "approval:a624eb6b-f882-4c27-a477-f93afad87d42",
+        "requestedAt": "2026-11-02T00:00:00.000Z",
+        "userId": "synthetic-user-01",
+        "vehicleId": null,
+        "dataMode": "test",
+        "proposal": {
+          "mode": "timed",
+          "version": 1,
+          "response": "approved",
+          "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+          "responseId": "a624eb6b-f882-4c27-a477-f93afad87d42",
+          "routineKind": "commute"
+        },
+        "place": {
+          "name": "합성 회사(42dot 판교)",
+          "poiId": "synthetic-poi-office",
+          "address": "수정구 시흥동",
+          "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+          "latitude": 37.4129,
+          "poiSubId": null,
+          "longitude": 127.0938,
+          "poiProvider": "synthetic"
+        },
+        "condition": {
+          "kind": "commute",
+          "timeZone": "Asia/Seoul",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "departureLocalTime": "08:05"
+        },
+        "explanation": "최근 4주 평일 17일 중 16일, 08:05 전후(±30분)에 출발했습니다.",
+        "includesSynthetic": true
+      }
+    },
+    {
+      "name": "baseline-without-threshold",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:0b6a2f4e-5c1d-5e7a-9f3b-2d8c4e6a1b90:7d3e9c21-4a5b-5c6d-8e7f-1a2b3c4d5e6f",
+        "updatedAt": "2026-11-14T15:00:00.000Z",
+        "userId": "synthetic-user-02",
+        "dataMode": "test",
+        "routineRef": "2f0c6a4e-8d0b-4c1e-9f5a-6b7c8d9e0f11",
+        "routineVersion": "1",
+        "item": "visit",
+        "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+        "baselineAt": "2026-11-14T02:00:00.000Z",
+        "baselineOdometerKm": null,
+        "thresholdDays": null,
+        "thresholdKm": null,
+        "thresholdSource": "history",
+        "nextDueAt": "2026-12-19T02:00:00.000Z",
+        "reason": "new_visit"
+      }
+    },
+    {
+      "name": "baseline-with-unknown-reason",
+      "value": {
+        "schema": "ruple.context.baseline-updated/0.1-draft",
+        "commandRef": "baseline:0b6a2f4e-5c1d-5e7a-9f3b-2d8c4e6a1b90:7d3e9c21-4a5b-5c6d-8e7f-1a2b3c4d5e6f",
+        "updatedAt": "2026-11-14T15:00:00.000Z",
+        "userId": "synthetic-user-02",
+        "dataMode": "test",
+        "routineRef": "2f0c6a4e-8d0b-4c1e-9f5a-6b7c8d9e0f11",
+        "routineVersion": "1",
+        "item": "visit",
+        "placeId": "1e36f671-3abb-5efd-9eaf-380f2fb69813",
+        "baselineAt": "2026-11-14T02:00:00.000Z",
+        "baselineOdometerKm": null,
+        "thresholdDays": 35,
+        "thresholdKm": null,
+        "thresholdSource": "history",
+        "nextDueAt": "2026-12-19T02:00:00.000Z",
+        "reason": "manual"
+      }
+    }
+  ]
+}

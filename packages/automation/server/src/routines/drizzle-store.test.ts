@@ -1,0 +1,157 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createDatabase } from '../index';
+import { DrizzleRoutineStore } from './drizzle-store';
+import { RoutineService, type Actor } from './service';
+import { runEvaluationCycle } from '../scheduler/evaluate';
+import { ExecutionService } from '../executions/service';
+
+// 실제 PostgreSQL에 대고 돌리는 시험. 로컬 격리 DB(pnpm db:up b)의 runtime 계정 URL을 환경변수로 받을 때만 실행합니다.
+// URL은 출력하지 않습니다. 사용자별로 격리되므로 시험마다 새 subject_ref를 써서 남은 자료와 섞이지 않게 합니다.
+const url = process.env.AUTOMATION_TEST_DATABASE_URL;
+
+describe.skipIf(!url)('DrizzleRoutineStore against ruple_automation', () => {
+  const database = createDatabase(url ?? 'postgres://unused/ruple_automation');
+  const store = new DrizzleRoutineStore(database);
+  const service = new RoutineService(store, { now: () => new Date('2026-11-03T09:00:00.000Z') });
+  const actor: Actor = { subjectRef: `vitest-${randomUUID()}`, deviceRef: 'vitest-phone', vehicleRef: 'vitest-vehicle', dataMode: 'test' };
+  const commute = (commandRef: string) => ({
+    commandRef, kind: 'movement' as const, source: 'manual' as const, approvedFrom: 'phone' as const, action: { type: 'navigate' },
+    target: { poiId: 'TEST-POI-0002', name: '회사', address: '서울특별시 시험구 시험로 2', category: 'OFFICE' },
+    schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:30', tz: 'Asia/Seoul' },
+  });
+  afterAll(() => store.close());
+
+  it('round-trips create, replay, update, skip, toggle and delete through real tables', async () => {
+    expect(await store.ready()).toBe(true);
+    const created = await service.create(actor, commute('cmd-1'));
+    const routine = created.body as { id: string; nextRunAt: string };
+    expect(created.status).toBe(201);
+    expect(routine.nextRunAt).toBe('2026-11-03T22:30:00.000Z');
+    expect(await service.create(actor, commute('cmd-1'))).toEqual(created);
+
+    const updated = await service.update(actor, routine.id, { commandRef: 'cmd-2', seenVersion: 1, schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:20', tz: 'Asia/Seoul' } });
+    expect(updated.body).toMatchObject({ version: 2, nextRunAt: '2026-11-03T22:20:00.000Z' });
+
+    const skipped = await service.skipNext(actor, routine.id, { commandRef: 'cmd-3' });
+    expect(skipped.body).toMatchObject({ nextRunAt: '2026-11-04T22:20:00.000Z' });
+
+    // 끄고 다시 켜면 같은 예정 시각을 다시 잡아야 합니다(부분 유니크 인덱스).
+    await service.toggle(actor, routine.id, { commandRef: 'cmd-4', seenVersion: 2, active: false });
+    const on = await service.toggle(actor, routine.id, { commandRef: 'cmd-5', seenVersion: 2, active: true });
+    expect(on.body).toMatchObject({ status: 'active', nextRunAt: '2026-11-03T22:20:00.000Z' });
+
+    const list = await service.list(actor);
+    expect(list).toHaveLength(1);
+    const removed = await service.remove(actor, routine.id, { commandRef: 'cmd-6', seenVersion: 2 });
+    expect(removed.body).toMatchObject({ status: 'deleted' });
+    expect(await service.list(actor)).toEqual([]);
+
+    // 이력은 남습니다: 실행 건 4개(취소 2·건너뜀 1·삭제 취소 1)와 전이 이력.
+    const rows = await database.pool.query(
+      'select status, cancel_reason from app.execution where subject_ref = $1', [actor.subjectRef]);
+    expect(rows.rows.map((r) => r.status)).toEqual(['cancelled', 'cancelled', 'cancelled', 'cancelled']);
+    expect(rows.rows.map((r) => r.cancel_reason).sort()).toEqual(['routine_changed', 'routine_changed', 'routine_deleted', 'user_skip']);
+    const receipts = await database.pool.query('select count(*)::int as n from app.command_receipt where subject_ref = $1', [actor.subjectRef]);
+    expect(receipts.rows[0].n).toBe(6);
+  });
+
+  it('runs an evaluation cycle against real tables using the subject test clock', async () => {
+    const subject: Actor = { ...actor, subjectRef: `vitest-${randomUUID()}`, vehicleRef: `vitest-vehicle-${randomUUID()}` };
+    const created = await service.create(subject, commute('cmd-1'));
+    const routine = created.body as { id: string };
+    await store.schedulerTransaction((uow) => uow.saveTestClock({ subjectRef: subject.subjectRef, mode: 'fixed', fixedAt: new Date('2026-11-03T22:20:00.000Z'), offsetS: null, updatedAt: new Date() }));
+    const summary = await runEvaluationCycle(store, { now: () => new Date('2026-11-03T09:00:00.000Z') });
+    expect(summary.routines).toBeGreaterThanOrEqual(1);
+    const rows = await database.pool.query('select status, vehicle_action_ref from app.execution where routine_id = $1', [routine.id]);
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0].status).toBe('requested');
+    expect(rows.rows[0].vehicle_action_ref).toMatch(/^[0-9a-f-]{36}$/);
+    const outbox = await database.pool.query("select event_type from app.outbox where aggregate_id = $1 and event_type = 'VehicleActionRequest'", [routine.id]);
+    expect(outbox.rows).toHaveLength(0); // 사건의 aggregate는 실행 건입니다.
+    const byExecution = await database.pool.query("select event_type from app.outbox where event_type = 'VehicleActionRequest' and payload->>'routineId' = $1", [routine.id]);
+    expect(byExecution.rows).toHaveLength(1);
+  });
+
+  it('rolls the whole command back when a later step fails', async () => {
+    const other: Actor = { ...actor, subjectRef: `vitest-${randomUUID()}` };
+    await service.create(other, { ...commute('cmd-1'), source: 'proposal', proposalRef: 'proposal-x', proposalVersion: 1 });
+    await expect(service.create(other, { ...commute('cmd-2'), source: 'proposal', proposalRef: 'proposal-x', proposalVersion: 1 })).rejects.toMatchObject({ code: 'state_conflict' });
+    const receipts = await database.pool.query('select command_ref from app.command_receipt where subject_ref = $1', [other.subjectRef]);
+    expect(receipts.rows.map((r) => r.command_ref)).toEqual(['cmd-1']);
+  });
+});
+
+describe.skipIf(!url)('ExecutionService against ruple_automation', () => {
+  const database = createDatabase(url ?? 'postgres://unused/ruple_automation');
+  const store = new DrizzleRoutineStore(database);
+  const clock = { now: () => new Date('2026-11-03T09:00:00.000Z') };
+  const routines = new RoutineService(store, clock);
+  const executions = new ExecutionService(store, clock);
+  const actor: Actor = { subjectRef: `vitest-${randomUUID()}`, deviceRef: 'vitest-phone', vehicleRef: `vitest-vehicle-${randomUUID()}`, dataMode: 'test' };
+  afterAll(() => store.close());
+
+  it('lists today, snoozes, cancels an in-flight run with 202 and pages past runs through real tables', async () => {
+    await routines.create(actor, {
+      commandRef: 'cmd-1', kind: 'movement', source: 'manual', approvedFrom: 'phone', action: { type: 'navigate' },
+      target: { poiId: 'TEST-POI-0002', name: '회사', address: '서울특별시 시험구 시험로 2' },
+      schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '18:30', tz: 'Asia/Seoul' },
+    });
+    const today = await executions.listToday(actor);
+    expect(today.map((e) => [e.status, e.dueAt])).toEqual([['planned', '2026-11-03T09:30:00.000Z']]);
+    const id = today[0].id;
+
+    const snoozed = await executions.snooze(actor, id, { commandRef: 'cmd-s1' });
+    expect(snoozed.body).toMatchObject({ status: 'snoozed', snoozeCount: 1 });
+    expect(await executions.snooze(actor, id, { commandRef: 'cmd-s1' })).toEqual(snoozed);
+    const due = await executions.confirmNow(actor, id, { commandRef: 'cmd-c1' });
+    expect(due.body).toMatchObject({ status: 'due' });
+
+    await runEvaluationCycle(store, clock);
+    expect((await executions.get(actor, id)).status).toBe('requested');
+    const cancel = await executions.cancel(actor, id, { commandRef: 'cmd-k1' });
+    expect(cancel.status).toBe(202);
+    const outbox = await database.pool.query('select event_type from app.outbox where aggregate_id = $1 order by created_at', [id]);
+    expect(outbox.rows.map((r) => r.event_type)).toEqual(['VehicleActionRequest', 'ExecutionCancelRequested']);
+    const detail = await executions.get(actor, id);
+    expect(detail.timeline?.map((t) => t.status)).toEqual(['planned', 'snoozed', 'due', 'requested']);
+
+    // 어제 건을 끝난 상태로 넣고 지난 실행을 커서로 읽습니다.
+    const routineId = detail.routineId;
+    await store.transaction(async (uow) => {
+      for (const [i, day] of ['2026-10-30', '2026-11-02'].entries()) {
+        const dueAt = new Date(`${day}T18:30:00+09:00`);
+        const execution = {
+          id: randomUUID(), routineId, routineVersion: 1, dueAt, status: 'succeeded' as const, cancelReason: null, attempt: 0,
+          snoozedUntil: null, snoozeCount: 0, expiresAt: null, vehicleActionRef: `va-${i}`, presentationRef: null, lastError: null, statusChangedAt: dueAt,
+        };
+        await uow.insertExecution(execution, { subjectRef: actor.subjectRef, vehicleRef: actor.vehicleRef, dataMode: 'test' },
+          { executionId: execution.id, fromStatus: null, toStatus: 'succeeded', source: 'vehicle_report', commandRef: null, reportRef: null, at: dueAt, receivedAt: dueAt, payload: null });
+      }
+    });
+    const first = await executions.listPast(actor, { limit: 1 });
+    expect(first.items.map((e) => e.dueAt)).toEqual(['2026-11-02T09:30:00.000Z']);
+    expect(first.items[0].timeline).toBeNull();
+    const second = await executions.listPast(actor, { limit: 1, cursor: first.nextCursor! });
+    expect(second.items.map((e) => e.dueAt)).toEqual(['2026-10-30T09:30:00.000Z']);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('claims unpublished outbox rows oldest first and records published and failed outcomes', async () => {
+    const owner: Actor = { ...actor, subjectRef: `vitest-outbox-${randomUUID()}` };
+    await routines.create(owner, {
+      commandRef: 'cmd-outbox-1', kind: 'movement', source: 'manual', approvedFrom: 'phone', action: { type: 'navigate' },
+      target: { poiId: 'TEST-POI-0002', name: '회사', address: '서울특별시 시험구 시험로 2' },
+      schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:30', tz: 'Asia/Seoul' },
+    });
+    const claimed = await store.transaction((uow) => uow.claimOutbox(50));
+    const mine = claimed.filter((o) => (o.payload as { subjectRef?: string }).subjectRef === owner.subjectRef);
+    expect(mine.map((o) => o.eventType)).toEqual(['RoutineStateChanged']);
+    expect(mine[0]).toMatchObject({ attempts: 0, publishedAt: null, lastError: null });
+    await store.transaction((uow) => uow.markOutboxFailed(mine[0].id, 'no answer'));
+    const again = (await store.transaction((uow) => uow.claimOutbox(50))).find((o) => o.id === mine[0].id);
+    expect(again).toMatchObject({ attempts: 1, lastError: 'no answer' });
+    await store.transaction((uow) => uow.markOutboxPublished(mine[0].id, new Date('2026-11-03T09:01:00.000Z'), 'no consumer'));
+    expect((await store.transaction((uow) => uow.claimOutbox(50))).some((o) => o.id === mine[0].id)).toBe(false);
+  });
+});
