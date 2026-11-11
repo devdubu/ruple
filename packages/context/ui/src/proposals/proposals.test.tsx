@@ -148,7 +148,7 @@ describe('proposal cards', () => {
     const { posts, renderPage } = setup([{ ...timed, mode: 'adjust', adjustment, condition: { ...timed.condition, departureLocalTime: '07:40' } }]);
     renderPage();
     expect(await screen.findByText('출발 08:05 → 07:40')).toBeVisible();
-    expect(screen.getByText('조정 제안')).toBeVisible();
+    expect(screen.getByText('조정 추천')).toBeVisible();
     expect(screen.getByText(/지금 루틴은 그대로예요/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: '그대로 둘게요' }));
     await waitFor(() => expect(posts[0]?.body).toMatchObject({ response: 'rejected' }));
@@ -163,7 +163,7 @@ describe('proposal cards', () => {
 
   it('offers to make a routine without waiting for a proposal', async () => {
     setup([]).renderPage();
-    expect(await screen.findByRole('link', { name: '제안을 기다리지 않고 루틴 직접 만들기' })).toHaveAttribute('href', '#/routines');
+    expect(await screen.findByRole('link', { name: '추천을 기다리지 않고 루틴 직접 만들기' })).toHaveAttribute('href', '#/routines');
   });
 
   it('reuses the command key after no answer and takes a new one after a server answer', async () => {
@@ -183,7 +183,7 @@ describe('proposal cards', () => {
 
   it('tells an empty result apart from a failure', async () => {
     setup([]).renderPage();
-    expect(await screen.findByText('지금은 제안이 없어요')).toBeVisible();
+    expect(await screen.findByText('지금은 추천할 루틴이 없어요')).toBeVisible();
   });
 });
 
@@ -234,8 +234,8 @@ describe('learned places', () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([], [() => Response.json({ proposalId: ask.proposalId, released: true })], [held]);
     renderPage();
-    expect(await screen.findByText('두 번 거절해서 제안하지 않아요')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: '다시 제안 받기' }));
+    expect(await screen.findByText('두 번 거절해서 추천하지 않아요')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '다시 추천 받기' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0].url).toContain(`/proposals/${ask.proposalId}/release`);
   });

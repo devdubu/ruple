@@ -47,7 +47,7 @@ function summaryOf(proposal: Proposal) {
 }
 
 function basisBadge(proposal: Proposal) {
-  if (proposal.mode === 'adjust') return '조정 제안';
+  if (proposal.mode === 'adjust') return '조정 추천';
   if (proposal.routineKind === 'commute') {
     return proposal.basis.confidence === 'frequent' ? '자주 있는 일' : proposal.basis.confidence === 'sometimes' ? '가끔 있는 일' : '확인 필요';
   }

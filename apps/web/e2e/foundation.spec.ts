@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 test('feature routes support deep links, back navigation and keyboard skip links', async ({ page }) => {
   await page.goto('/#/context');
-  await expect(page.getByRole('heading', { name: '근거와 제안', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '추천 루틴', exact: true })).toBeVisible();
   await page.getByRole('link', { name: '루틴', exact: true }).click();
   await expect(page.getByRole('heading', { name: '루틴 관리', exact: true })).toBeVisible();
   await page.getByRole('link', { name: '실행', exact: true }).click();
@@ -41,13 +41,13 @@ test('the app opens on the common home with one card per feature and links to ea
   await page.getByRole('link', { name: '홈', exact: true }).click();
   expect(await page.evaluate(() => window.history.length)).toBe(entries);
   await expect(page.getByRole('link', { name: '홈', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['다음 이동', '대기 중인 제안', '최근 실행 상태']);
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['다음 이동', '새 추천 루틴', '최근 실행 상태']);
   await expect(page.getByRole('main').getByText('연결 전')).toHaveCount(2);
   await expect(page.getByRole('main').getByText('시험 자료', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await page.getByRole('link', { name: '근거와 제안 열기', exact: true }).click();
+  await page.getByRole('link', { name: '추천 루틴 보기', exact: true }).click();
   await expect(page).toHaveURL(/#\/context$/);
-  await expect(page.getByRole('heading', { name: '근거와 제안', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '추천 루틴', exact: true })).toBeVisible();
   await expect(page.getByRole('main')).toBeFocused();
 });
 
@@ -122,7 +122,7 @@ test('portrait windows keep the menu at the bottom on phone and car', async ({ p
   await expect(page.getByRole('heading', { name: '오늘의 이동', exact: true })).toBeVisible();
   const carMenu = (await menuOf(page).boundingBox())!;
   expect(carMenu.y + carMenu.height).toBe(800);
-  const carLink = menuOf(page).getByRole('link', { name: '제안', exact: true });
+  const carLink = menuOf(page).getByRole('link', { name: '추천', exact: true });
   expect((await carLink.boundingBox())!.height).toBeGreaterThanOrEqual(64);
   await expect(carLink).toHaveCSS('font-size', '18px');
   expect(await menuOf(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -145,7 +145,7 @@ test('landscape car windows use a left rail and show the home without scrolling'
   await expect(vehicle).toBeInViewport({ ratio: 1 });
   expect(await vehicle.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBeGreaterThan(0);
   await expect(mapOf(page)).toBeInViewport({ ratio: 1 });
-  const proposal = page.getByRole('link', { name: '대기 중인 제안 연결 전', exact: true });
+  const proposal = page.getByRole('link', { name: '새 추천 루틴 연결 전', exact: true });
   await expect(proposal).toBeInViewport({ ratio: 1 });
   expect((await proposal.boundingBox())!.height).toBeGreaterThanOrEqual(64);
   await page.screenshot({ path: 'local-artifacts/frontend/car-landscape.png' });

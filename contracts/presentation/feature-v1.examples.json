@@ -5,7 +5,7 @@
       "value": {
         "id": "context",
         "path": "/context",
-        "label": "근거와 제안"
+        "label": "추천"
       }
     },
     {
@@ -32,7 +32,7 @@
       "value": {
         "id": "context",
         "path": "context",
-        "label": "근거와 제안"
+        "label": "추천"
       }
     },
     {
@@ -40,7 +40,7 @@
       "value": {
         "id": "context",
         "path": "https://example.invalid",
-        "label": "근거와 제안"
+        "label": "추천"
       }
     },
     {
@@ -56,7 +56,7 @@
       "value": {
         "id": "context",
         "path": "/context",
-        "label": "근거와 제안",
+        "label": "추천",
         "action": "start-vehicle"
       }
     },
@@ -65,7 +65,7 @@
       "value": {
         "id": "Bad ID",
         "path": "/context",
-        "label": "근거와 제안"
+        "label": "추천"
       }
     }
   ]
