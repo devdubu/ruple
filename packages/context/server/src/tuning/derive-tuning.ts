@@ -1,11 +1,22 @@
 // Turns the user's reactions into what later judgments must respect (design v0.1 D2, D3). Pure function.
 // The values are our own judgment and are to be adjusted after measuring on the synthetic history.
+// A first rejection rests the proposal for a time that follows the routine's own rhythm (2026-11-12): a fixed 90 days
+// cost a commuter about 64 working days and a five-weekly car wash about two visits. Measured in quality/rejection.ts.
 
-export const TUNING_METHOD_VERSION = 'tuning-v1';
+export const TUNING_METHOD_VERSION = 'tuning-v2';
 const DAY = 86_400_000;
 
 export const tuningRule = {
-  rejectSuppressDays: 90,
+  /** Commute: two weeks, about ten working days. */
+  commuteRejectHoldDays: 14,
+  /** Long-cycle visit: two of the user's own intervals, kept within these bounds. */
+  intervalRejectHoldFactor: 2,
+  intervalRejectHoldMinDays: 30,
+  intervalRejectHoldMaxDays: 180,
+  /** Maintenance: until the time limit of the rejected reminder, and at least this long. A newer service ends it earlier. */
+  maintenanceRejectHoldMinDays: 30,
+  /** An adjustment card, an ask card with no interval yet, or a condition that cannot be read. */
+  rejectHoldFallbackDays: 90,
   rejectsToBlock: 2,
   postponesToSuppress: 2,
   postponeSuppressDays: 90,
@@ -28,6 +39,8 @@ export interface Reaction {
   at: Date;
   kind: ReactionKind;
   modification?: unknown;
+  /** The condition of the proposal version that was answered; sets how long a rejection rests. */
+  condition?: unknown;
 }
 
 export type TuningReason = 'rejected' | 'rejected_twice' | 'postponed_twice' | 'routine_deleted' | 'routine_disabled';
@@ -50,6 +63,25 @@ export interface Tuning {
 
 const addDays = (at: Date, days: number) => new Date(at.getTime() + days * DAY);
 
+/** When a first rejection of a proposal with this condition stops resting. */
+export function rejectHoldUntil(condition: unknown, at: Date): Date {
+  const c = (condition ?? {}) as { kind?: string; adjustment?: unknown; intervalDays?: number | null; dueByTimeAt?: string };
+  const rule = tuningRule;
+  if (c.adjustment) return addDays(at, rule.rejectHoldFallbackDays);
+  if (c.kind === 'commute') return addDays(at, rule.commuteRejectHoldDays);
+  if (c.kind === 'accumulation' && typeof c.intervalDays === 'number' && c.intervalDays > 0) {
+    const days = Math.min(Math.max(c.intervalDays * rule.intervalRejectHoldFactor, rule.intervalRejectHoldMinDays),
+      rule.intervalRejectHoldMaxDays);
+    return addDays(at, days);
+  }
+  if (c.kind === 'maintenance' && c.dueByTimeAt) {
+    const due = new Date(c.dueByTimeAt);
+    const least = addDays(at, rule.maintenanceRejectHoldMinDays);
+    return Number.isNaN(due.getTime()) || due < least ? least : due;
+  }
+  return addDays(at, rule.rejectHoldFallbackDays);
+}
+
 function apply(tuning: Tuning, reaction: Reaction) {
   tuning.lastReactionAt = reaction.at;
   const hold = (reason: TuningReason, until: Date | null, blocked = false) => {
@@ -67,7 +99,7 @@ function apply(tuning: Tuning, reaction: Reaction) {
     case 'rejected':
       tuning.rejectCount += 1; tuning.postponeStreak = 0;
       if (tuning.rejectCount >= tuningRule.rejectsToBlock) hold('rejected_twice', null, true);
-      else hold('rejected', addDays(reaction.at, tuningRule.rejectSuppressDays));
+      else hold('rejected', rejectHoldUntil(reaction.condition, reaction.at));
       break;
     case 'postponed':
       tuning.postponeStreak += 1;

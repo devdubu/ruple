@@ -69,9 +69,11 @@ export interface CommuteDecision {
   days: CommuteDay[];
   evidenceIds: string[];
   includesSynthetic: boolean;
+  /** Set when the departure comes only from the days after the user turned down an earlier time (commute-store). */
+  sinceRejection?: { days: number; matchedDays: number; toleranceMin: number };
 }
 
-const seoulDate = (at: Date) => new Date(at.getTime() + SEOUL_OFFSET_MS).toISOString().slice(0, 10);
+export const seoulDate = (at: Date) => new Date(at.getTime() + SEOUL_OFFSET_MS).toISOString().slice(0, 10);
 const seoulMinutes = (at: Date) => {
   const local = new Date(at.getTime() + SEOUL_OFFSET_MS);
   return local.getUTCHours() * 60 + local.getUTCMinutes();
@@ -115,7 +117,7 @@ function median(values: number[]): number {
   return sorted[Math.floor((sorted.length - 1) / 2)];
 }
 
-function scoreDays(days: CommuteDay[]) {
+export function scoreDays(days: CommuteDay[]) {
   const timed = days.filter((d) => d.departureMin !== undefined).map((d) => d.departureMin as number);
   const center = timed.length ? median(timed) : undefined;
   const matched = center === undefined ? 0 : timed.filter((m) => Math.abs(m - center) <= commuteRule.toleranceMin).length;
@@ -123,7 +125,7 @@ function scoreDays(days: CommuteDay[]) {
   return { center, timed: timed.length, matched, required, met: days.length > 0 && matched >= required };
 }
 
-const confidenceOf = (matched: number) => matched >= commuteRule.frequentDays ? 'frequent'
+export const confidenceOf = (matched: number) => matched >= commuteRule.frequentDays ? 'frequent'
   : matched >= commuteRule.sometimesDays ? 'sometimes' : undefined;
 
 export function judgeCommute(input: CommuteInput): CommuteDecision {

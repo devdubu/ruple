@@ -1,6 +1,8 @@
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
+import { conditionChanged, type CommuteCondition } from '../proposal/conditions';
+import { afterRejection } from './after-rejection';
 import type { DataMode, Db } from '../runtime-types';
 import { proposalSlot, recomputeTuning } from '../tuning/tuning-store';
 import { COMMUTE_METHOD_VERSION, commuteRule, judgeCommute, type CommuteDecision, type CommuteInput, type VisitInput } from './judge-commute';
@@ -51,6 +53,10 @@ export async function readCommuteInput(db: Db, subjectRef: string, dataMode: Dat
 }
 
 function explanation(decision: CommuteDecision): string {
+  if (decision.sinceRejection && decision.outcome === 'timed_proposal') {
+    return `지난번 제안 뒤 평일 ${decision.sinceRejection.days}일 중 ${decision.sinceRejection.matchedDays}일, `
+      + `${decision.departure} 전후(±${decision.sinceRejection.toleranceMin}분)에 출발했습니다.`;
+  }
   if (decision.outcome === 'timed_proposal') {
     return `최근 4주 평일 ${decision.observedDays}일 중 ${decision.matchedDays}일, ${decision.departure} 전후(±${commuteRule.toleranceMin}분)에 출발했습니다.`;
   }
@@ -59,25 +65,47 @@ function explanation(decision: CommuteDecision): string {
     : '등록한 회사가 있어 출근 시각을 확인하려고 합니다.';
 }
 
+/** The latest rejection of this proposal, when it still falls inside the judgment window. */
+async function latestRejection(tx: Db, proposalId: string, windowStart: Date) {
+  const [row] = await tx.select({ at: schema.proposalResponse.respondedAt, condition: schema.routineProposal.estimatedCondition })
+    .from(schema.proposalResponse)
+    .innerJoin(schema.routineProposal, and(eq(schema.routineProposal.proposalId, schema.proposalResponse.proposalId),
+      eq(schema.routineProposal.version, schema.proposalResponse.version)))
+    .where(and(eq(schema.proposalResponse.proposalId, proposalId), eq(schema.proposalResponse.response, 'rejected')))
+    .orderBy(desc(schema.proposalResponse.respondedAt)).limit(1);
+  return row && row.at > windowStart ? { at: row.at, departure: (row.condition as CommuteCondition).departure } : null;
+}
+
 /**
  * Saves the pattern and proposal for a decision. Returns the IDs written (existing rows are kept).
  * One proposal per subject and place. Once it exists, later judgments write nothing unless the user's reactions
  * allow a new version (proposalSlot), so no pattern row is left without a proposal.
  */
-export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: DataMode, decision: CommuteDecision) {
-  if (decision.outcome === 'observing' || !decision.placeId) return {};
-  const placeId = decision.placeId;
-  const now = decision.windowEnd;
-  const usedIds = decision.days.flatMap((d) => [d.arrivalEvidenceId, d.departureEvidenceId].filter(Boolean) as string[]);
-  const registrationIds = decision.evidenceIds.filter((id) => !usedIds.includes(id));
-  const timed = decision.outcome === 'timed_proposal';
+export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: DataMode, judged: CommuteDecision) {
+  if (judged.outcome === 'observing' || !judged.placeId) return {};
+  const placeId = judged.placeId;
+  const now = judged.windowEnd;
   const proposalId = stableId(`proposal:${subjectRef}:commute:${placeId}`);
 
   return db.transaction(async (tx) => {
     const [target] = await tx.select().from(schema.place).where(eq(schema.place.id, placeId));
     if (target?.learningExcludedAt || target?.usageStoppedAt) return {};
-    const slot = await proposalSlot(tx, proposalId, now, { from: 'confirm', to: timed ? 'timed' : 'confirm' });
+    // After a rejection only the days since then are judged (after-rejection.ts).
+    const rejection = await latestRejection(tx, proposalId, judged.windowStart);
+    const paths = rejection ? afterRejection(judged, rejection.at, rejection.departure) : null;
+    const settled = paths?.afterRest ?? judged;
+    const condition = (d: CommuteDecision): CommuteCondition =>
+      ({ kind: 'commute', weekdays: WEEKDAYS, departure: d.departure ?? null, timeZone: TIME_ZONE });
+    const early = paths?.early ?? null;
+    const slot = await proposalSlot(tx, proposalId, now,
+      { from: 'confirm', to: settled.outcome === 'timed_proposal' ? 'timed' : 'confirm' },
+      (rejected) => early !== null && conditionChanged(rejected, condition(early)));
     if (!slot.write) return { patternId: slot.patternId ?? undefined, proposalId, proposalCreated: false };
+    const decision = slot.early && early ? early : settled;
+    if (decision.outcome === 'observing') return { proposalId, proposalCreated: false };
+    const usedIds = decision.days.flatMap((d) => [d.arrivalEvidenceId, d.departureEvidenceId].filter(Boolean) as string[]);
+    const registrationIds = decision.evidenceIds.filter((id) => !usedIds.includes(id));
+    const timed = decision.outcome === 'timed_proposal';
     const { version } = slot;
 
     let patternId: string | undefined;
@@ -102,7 +130,8 @@ export async function saveCommuteDecision(db: Db, subjectRef: string, dataMode: 
       proposalId, version, subjectRef, dataMode, proposalType: 'movement', routineKind: 'commute',
       mode: timed ? 'timed' : 'confirm', confidenceLevel: timed ? decision.confidence ?? null : null, placeId, patternId,
       estimatedCondition: { kind: 'commute', weekdays: slot.userValue?.weekdays ?? WEEKDAYS,
-        departure: slot.userValue?.departureLocalTime ?? decision.departure ?? null, timeZone: TIME_ZONE },
+        // Coming back early means the time has moved, so an older time the user set must not cover it.
+        departure: (slot.early ? undefined : slot.userValue?.departureLocalTime) ?? decision.departure ?? null, timeZone: TIME_ZONE },
       checkItems: timed ? ['departure_time', 'weekdays'] : ['departure_time'],
       explanation: explanation(decision), explanationSource: 'template', status: 'proposed', includesSynthetic: decision.includesSynthetic, createdAt: now,
     }).onConflictDoNothing().returning({ proposalId: schema.routineProposal.proposalId });

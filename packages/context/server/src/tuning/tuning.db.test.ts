@@ -44,11 +44,12 @@ describe.skipIf(!url)('reactions shape later proposals on the local database', (
   };
   const judge = (tx: Db, day: number) => runAccumulationJudgment(tx, subject, 'test', at(day));
 
-  it('brings a rejected proposal back only after 90 days, as a new version', () => inRolledBackTransaction(async (tx) => {
+  it('brings a rejected car wash back after two of its intervals, as a new version', () => inRolledBackTransaction(async (tx) => {
+    const intervalDays = ((await latest(tx)).estimatedCondition as { intervalDays: number }).intervalDays;
     await answer(tx, 1, 1, 'rejected');
-    await judge(tx, 60);
+    await judge(tx, 1 + intervalDays * 2 - 1);
     expect(await latest(tx)).toMatchObject({ version: 1, status: 'rejected' });
-    await judge(tx, 92);
+    await judge(tx, 1 + intervalDays * 2);
     expect(await latest(tx)).toMatchObject({ version: 2, status: 'proposed' });
   }));
 

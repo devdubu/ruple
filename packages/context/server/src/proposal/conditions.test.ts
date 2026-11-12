@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvedCondition, type AccumulationCondition } from './conditions';
+import { approvedCondition, conditionChanged, type AccumulationCondition, type CommuteCondition, type MaintenanceCondition } from './conditions';
 
 const ask: AccumulationCondition = {
   kind: 'accumulation', intervalDays: 35, thresholdSource: null, lastVisitId: 'v', lastVisitAt: '2026-06-27T04:50:00.000Z',
@@ -15,5 +15,36 @@ describe('approved condition', () => {
   it('an interval the user picked is the user source', () => {
     const c = approvedCondition(ask, { intervalDays: 30 }) as AccumulationCondition;
     expect(c).toMatchObject({ intervalDays: 30, thresholdSource: 'user', nextDueAt: '2026-07-27T04:50:00.000Z' });
+  });
+});
+
+describe('changed since a rejection', () => {
+  const commute = (departure: string | null): CommuteCondition => ({ kind: 'commute', weekdays: [1, 2, 3, 4, 5], departure, timeZone: 'Asia/Seoul' });
+  const every = (intervalDays: number | null): AccumulationCondition => ({ ...ask, intervalDays });
+  const service = (visitId: string) => ({ kind: 'maintenance', visitId }) as MaintenanceCondition;
+
+  it('counts a departure 20 minutes or more away as changed', () => {
+    expect(conditionChanged(commute('08:05'), commute('08:20'))).toBe(false);
+    expect(conditionChanged(commute('08:05'), commute('08:25'))).toBe(true);
+    expect(conditionChanged(commute('08:05'), commute('07:40'))).toBe(true);
+  });
+
+  it('counts an interval more than a quarter away as changed', () => {
+    expect(conditionChanged(every(35), every(43))).toBe(false);
+    expect(conditionChanged(every(35), every(44))).toBe(true);
+    expect(conditionChanged(every(35), every(26))).toBe(true);
+  });
+
+  it('counts a newer service as changed', () => {
+    expect(conditionChanged(service('v1'), service('v1'))).toBe(false);
+    expect(conditionChanged(service('v1'), service('v2'))).toBe(true);
+  });
+
+  it('never counts what it cannot compare', () => {
+    expect(conditionChanged(commute(null), commute('09:00'))).toBe(false);
+    expect(conditionChanged(every(null), every(60))).toBe(false);
+    expect(conditionChanged(null, commute('09:00'))).toBe(false);
+    expect(conditionChanged(every(35), commute('09:00'))).toBe(false);
+    expect(conditionChanged({ ...commute('08:05'), adjustment: { reason: 'drift' } }, commute('09:00'))).toBe(false);
   });
 });

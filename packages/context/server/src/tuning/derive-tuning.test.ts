@@ -7,11 +7,33 @@ const r = (n: number, kind: ReactionKind, modification?: unknown): Reaction => (
 const one = (...reactions: Reaction[]) => deriveTuning(reactions)[0];
 
 describe('reaction rules', () => {
-  it('holds a rejected proposal for 90 days, then lets it return', () => {
-    const t = one(r(0, 'rejected'));
+  const rejectedWith = (condition: unknown) => one({ ...r(0, 'rejected'), condition });
+  const restsFor = (condition: unknown, days: number) => {
+    const t = rejectedWith(condition);
     expect(t).toMatchObject({ reason: 'rejected', blocked: false, rejectCount: 1 });
-    expect(isSuppressed(t, day(tuningRule.rejectSuppressDays - 1))).toBe(true);
-    expect(isSuppressed(t, day(tuningRule.rejectSuppressDays))).toBe(false);
+    expect(isSuppressed(t, day(days - 1))).toBe(true);
+    expect(isSuppressed(t, day(days))).toBe(false);
+  };
+
+  it('rests a rejected commute for two weeks', () => {
+    restsFor({ kind: 'commute', departure: '08:05' }, tuningRule.commuteRejectHoldDays);
+  });
+
+  it('rests a rejected long-cycle visit for two of its intervals, within bounds', () => {
+    restsFor({ kind: 'accumulation', intervalDays: 35 }, 70);
+    restsFor({ kind: 'accumulation', intervalDays: 14 }, tuningRule.intervalRejectHoldMinDays);
+    restsFor({ kind: 'accumulation', intervalDays: 120 }, tuningRule.intervalRejectHoldMaxDays);
+  });
+
+  it('rests a rejected maintenance reminder until its time limit, and at least a month', () => {
+    restsFor({ kind: 'maintenance', dueByTimeAt: day(200).toISOString() }, 200);
+    restsFor({ kind: 'maintenance', dueByTimeAt: day(3).toISOString() }, tuningRule.maintenanceRejectHoldMinDays);
+  });
+
+  it('keeps 90 days for an adjustment, an ask card without an interval, and an unknown condition', () => {
+    restsFor({ kind: 'commute', departure: '08:40', adjustment: { reason: 'drift' } }, tuningRule.rejectHoldFallbackDays);
+    restsFor({ kind: 'accumulation', intervalDays: null }, tuningRule.rejectHoldFallbackDays);
+    restsFor(undefined, tuningRule.rejectHoldFallbackDays);
   });
 
   it('blocks a proposal rejected twice until the user lifts it', () => {

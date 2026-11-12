@@ -57,6 +57,37 @@ export interface Modification { departureLocalTime?: string; weekdays?: number[]
 
 const DAY = 86_400_000;
 
+/**
+ * What must differ from a rejected condition before the proposal may come back while it is still resting (2026-11-12).
+ * The same bands as the adjustment rules (tuning/adjustment-rules.ts), our own judgment.
+ */
+export const changedConditionRule = { departureMin: 20, intervalRatio: 0.25 } as const;
+
+export const minutesOf = (time: string | null | undefined) => {
+  const match = /^(\d{2}):(\d{2})$/.exec(time ?? '');
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+
+/**
+ * True when what the records now suggest is clearly not what the user turned down: another departure time, another
+ * interval, or a newer service. A condition that cannot be compared never counts as changed.
+ */
+export function conditionChanged(rejected: unknown, next: ProposalCondition): boolean {
+  const before = rejected as Partial<ProposalCondition> | null;
+  if (!before || before.kind !== next.kind || 'adjustment' in before && before.adjustment) return false;
+  if (next.kind === 'commute') {
+    const was = minutesOf((before as CommuteCondition).departure);
+    const now = minutesOf(next.departure);
+    return was !== null && now !== null && Math.abs(now - was) >= changedConditionRule.departureMin;
+  }
+  if (next.kind === 'accumulation') {
+    const was = (before as AccumulationCondition).intervalDays;
+    const now = next.intervalDays;
+    return typeof was === 'number' && was > 0 && now !== null && Math.abs(now - was) > was * changedConditionRule.intervalRatio;
+  }
+  return (before as MaintenanceCondition).visitId !== next.visitId;
+}
+
 /** Track B never fires a date already past, so an overdue date moves to 09:00 Seoul time the next day (track B answer B1). */
 export function deliverableDueAt(dueAt: Date, now: Date): Date {
   if (dueAt.getTime() > now.getTime()) return dueAt;
