@@ -67,7 +67,6 @@ describe('executions on the mock source', () => {
   });
 
   it('offers only the commands the server allows and hides snooze on guidance runs', async () => {
-    const user = userEvent.setup();
     renderPage();
     await screen.findAllByTestId('execution-row');
     const planned = within(rows()[1]);
