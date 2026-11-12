@@ -261,6 +261,11 @@ public final class CollectorService extends Service {
 
     /** Values without a subscription, and those the emulator does not support, which are reported as such. */
     private void readOnce() {
+        // On the emulator the gear listener also delivers the current gear when it is registered (2026-11-12 log), but the SDK
+        // does not document that. Reading it here keeps the gear known at start on any car and refills a missed change within
+        // a minute; it is sent only when it differs from the last value.
+        this.<VehicleGear>read("gear", (ok, fail) -> gear.getCurrentGearSelectionState(ok, fail),
+                v -> text("gear", v == null ? null : v.name()));
         this.<Float>read("cabin_temperature_c", (ok, fail) -> hvac.getHvacTemperatureCurrent(driverSeat, ok, fail),
                 v -> number("cabin_temperature_c", v, "C"));
         this.<Boolean>read("door_lock", (ok, fail) -> door.getDoorLockState(allDoors, ok, fail),
