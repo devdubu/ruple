@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createApiClient } from '@ruple/platform-client';
 import { describe, expect, it } from 'vitest';
 import { decodeExecution, decodePastPage, decodeTodayList } from './decode';
+import { statusText } from './model';
 import { sampleExecutions } from './sample-data';
 import { createApiExecutionSource } from './sources';
 
@@ -51,6 +52,17 @@ describeWithContract('execution contract examples', () => {
     }
     expect(decoded).toBeGreaterThan(3);
     expect(todayExample).toBeDefined();
+  });
+
+  it('reads a run with a pending cancel request as cancel requested, and an older server without the field as not', () => {
+    const example = examples.valid.find((item) => item.name === 'execution-cancel-requested')?.value as Record<string, unknown> | undefined;
+    expect(example).toBeDefined();
+    const execution = decodeExecution(example);
+    expect(execution).toMatchObject({ status: 'accepted', cancelRequestedAt: '2026-11-02T22:28:00.000Z', allowed: { cancel: false } });
+    expect(statusText(execution)).toBe('취소 요청 중');
+    const older = { ...example };
+    delete older.cancelRequestedAt;
+    expect(statusText(decodeExecution(older))).toBe('차량 접수');
   });
 
   it('rejects an execution whose allowed flags are missing', () => {

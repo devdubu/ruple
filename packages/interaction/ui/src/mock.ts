@@ -26,7 +26,7 @@ export function allowedCommands(execution: Execution, now: Date): AllowedCommand
   const s = execution.status;
   return {
     snooze: (s === 'planned' || s === 'due') && execution.snoozeCount < MAX_SNOOZES,
-    cancel: s !== 'succeeded' && s !== 'cancelled' && s !== 'expired',
+    cancel: s !== 'succeeded' && s !== 'cancelled' && s !== 'expired' && !(activeStatuses.includes(s) && execution.cancelRequestedAt !== null),
     retry: (s === 'failed' || s === 'unconfirmed' || s === 'expired') && Date.parse(execution.dueAt) + RETRY_WINDOW_MS > now.getTime(),
     confirmNow: s === 'planned' || s === 'snoozed',
   };
@@ -88,10 +88,11 @@ export function createMockExecutionSource(): MockExecutionSource {
           return dispatch(execution, { snoozedUntil: null });
         case 'cancel': {
           if (!allowed.cancel) throw conflict();
-          if (!activeStatuses.includes(execution.status)) return view(move(execution, 'cancelled', 'user', { cancelReason: 'user_cancel', snoozedUntil: null }));
-          // 차량에 이미 요청한 건: 취소 요청만 받고(202) 차량 보고로 취소된다. 목업은 다음 읽기 때 취소돼 있다.
-          const before = view(execution);
-          move(execution, 'cancelled', 'vehicle_report', { cancelReason: 'user_cancel' });
+          // 알림 건은 차량 동작이 없어 전달된 뒤에도 바로 취소된다.
+          if (!activeStatuses.includes(execution.status) || execution.action.type === 'notify') return view(move(execution, 'cancelled', 'user', { cancelReason: 'user_cancel', snoozedUntil: null }));
+          // 차량에 이미 요청한 건: 취소 요청만 받고(202) 차량 보고로 취소된다. 응답은 취소 요청 중, 목업은 다음 읽기 때 취소돼 있다.
+          const before = view({ ...execution, cancelRequestedAt: now().toISOString() });
+          move(execution, 'cancelled', 'vehicle_report', { cancelReason: 'user_cancel', cancelRequestedAt: before.cancelRequestedAt });
           return before;
         }
         case 'retry':

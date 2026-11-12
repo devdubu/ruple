@@ -122,6 +122,11 @@ export class MemoryRoutineStore implements RoutineStore {
         s.executions.set(execution.id, clone({ ...existing, ...execution }));
         s.events.push(clone(event));
       },
+      async markCancelRequested(executionId, at) {
+        const existing = s.executions.get(executionId);
+        if (!existing) throw new Error('execution not found');
+        s.executions.set(executionId, clone({ ...existing, cancelRequestedAt: at }));
+      },
       async findExecution(subjectRef, executionId) {
         const row = s.executions.get(executionId);
         return row && row.subjectRef === subjectRef ? clone(row) : null;

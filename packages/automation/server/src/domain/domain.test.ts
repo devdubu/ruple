@@ -194,6 +194,9 @@ describe('execution transitions', () => {
     expect(transition(requested, { type: 'snooze', commandRef: 'cmd-s' }, c)).toMatchObject({ ok: false, code: 'conflict' });
     expect(step(requested, { type: 'vehicle_report', status: 'cancelled', reportRef: 'r1' }, c).execution).toMatchObject({ status: 'cancelled', cancelReason: 'user_cancel' });
     expect(step(requested, { type: 'cancel', reason: 'consent_revoked' }, c).execution.cancelReason).toBe('consent_revoked');
+    // 알림 건은 차량 동작이 없어 전달된 뒤에도 바로 취소됩니다.
+    const n = ctx('2026-11-03T22:20:00Z', 'notify');
+    expect(step(requested, { type: 'cancel', reason: 'user_cancel', commandRef: 'cmd-c' }, n).execution).toMatchObject({ status: 'cancelled', cancelReason: 'user_cancel' });
   });
 
   it('treats delivery as success for notify routines and ignores vehicle reports for them', () => {

@@ -75,6 +75,14 @@ describe('ExecutionService.applyReport', () => {
     expect(store.snapshot().outbox.filter((o) => o.eventType === 'RoutineReaction')).toHaveLength(0);
   });
 
+  it('cancels a delivered reminder right away because no vehicle has to confirm it', async () => {
+    const id = await requested({ type: 'notify', message: '세차한 지 3개월이 지났어요' });
+    const cancelled = await service.cancel(actor, id, { commandRef: 'cmd-cancel' });
+    expect(cancelled.status).toBe(200);
+    expect(view(cancelled)).toMatchObject({ status: 'cancelled', cancelReason: 'user_cancel', cancelRequestedAt: null, allowed: { cancel: false } });
+    expect(store.snapshot().outbox.map((o) => o.eventType)).not.toContain('ExecutionCancelRequested');
+  });
+
   it('finishes a reminder run when the screen reports delivery, and fails it when undelivered', async () => {
     const id = await requested({ type: 'notify', message: '세차한 지 3개월이 지났어요' });
     expect(view(await service.applyReport(actor, id, { reportRef: 'delivery-1', kind: 'delivery_receipt', status: 'delivered' })).status).toBe('succeeded');

@@ -14,7 +14,7 @@ const gym: Place = { poiId: 'TEST-POI-0003', name: '헬스장', address: '서울
 const carwash: Place = { poiId: 'TEST-POI-0005', name: '시험 세차장', address: '서울특별시 시험구 시험로 5', category: 'OTHER' };
 
 const none = { snooze: false, cancel: false, retry: false, confirmNow: false };
-const base = { kind: 'movement' as const, action: { type: 'navigate' as const }, attempt: 0, snoozedUntil: null, snoozeCount: 0, cancelReason: null, lastError: null };
+const base = { kind: 'movement' as const, action: { type: 'navigate' as const }, attempt: 0, snoozedUntil: null, snoozeCount: 0, cancelReason: null, lastError: null, cancelRequestedAt: null };
 
 // allowed는 목업 저장소가 읽을 때마다 상태와 시각으로 다시 계산한다. 여기 값은 자리만 채운다.
 export const sampleExecutions: Execution[] = [

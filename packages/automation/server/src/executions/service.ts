@@ -35,6 +35,8 @@ export interface ExecutionView {
   expiresAt: string | null;
   cancelReason: string | null;
   lastError: string | null;
+  /** 차량에 취소 요청을 보낸 시각. 값이 있으면 "취소 요청 중"이며 차량 보고(cancelled)가 와야 취소됩니다 */
+  cancelRequestedAt: string | null;
   statusChangedAt: string;
   /** 지금 이 사용자가 누를 수 있는 명령. 서버가 다시 검사하므로 화면은 버튼만 숨깁니다 */
   allowed: AllowedUserCommands;
@@ -128,17 +130,21 @@ export class ExecutionService {
   }
 
   /**
-   * 취소. 예정 단계는 바로 취소(200)하고, 차량에 요청한 뒤라면 상태를 바꾸지 않고 취소 요청만 보냅니다(202).
+   * 취소. 예정 단계는 바로 취소(200)하고, 길안내 건을 차량에 요청한 뒤라면 상태를 바꾸지 않고 취소 요청만 보냅니다(202).
+   * 알림 건은 차량 동작이 없어 전달된 뒤에도 바로 취소(200)합니다.
    * 그 건은 차량 보고(cancelled)가 와야 취소로 확정됩니다. 저장과 전달은 다릅니다.
+   * 취소 요청을 보낸 시각은 실행 건에 적어 화면이 "취소 요청 중"을 보여주고, 다시 눌러도 요청을 또 보내지 않습니다.
    */
   cancel(actor: Actor, executionId: string, input: ExecutionCommandInput): Promise<ReceiptResult> {
     return this.command(actor, executionId, input, async (uow, now, execution, version, policy) => {
-      if (ACTIVE_STATUSES.includes(execution.status)) {
+      if (ACTIVE_STATUSES.includes(execution.status) && version.action.type === 'navigate') {
+        if (execution.cancelRequestedAt) throw new RoutineError('state_conflict', 'cancel already requested');
         await uow.appendOutbox({
           aggregateKind: 'execution', aggregateId: execution.id, eventType: 'ExecutionCancelRequested', createdAt: now,
           payload: { executionId: execution.id, reason: 'user_cancel', commandRef: input.commandRef, vehicleActionRef: execution.vehicleActionRef },
         });
-        return { status: 202, body: await this.view(uow, execution, now) };
+        await uow.markCancelRequested(execution.id, now);
+        return { status: 202, body: await this.view(uow, { ...execution, cancelRequestedAt: now }, now) };
       }
       const result = transition(execution, { type: 'cancel', reason: 'user_cancel', commandRef: input.commandRef }, { now, actionType: version.action.type, policy });
       if (!result.ok) throw new RoutineError('state_conflict', result.code);
@@ -250,7 +256,7 @@ export class ExecutionService {
         dueAt: execution.dueAt.toISOString(), status: execution.status, attempt: execution.attempt,
         snoozedUntil: execution.snoozedUntil?.toISOString() ?? null, snoozeCount: execution.snoozeCount,
         expiresAt: execution.expiresAt?.toISOString() ?? null, cancelReason: execution.cancelReason, lastError: execution.lastError,
-        statusChangedAt: execution.statusChangedAt.toISOString(),
+        cancelRequestedAt: execution.cancelRequestedAt?.toISOString() ?? null, statusChangedAt: execution.statusChangedAt.toISOString(),
         allowed: allowedUserCommands(execution, now, policy),
         timeline: withTimeline
           ? events.filter((e) => e.executionId === execution.id).map((e) => ({ status: e.toStatus, at: e.at.toISOString(), source: e.source }))

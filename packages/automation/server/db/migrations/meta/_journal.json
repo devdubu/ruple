@@ -15,6 +15,13 @@
       "when": 1793794274810,
       "tag": "0001_routines_and_executions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794468681444,
+      "tag": "0002_execution_cancel_requested",
+      "breakpoints": true
     }
   ]
 }

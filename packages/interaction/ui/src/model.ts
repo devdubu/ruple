@@ -33,6 +33,8 @@ export interface Execution {
   expiresAt: string | null;
   cancelReason: string | null;
   lastError: string | null;
+  /** 차량에 취소 요청을 보낸 시각. 값이 있으면 취소 요청 중이고 차량 보고가 와야 취소된다 */
+  cancelRequestedAt: string | null;
   statusChangedAt: string;
   allowed: AllowedCommands;
   /** 전이 이력. 지난 실행 목록에서는 null */
@@ -71,8 +73,12 @@ export const statusLabel: Record<ExecutionStatus, string> = {
   succeeded: '길안내 종료', failed: '실패', unconfirmed: '확인 안 됨', cancelled: '취소', expired: '지남',
 };
 
-/** 알림형 건은 차량 동작이 없다. 전달 대기 → 전달됨(열린 상태) → 연기·확인·지남으로 읽는다. 길안내 건은 statusLabel 그대로. */
-export function statusText(execution: Pick<Execution, 'status' | 'action'>): string {
+/**
+ * 알림형 건은 차량 동작이 없다. 전달 대기 → 전달됨(열린 상태) → 연기·확인·지남으로 읽는다. 길안내 건은 statusLabel 그대로.
+ * 차량에 요청한 뒤 취소를 눌러 둔 건은 차량이 확인할 때까지 "취소 요청 중". 상태는 아직 그대로다.
+ */
+export function statusText(execution: Pick<Execution, 'status' | 'action' | 'cancelRequestedAt'>): string {
+  if (execution.cancelRequestedAt && activeStatuses.includes(execution.status)) return '취소 요청 중';
   if (execution.action.type !== 'notify') return statusLabel[execution.status];
   switch (execution.status) {
     case 'requested': return '알림 전달 대기';

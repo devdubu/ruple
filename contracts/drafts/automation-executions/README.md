@@ -1,7 +1,7 @@
 # automation-executions 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
-- 검토 버전: `0.2.0`(2026-11-09, interaction의 보고 수신 `POST /executions/{id}/reports` 추가). 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.3.0`(2026-11-12, 실행 건에 `cancelRequestedAt` 추가. 0.2.0은 2026-11-09 interaction의 보고 수신 `POST /executions/{id}/reports` 추가). 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: automation-api (M4 조건 판정·실행 조정, 트랙 B). 실행 건 상태는 `ruple_automation`의 `execution`이 정본
 - 소비 서비스·화면: 트랙 B 화면(interaction-ui "실행과 알림", automation-ui 홈 카드, 폰·차량 프로필)
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 B 담당자 작성(2026-11-07) / 🚧 검토 전 / 🚧 프로젝트 책임자 확인 전
@@ -18,8 +18,8 @@
 | 항목 | 결정 내용 |
 | --- | --- |
 | 호출 또는 이벤트 | HTTP, `/api/v1/executions` 아래. `GET /executions?view=today\|past&tz=&cursor=&limit=`, `GET /executions/{id}`, `POST /executions/{id}/snooze`, `/confirm-now`, `/cancel`, `/retry`. interaction 전용 `POST /executions/{id}/reports` |
-| 입력·정상 출력 | 명령 본문 `executionCommand`(예시 `command`), 보고 본문 `executionReport`(`report-vehicle-accepted`, `report-vehicle-failed`, `report-delivery-delivered`). 출력 `todayList`(`today-planned-and-in-progress`, `today-empty`), `pastPage`(`past-page-with-more`, `past-page-last`), `execution`(`execution-snoozed`, `execution-failed-retryable`) |
-| 정상 응답 코드·접수 의미 | 조회 200. 명령은 상태가 바뀌었으면 200. 취소인데 이미 차량에 요청한 건이면 **202**이고 상태는 그대로입니다. 차량에 취소 요청을 보냈다는 뜻이지 취소됐다는 뜻이 아닙니다 |
+| 입력·정상 출력 | 명령 본문 `executionCommand`(예시 `command`), 보고 본문 `executionReport`(`report-vehicle-accepted`, `report-vehicle-failed`, `report-delivery-delivered`). 출력 `todayList`(`today-planned-and-in-progress`, `today-empty`), `pastPage`(`past-page-with-more`, `past-page-last`), `execution`(`execution-snoozed`, `execution-failed-retryable`, `execution-cancel-requested`) |
+| 정상 응답 코드·접수 의미 | 조회 200. 명령은 상태가 바뀌었으면 200. 취소인데 길안내 건을 이미 차량에 요청했으면 **202**이고 상태는 그대로입니다. 차량에 취소 요청을 보냈다는 뜻이지 취소됐다는 뜻이 아니며, 응답과 이후 조회의 `cancelRequestedAt`에 보낸 시각이 남고 `allowed.cancel`은 false가 됩니다 |
 | 인증·인가 | 공통 가드가 확인한 신원의 `userId`를 소유자로 씁니다. 다른 사용자의 실행 건은 404 |
 | 사용자·기기·차량 맥락 | 신원의 `deviceId`는 명령 영수증에 기록. 차량은 쓰지 않습니다 |
 | 조회·빈 결과·페이지 | 오늘은 페이지 없음(빈 목록 `{ "items": [] }`). 지난 실행은 `(dueAt, id)` 내림차순 키셋 커서로 `limit`(1~50, 기본 20)건씩. `nextCursor`가 null이면 끝 |
@@ -36,6 +36,7 @@
 - `timeline`: 전이 이력(at 오름차순, `source`로 누가 바꿨는지). 차량 보고 시각이 있으면 그 시각입니다.
 - `routineName`·`target`: 실행 당시 루틴 버전의 값. 루틴을 수정·삭제해도 지난 기록은 그대로입니다.
 - `lastError`: 차량·전달이 보고한 원문. 화면에는 "실패"만 보여주고 원문은 보여주지 않습니다.
+- `cancelRequestedAt`: 차량에 요청한 뒤 취소를 눌러 취소 요청을 보낸 시각. 값이 있으면 화면은 "취소 요청 중"으로 보여주고 취소 버튼을 숨깁니다. 상태 전이가 아니라 `timeline`·`statusChangedAt`은 그대로이고, 차량 보고(cancelled)가 와야 `cancelled`가 됩니다. 다시 시도하면 null로 돌아갑니다.
 
 ## interaction의 보고 수신
 
@@ -63,11 +64,11 @@ M4는 차량 작업 요청(`VehicleActionRequest`)과 표시 요청(`Presentatio
 | 항목 | 결정 내용 |
 | --- | --- |
 | 식별·연관 관계 | 실행 건 `id`(서버 UUID). `routineId`·`routineVersion`으로 루틴 API와 이어집니다. `x-request-id`는 추적용이고 `commandRef`와 다릅니다 |
-| 상태 소유권·전이 | automation만 바꿉니다. 사용자 명령: `snooze` planned·due→snoozed, `confirm-now` planned·snoozed→due, `cancel` planned·due·snoozed→cancelled(`user_cancel`), `retry` failed·unconfirmed·expired→due(attempt+1). 시스템: snoozed→planned(깨어남), planned·due·requested→expired, in_progress→unconfirmed. 차량 보고: requested→accepted→in_progress→succeeded, 진행 중→failed·cancelled |
+| 상태 소유권·전이 | automation만 바꿉니다. 사용자 명령: `snooze` planned·due→snoozed, `confirm-now` planned·snoozed→due, `cancel` planned·due·snoozed→cancelled(`user_cancel`; 알림 건은 전달된 뒤에도 바로 cancelled), `retry` failed·unconfirmed·expired→due(attempt+1). 시스템: snoozed→planned(깨어남), planned·due·requested→expired, in_progress→unconfirmed. 차량 보고: requested→accepted→in_progress→succeeded, 진행 중→failed·cancelled |
 | 버전·충돌 | 실행 건에는 버전이 없습니다. 현재 상태에서 허용되지 않는 명령은 409이고 화면은 재조회합니다. 폰과 차에서 연달아 누르면 뒤의 것이 409 |
 | 중복 요청·재전달 | `commandRef`로 사용자 범위 중복 방지. 같은 키·같은 내용은 처음 응답(상태 코드 포함) 재생, 같은 키·다른 내용은 409. 영수증은 상태 변경과 같은 트랜잭션 |
 | 시각·유효기간 | 연기 간격·횟수는 알림 정책(기본 7일·3회 🚧 트랙 B가 정한 값). 다시 시도는 예정 +3시간 안에만. 모든 시각은 UTC RFC 3339 |
-| 취소·응답 불명 | 차량에 요청한 뒤의 취소는 202로 접수만 하고 차량 보고(cancelled)가 와야 `cancelled`가 됩니다. 응답 유실 시 같은 `commandRef`로 재요청하면 처음 결과를 받습니다 |
+| 취소·응답 불명 | 길안내 건을 차량에 요청한 뒤의 취소는 202로 접수만 하고 차량 보고(cancelled)가 와야 `cancelled`가 됩니다. 취소 요청 중(`cancelRequestedAt` 있음)에 새 `commandRef`로 다시 취소하면 409이고 차량에 두 번 보내지 않습니다. 응답 유실 시 같은 `commandRef`로 재요청하면 처음 결과를 받습니다 |
 
 ## 오류와 의존성
 

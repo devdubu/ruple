@@ -37,6 +37,8 @@ export interface ExecutionState {
   vehicleActionRef: string | null;
   presentationRef: string | null;
   lastError: string | null;
+  /** 차량에 요청한 뒤 사용자가 취소를 눌러 차량에 취소 요청을 보낸 시각. 차량 보고(cancelled)가 와야 취소됩니다. 다시 시도하면 지웁니다 */
+  cancelRequestedAt: Date | null;
   /** 지금 상태가 된 시각. 미확인 판정에 씁니다. */
   statusChangedAt: Date;
 }
@@ -88,7 +90,7 @@ export function createPlanned(input: {
   const execution: ExecutionState = {
     id: input.id, routineId: input.routineId, routineVersion: input.routineVersion, dueAt: input.dueAt,
     status: 'planned', cancelReason: null, attempt: 0, snoozedUntil: null, snoozeCount: 0, expiresAt: input.expiresAt,
-    vehicleActionRef: null, presentationRef: null, lastError: null, statusChangedAt: input.now,
+    vehicleActionRef: null, presentationRef: null, lastError: null, cancelRequestedAt: null, statusChangedAt: input.now,
   };
   return { execution, event: event(execution, null, 'planned', 'system', input.now, input.now) };
 }
@@ -200,15 +202,16 @@ export function transition(current: ExecutionState, command: ExecutionCommand, c
 
     case 'cancel':
       if (['succeeded', 'cancelled', 'expired'].includes(s)) return fail('conflict');
-      // requested 이후의 취소는 차량에 취소 요청을 보내고 확인을 기다려야 합니다. 그 확인은 vehicle_report(cancelled)로 옵니다.
-      if (ACTIVE_STATUSES.includes(s) && command.reason !== 'consent_revoked') return fail('conflict');
+      // 길안내 건의 requested 이후 취소는 차량에 취소 요청을 보내고 확인을 기다려야 합니다. 그 확인은 vehicle_report(cancelled)로 옵니다.
+      // 알림 건은 차량 동작이 없으므로 전달된 뒤에도 바로 취소합니다. 확인을 기다릴 상대가 없습니다.
+      if (ACTIVE_STATUSES.includes(s) && ctx.actionType === 'navigate' && command.reason !== 'consent_revoked') return fail('conflict');
       return move('cancelled', command.commandRef ? 'user' : 'system', { cancelReason: command.reason, snoozedUntil: null }, { commandRef: command.commandRef });
 
     case 'retry':
       if (!RETRYABLE_STATUSES.includes(s)) return fail('conflict');
       if (current.dueAt.getTime() + RETRY_WINDOW_MS <= ctx.now.getTime()) return fail('retry_window_passed');
       // 같은 실행 건에서 attempt를 올리고 due로 돌아갑니다. 판정 루프가 새 차량 작업을 내고 request_issued로 requested를 만듭니다.
-      return move('due', 'user', { attempt: current.attempt + 1, lastError: null, vehicleActionRef: null, presentationRef: null, expiresAt: new Date(ctx.now.getTime() + EXPIRY_MS) }, { commandRef: command.commandRef });
+      return move('due', 'user', { attempt: current.attempt + 1, lastError: null, vehicleActionRef: null, presentationRef: null, cancelRequestedAt: null, expiresAt: new Date(ctx.now.getTime() + EXPIRY_MS) }, { commandRef: command.commandRef });
 
     case 'expire':
       if (s !== 'planned' && s !== 'due' && s !== 'requested') return fail('conflict');
@@ -235,7 +238,7 @@ function event(
 export interface AllowedUserCommands {
   /** "다음에". 예정 단계에서만, 최대 횟수 안에서 */
   snooze: boolean;
-  /** 취소. 차량에 요청한 뒤라면 취소 요청을 보내고 확인을 기다립니다 */
+  /** 취소. 차량에 요청한 뒤라면 취소 요청을 보내고 확인을 기다립니다. 이미 취소 요청을 보낸 건은 다시 누를 수 없습니다 */
   cancel: boolean;
   /** "다시 시도". 실패·확인 안 됨·만료 건에서 예정 시각 +3시간 안에만 */
   retry: boolean;
@@ -248,7 +251,7 @@ export function allowedUserCommands(execution: ExecutionState, now: Date, policy
   const s = execution.status;
   return {
     snooze: (s === 'planned' || s === 'due') && execution.snoozeCount < policy.maxSnoozes,
-    cancel: !['succeeded', 'cancelled', 'expired'].includes(s),
+    cancel: !['succeeded', 'cancelled', 'expired'].includes(s) && !(ACTIVE_STATUSES.includes(s) && execution.cancelRequestedAt !== null),
     retry: RETRYABLE_STATUSES.includes(s) && execution.dueAt.getTime() + RETRY_WINDOW_MS > now.getTime(),
     confirmNow: s === 'planned' || s === 'snoozed',
   };

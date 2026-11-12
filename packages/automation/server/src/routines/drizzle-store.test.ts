@@ -123,7 +123,7 @@ describe.skipIf(!url)('ExecutionService against ruple_automation', () => {
         const dueAt = new Date(`${day}T18:30:00+09:00`);
         const execution = {
           id: randomUUID(), routineId, routineVersion: 1, dueAt, status: 'succeeded' as const, cancelReason: null, attempt: 0,
-          snoozedUntil: null, snoozeCount: 0, expiresAt: null, vehicleActionRef: `va-${i}`, presentationRef: null, lastError: null, statusChangedAt: dueAt,
+          snoozedUntil: null, snoozeCount: 0, expiresAt: null, vehicleActionRef: `va-${i}`, presentationRef: null, lastError: null, cancelRequestedAt: null, statusChangedAt: dueAt,
         };
         await uow.insertExecution(execution, { subjectRef: actor.subjectRef, vehicleRef: actor.vehicleRef, dataMode: 'test' },
           { executionId: execution.id, fromStatus: null, toStatus: 'succeeded', source: 'vehicle_report', commandRef: null, reportRef: null, at: dueAt, receivedAt: dueAt, payload: null });

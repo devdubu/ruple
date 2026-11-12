@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruple:contract:automation-executions:0.2.0",
+  "$id": "urn:ruple:contract:automation-executions:0.3.0",
   "title": "DRAFT automation-executions",
   "description": "M4·M6 실행 건 API(automation-api /api/v1/executions)의 응답과 명령 본문. 오늘 목록·지난 실행 목록·한 건 조회, 연기·취소·다시 시도·지금 출발. 공통 오류 응답은 platform-http@1.0.0을 그대로 씁니다.",
   "oneOf": [
@@ -75,7 +75,7 @@
       "type": "object",
       "required": [
         "id", "routineId", "routineVersion", "routineName", "kind", "action", "target", "dueAt", "status", "attempt",
-        "snoozedUntil", "snoozeCount", "expiresAt", "cancelReason", "lastError", "statusChangedAt", "allowed", "timeline"
+        "snoozedUntil", "snoozeCount", "expiresAt", "cancelReason", "lastError", "cancelRequestedAt", "statusChangedAt", "allowed", "timeline"
       ],
       "additionalProperties": false,
       "properties": {
@@ -94,6 +94,7 @@
         "expiresAt": { "description": "접수 없이 기다릴 수 있는 마지막 시각", "$ref": "#/$defs/nullableInstant" },
         "cancelReason": { "oneOf": [{ "enum": ["user_cancel", "user_skip", "routine_changed", "routine_deleted", "consent_revoked"] }, { "type": "null" }] },
         "lastError": { "description": "차량·전달이 보고한 마지막 실패 내용. 화면에 그대로 보여주지 않습니다", "type": ["string", "null"], "maxLength": 500 },
+        "cancelRequestedAt": { "description": "차량에 요청한 뒤 취소를 눌러 취소 요청을 보낸 시각. 값이 있으면 취소 요청 중이며 차량 보고(cancelled)가 와야 cancelled가 됩니다. 다시 시도하면 null", "$ref": "#/$defs/nullableInstant" },
         "statusChangedAt": { "$ref": "#/$defs/instant" },
         "allowed": { "$ref": "#/$defs/allowed" },
         "timeline": {

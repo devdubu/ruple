@@ -66,7 +66,8 @@ export function decodeExecution(value: unknown): Execution {
     action: decodeAction(v.action), target: decodeTarget(v.target), dueAt: str(v.dueAt, 'dueAt'), status: oneOf(v.status, 'status', statuses),
     attempt: num(v.attempt, 'attempt'), snoozedUntil: nullableStr(v.snoozedUntil, 'snoozedUntil'), snoozeCount: num(v.snoozeCount, 'snoozeCount'),
     expiresAt: nullableStr(v.expiresAt, 'expiresAt'), cancelReason: nullableStr(v.cancelReason, 'cancelReason'), lastError: nullableStr(v.lastError, 'lastError'),
-    statusChangedAt: str(v.statusChangedAt, 'statusChangedAt'),
+    // 0.2.0 서버는 이 필드가 없다. 없으면 취소 요청 중이 아닌 것으로 읽는다.
+    cancelRequestedAt: nullableStr(v.cancelRequestedAt ?? null, 'cancelRequestedAt'), statusChangedAt: str(v.statusChangedAt, 'statusChangedAt'),
     allowed: { snooze: bool(allowed.snooze, 'snooze'), cancel: bool(allowed.cancel, 'cancel'), retry: bool(allowed.retry, 'retry'), confirmNow: bool(allowed.confirmNow, 'confirmNow') },
     timeline: v.timeline === null ? null : arr(v.timeline, 'timeline', decodeTimelineEntry),
   };
