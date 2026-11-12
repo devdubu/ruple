@@ -263,9 +263,10 @@ public final class CollectorService extends Service {
     private void readOnce() {
         // On the emulator the gear listener also delivers the current gear when it is registered (2026-11-12 log), but the SDK
         // does not document that. Reading it here keeps the gear known at start on any car and refills a missed change within
-        // a minute; it is sent only when it differs from the last value.
+        // a minute. It is sent even when unchanged: the server treats a gear not confirmed for three minutes as unknown, so a
+        // stopped collector cannot leave a stale "parked" behind (moment.ts gearFreshMin).
         this.<VehicleGear>read("gear", (ok, fail) -> gear.getCurrentGearSelectionState(ok, fail),
-                v -> text("gear", v == null ? null : v.name()));
+                v -> confirm("gear", v == null ? null : v.name()));
         this.<Float>read("cabin_temperature_c", (ok, fail) -> hvac.getHvacTemperatureCurrent(driverSeat, ok, fail),
                 v -> number("cabin_temperature_c", v, "C"));
         this.<Boolean>read("door_lock", (ok, fail) -> door.getDoorLockState(allDoors, ok, fail),
@@ -349,6 +350,13 @@ public final class CollectorService extends Service {
 
     private void text(String metric, String value) {
         if (value == null || !changed(metric, value)) return;
+        send(base("vehicle_state").putOpt("metric", metric).putOpt("outcome", "received").putOpt("valueText", value).build());
+    }
+
+    /** Sends the value even when unchanged, so the server can tell the reading still holds. */
+    private void confirm(String metric, String value) {
+        if (value == null) return;
+        synchronized (lastSent) { lastSent.put(metric, value); }
         send(base("vehicle_state").putOpt("metric", metric).putOpt("outcome", "received").putOpt("valueText", value).build());
     }
 

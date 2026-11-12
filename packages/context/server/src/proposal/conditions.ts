@@ -81,6 +81,9 @@ export function conditionChanged(rejected: unknown, next: ProposalCondition): bo
     return was !== null && now !== null && Math.abs(now - was) >= changedConditionRule.departureMin;
   }
   if (next.kind === 'accumulation') {
+    // An interval the user set is not what the records said, so the records differing from it is not news: without
+    // this the card the user just turned down would come back on the next judgment with the recorded interval.
+    if ((before as AccumulationCondition).thresholdSource === 'user') return false;
     const was = (before as AccumulationCondition).intervalDays;
     const now = next.intervalDays;
     return typeof was === 'number' && was > 0 && now !== null && Math.abs(now - was) > was * changedConditionRule.intervalRatio;

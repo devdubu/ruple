@@ -47,4 +47,9 @@ describe('changed since a rejection', () => {
     expect(conditionChanged(every(35), commute('09:00'))).toBe(false);
     expect(conditionChanged({ ...commute('08:05'), adjustment: { reason: 'drift' } }, commute('09:00'))).toBe(false);
   });
+
+  it('does not count the records differing from an interval the user set (review 2026-11-12 #1)', () => {
+    expect(conditionChanged({ ...every(60), thresholdSource: 'user' }, every(35))).toBe(false);
+    expect(conditionChanged({ ...every(60), thresholdSource: 'history' }, every(35))).toBe(true);
+  });
 });

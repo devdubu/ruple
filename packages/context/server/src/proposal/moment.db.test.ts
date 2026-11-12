@@ -30,10 +30,11 @@ describe.skipIf(!url)('proposals for the moment on the local database', () => {
       });
     } catch (error) { if (!(error instanceof RolledBack)) throw error; }
   }
-  async function gear(tx: Db, value: string, at: Date) {
+  async function gear(tx: Db, value: string | null, at: Date, confirmedAt?: Date) {
     const id = randomUUID();
     await tx.insert(schema.evidence).values({ id, subjectRef: subject, dataMode: 'test', dataOrigin: 'synthetic_seed', usageScope: 'allowed',
-      kind: 'vehicle_state', source: 'vehicle', basis: 'observed', status: 'present', receivedAt: at, observedAt: at });
+      kind: 'vehicle_state', source: 'vehicle', basis: 'observed', status: value === null ? 'fetch_failed' : 'present',
+      receivedAt: at, observedAt: at, lastConfirmedAt: confirmedAt ?? at });
     await tx.insert(schema.vehicleStateReading).values({ evidenceId: id, metric: 'gear', valueText: value });
   }
   const list = (tx: Db, now: Date, surface?: 'phone' | 'car') =>
@@ -46,6 +47,24 @@ describe.skipIf(!url)('proposals for the moment on the local database', () => {
     expect((await list(tx, noon, 'car')).proposals).toHaveLength(0);
     await gear(tx, 'GEAR_PARK', new Date(noon.getTime() - 1_000));
     expect((await list(tx, noon, 'car')).proposals).toHaveLength(1);
+  }));
+
+  it('keeps driving when a later gear read fails, since a failed read says nothing (review 2026-11-12 #2)', () => withCommuteCard(async (tx) => {
+    const noon = new Date('2026-11-02T12:00:00+09:00');
+    await gear(tx, 'GEAR_DRIVE', new Date(noon.getTime() - 60_000));
+    await gear(tx, null, new Date(noon.getTime() - 10_000));
+    expect((await list(tx, noon, 'car')).proposals).toHaveLength(0);
+  }));
+
+  it('treats a gear no longer confirmed as unknown, and a resent one as still holding (review 2026-11-12 #3)', () => withCommuteCard(async (tx) => {
+    const noon = new Date('2026-11-02T12:00:00+09:00');
+    const hourAgo = new Date(noon.getTime() - 3_600_000);
+    // Driving an hour ago and confirmed a minute ago: still driving.
+    await gear(tx, 'GEAR_DRIVE', hourAgo, new Date(noon.getTime() - 60_000));
+    expect((await list(tx, noon, 'car')).proposals).toHaveLength(0);
+    // The same reading, five minutes later with nothing new: the collector has stopped, so the state is unknown (one card).
+    const later = new Date(noon.getTime() + 5 * 60_000);
+    expect((await list(tx, later, 'car')).proposals).toHaveLength(1);
   }));
 
   it('holds the commute card back on the phone around its departure, and not without a surface', () => withCommuteCard(async (tx) => {
