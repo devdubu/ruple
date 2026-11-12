@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canonical, decideCommand, requestDigest } from './command';
 import {
-  canDispatchGuidance, computeExpiresAt, createPlanned, isWithinLeadTime, pendingTimeout, transition,
+  allowedUserCommands, canDispatchGuidance, computeExpiresAt, createPlanned, isWithinLeadTime, pendingTimeout, transition,
   type ExecutionState, type TransitionContext,
 } from './execution';
 import { DEFAULT_POLICY, resolvePolicy } from './policy';
@@ -199,15 +199,27 @@ describe('execution transitions', () => {
     expect(step(requested, { type: 'cancel', reason: 'user_cancel', commandRef: 'cmd-c' }, n).execution).toMatchObject({ status: 'cancelled', cancelReason: 'user_cancel' });
   });
 
-  it('treats delivery as success for notify routines and ignores vehicle reports for them', () => {
+  it('keeps a delivered reminder open as accepted, lets the user snooze it, and expires it untouched', () => {
     const c = ctx('2026-11-03T22:20:00Z', 'notify');
     const requested = step(step(base(), { type: 'mark_due' }, c).execution, { type: 'request_issued', presentationRef: 'pr-1' }, c).execution;
     expect(transition(requested, { type: 'vehicle_report', status: 'accepted', reportRef: 'r1' }, c)).toMatchObject({ ok: false, code: 'conflict' });
     const delivered = step(requested, { type: 'delivery_receipt', status: 'delivered', reportRef: 'd1' }, c);
-    expect(delivered.execution.status).toBe('succeeded');
+    expect(delivered.execution.status).toBe('accepted');
     expect(delivered.event.source).toBe('delivery_receipt');
     expect(step(requested, { type: 'delivery_receipt', status: 'undelivered', reportRef: 'd2', detail: 'no device' }, c).execution).toMatchObject({ status: 'failed', lastError: 'no device' });
     expect(transition(requested, { type: 'delivery_receipt', status: 'delivered', reportRef: 'd3' }, ctx('2026-11-03T22:20:00Z', 'navigate'))).toMatchObject({ ok: false, code: 'conflict' });
+    // 전달 전(requested)이든 뒤(accepted)든 알림은 "다음에"로 연기할 수 있다. 길안내 건은 그대로 막힌다.
+    expect(step(requested, { type: 'snooze', commandRef: 'cmd-a' }, c).execution).toMatchObject({ status: 'snoozed', snoozeCount: 1 });
+    expect(step(delivered.execution, { type: 'snooze', commandRef: 'cmd-b' }, c).execution).toMatchObject({ status: 'snoozed', snoozeCount: 1 });
+    expect(allowedUserCommands(delivered.execution, at('2026-11-03T22:20:00Z'), c.policy, 'notify').snooze).toBe(true);
+    expect(allowedUserCommands(delivered.execution, at('2026-11-03T22:20:00Z'), c.policy, 'navigate').snooze).toBe(false);
+    // 손대지 않은 전달 건은 만료 시각에 지남. 길안내 건의 accepted는 시계로 끝내지 않는다.
+    const expiry = delivered.execution.expiresAt!;
+    expect(pendingTimeout(delivered.execution, new Date(expiry.getTime() - 1), 'notify')).toBeNull();
+    expect(pendingTimeout(delivered.execution, expiry, 'notify')).toEqual({ type: 'expire' });
+    expect(pendingTimeout(delivered.execution, expiry, 'navigate')).toBeNull();
+    expect(step(delivered.execution, { type: 'expire' }, ctx(expiry.toISOString(), 'notify')).execution.status).toBe('expired');
+    expect(transition({ ...delivered.execution, status: 'accepted' }, { type: 'expire' }, ctx(expiry.toISOString(), 'navigate'))).toMatchObject({ ok: false, code: 'conflict' });
   });
 
   it('allows only one guidance per vehicle at a time', () => {

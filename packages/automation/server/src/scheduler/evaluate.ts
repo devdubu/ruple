@@ -84,7 +84,7 @@ async function applyTimeouts(
 ): Promise<ExecutionState[]> {
   const kept: ExecutionState[] = [];
   for (const execution of open) {
-    const command = pendingTimeout(execution, now);
+    const command = pendingTimeout(execution, now, version.action.type);
     if (!command) { kept.push(execution); continue; }
     const result = transition(execution, command, { now, actionType: version.action.type, policy });
     if (!result.ok) { kept.push(execution); continue; }

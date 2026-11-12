@@ -18,9 +18,9 @@
 | 사용자가 루틴 삭제 / 끔 / 다시 켬 | `routine_deleted` / `routine_disabled` / `routine_enabled` |
 | 다음 회차 건너뛰기, 예정 단계의 취소, 차량에 보낸 뒤 사용자 취소가 차량 보고로 확정됨 | `execution_skipped` |
 | 알림 연기 | `alert_snoozed` |
-| 길안내 종료 보고, 알림 전달됨 | `execution_succeeded` |
+| 길안내 종료 보고 | `execution_succeeded` |
 | 차량 실패 보고, 알림 전달 못 함 | `execution_failed` |
-| 요청 뒤 보고 없음 / 예정 시각 뒤 만료 | `execution_unconfirmed` / `execution_expired` |
+| 요청 뒤 보고 없음 / 예정 시각 뒤 만료(전달된 알림을 사용자가 손대지 않은 경우 포함) | `execution_unconfirmed` / `execution_expired` |
 
 - 루틴 변경·삭제로 자동 취소된 실행 건은 보내지 않습니다. 루틴 쪽 반응 하나로 충분합니다.
 - `eventId`는 트랙 B outbox 사건 ID, `occurredAt`은 전이 시각입니다. 답이 없으면 다시 보내고, `4xx`는 답한 것으로 두고 다시 보내지 않습니다.

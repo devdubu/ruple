@@ -51,7 +51,7 @@ M4는 차량 작업 요청(`VehicleActionRequest`)과 표시 요청(`Presentatio
 | | `succeeded` | in_progress → succeeded(길안내 종료. 도착이 아님) |
 | | `failed` | requested·accepted·in_progress → failed, `detail`을 `lastError`로 |
 | | `cancelled` | requested·accepted·in_progress → cancelled(차량이 취소를 확인) |
-| `delivery_receipt` | `delivered` | 알림 건 requested → succeeded(화면에 전달됨) |
+| `delivery_receipt` | `delivered` | 알림 건 requested → accepted(화면에 전달됨). 끝이 아니라 열린 상태이며, 사용자가 "다음에"로 연기하거나 손대지 않으면 만료 시각에 expired |
 | | `undelivered` | 알림 건 requested → failed |
 
 - 길안내 건은 차량 보고로만, 알림 건은 전달 결과로만 움직입니다. 바꿔 보내면 409.
@@ -64,7 +64,7 @@ M4는 차량 작업 요청(`VehicleActionRequest`)과 표시 요청(`Presentatio
 | 항목 | 결정 내용 |
 | --- | --- |
 | 식별·연관 관계 | 실행 건 `id`(서버 UUID). `routineId`·`routineVersion`으로 루틴 API와 이어집니다. `x-request-id`는 추적용이고 `commandRef`와 다릅니다 |
-| 상태 소유권·전이 | automation만 바꿉니다. 사용자 명령: `snooze` planned·due→snoozed, `confirm-now` planned·snoozed→due, `cancel` planned·due·snoozed→cancelled(`user_cancel`; 알림 건은 전달된 뒤에도 바로 cancelled), `retry` failed·unconfirmed·expired→due(attempt+1). 시스템: snoozed→planned(깨어남), planned·due·requested→expired, in_progress→unconfirmed. 차량 보고: requested→accepted→in_progress→succeeded, 진행 중→failed·cancelled |
+| 상태 소유권·전이 | automation만 바꿉니다. 사용자 명령: `snooze` planned·due→snoozed(알림 건은 requested·accepted에서도), `confirm-now` planned·snoozed→due, `cancel` planned·due·snoozed→cancelled(`user_cancel`; 알림 건은 전달된 뒤에도 바로 cancelled), `retry` failed·unconfirmed·expired→due(attempt+1). 시스템: snoozed→planned(깨어남), planned·due·requested→expired, in_progress→unconfirmed. 차량 보고: requested→accepted→in_progress→succeeded, 진행 중→failed·cancelled |
 | 버전·충돌 | 실행 건에는 버전이 없습니다. 현재 상태에서 허용되지 않는 명령은 409이고 화면은 재조회합니다. 폰과 차에서 연달아 누르면 뒤의 것이 409 |
 | 중복 요청·재전달 | `commandRef`로 사용자 범위 중복 방지. 같은 키·같은 내용은 처음 응답(상태 코드 포함) 재생, 같은 키·다른 내용은 409. 영수증은 상태 변경과 같은 트랜잭션 |
 | 시각·유효기간 | 연기 간격·횟수는 알림 정책(기본 7일·3회 🚧 트랙 B가 정한 값). 다시 시도는 예정 +3시간 안에만. 모든 시각은 UTC RFC 3339 |
