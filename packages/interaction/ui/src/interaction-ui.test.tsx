@@ -6,7 +6,7 @@ import { AppQueryProvider } from '@ruple/platform-client';
 import { DeviceProvider, ThemeProvider, type DeviceProfile } from '@ruple/presentation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockExecutions } from './data';
-import { CarTodayView, InteractionPage, TodayExecutions, type ExecutionCommands } from './index';
+import { CarTodayView, InteractionPage, LongCycleAlertCard, TodayExecutions, type ExecutionCommands } from './index';
 import { isOpenAlert, reportedAt, type Execution } from './model';
 import { sampleExecutions } from './sample-data';
 
@@ -162,6 +162,18 @@ describe('executions on the mock source', () => {
     await user.click(screen.getByRole('button', { name: '다음에' }));
     expect(await screen.findByText(/에 다시 알려드려요\./)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('alert-card')).not.toBeInTheDocument());
+  });
+
+  it('hides the visit button on both screens when the source has no visit confirmation', () => {
+    const alert = sampleExecutions[2];
+    const { unmount } = render(<LongCycleAlertCard execution={alert} commands={noop} />);
+    expect(screen.queryByRole('button', { name: '다녀왔어요' })).not.toBeInTheDocument();
+    expect(screen.getByText('방문 확인은 준비 중이에요.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다음에' })).toBeInTheDocument();
+    unmount();
+    render(<CarTodayView executions={[]} alerts={[alert]} commands={noop} />);
+    expect(screen.queryByRole('button', { name: '다녀왔어요' })).not.toBeInTheDocument();
+    expect(screen.getByText('방문 확인은 준비 중이에요.')).toBeInTheDocument();
   });
 
   it('resolves an alert from the phone through the mock-only visit confirmation', async () => {

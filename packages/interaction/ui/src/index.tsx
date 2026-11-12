@@ -213,7 +213,7 @@ export function PastExecutions({ source }: { source: ExecutionSource }) {
 }
 
 // 장주기 알림. 알림형 루틴의 끝나지 않은 실행 건이다. 차량 동작은 하지 않는다.
-// 🚧 "다녀왔어요"의 해소 계약은 트랙 A 방문 판정과 맞춘 뒤. 지금은 목업에서만 된다.
+// 🚧 "다녀왔어요"의 해소 계약은 트랙 A 방문 판정과 맞춘 뒤. 지금은 목업에서만 되고, API 모드에서는 버튼 대신 준비 중 안내만 둔다(눌리지 않는 버튼을 보이지 않는다).
 export function LongCycleAlertCard({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
   return <Card data-testid="alert-card" className="grid gap-6 border-0 p-6">
     <h3 className="text-xl font-semibold">{alertTitle(execution)}</h3>
@@ -221,11 +221,9 @@ export function LongCycleAlertCard({ execution, commands }: { execution: Executi
       <dt className={labelClass}>장소</dt><dd>{placeName(execution)}</dd>
       <dt className={labelClass}>알림 시각</dt><dd>{formatDateTime(execution.dueAt)}</dd>
     </dl>
-    <div className="grid grid-cols-2 gap-3">
+    <div className={`grid gap-3 ${commands.resolve ? 'grid-cols-2' : 'grid-cols-1'}`}>
       <Button variant="secondary" disabled={!execution.allowed.snooze} onClick={() => commands.snooze(execution)}>다음에</Button>
-      {commands.resolve
-        ? <Button onClick={() => commands.resolve?.(execution)}>다녀왔어요</Button>
-        : <Button disabled>다녀왔어요</Button>}
+      {commands.resolve && <Button onClick={() => commands.resolve?.(execution)}>다녀왔어요</Button>}
     </div>
     {!commands.resolve && <p className="text-sm text-muted-foreground">방문 확인은 준비 중이에요.</p>}
   </Card>;
@@ -241,10 +239,11 @@ export function CarTodayView({ executions, alerts, commands }: { executions: Exe
         <p className="text-xl text-muted-foreground">{placeName(alert)}</p>
       </div>
       {/* 차량 창이 절반 폭(분할 1:1, 세로)이면 버튼을 세로로 쌓는다. 자동 열 계산은 좁은 창에서도 2열을 잡아 카드가 넘쳤다. */}
-      <div className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
+      <div className={`grid max-w-2xl grid-cols-1 gap-4 sm:gap-6 ${commands.resolve ? 'sm:grid-cols-2' : ''}`}>
         <Button size="lg" variant="secondary" className="order-last sm:order-none" disabled={!alert.allowed.snooze} onClick={() => commands.snooze(alert)}>다음에</Button>
-        <Button size="lg" disabled={!commands.resolve} onClick={() => commands.resolve?.(alert)}>다녀왔어요</Button>
+        {commands.resolve && <Button size="lg" onClick={() => commands.resolve?.(alert)}>다녀왔어요</Button>}
       </div>
+      {!commands.resolve && <p className="text-lg text-muted-foreground">방문 확인은 준비 중이에요.</p>}
     </Card>)}
     <h2 className="text-xl font-medium text-muted-foreground">오늘 길안내</h2>
     {executions.length
