@@ -1,7 +1,7 @@
 # context-place-check 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음. 트랙 A 구현 있음(트랙 B 검토 전)
-- 검토 버전: `0.1.0`. 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.2.0`(2026-11-12, 조회 요청에 선택 칸 `surface` 추가, 응답 모양은 같음). `0.1.0`. 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: context(트랙 A). 답은 `ruple_context`의 `user_declaration`이 정본
 - 소비 서비스·화면: `추천` 화면의 정비소 확인 카드(폰)
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 A 담당자 작성(2026-11-10) / 🚧 트랙 B 담당자 검토 전 / 🚧 프로젝트 책임자 확인 전
@@ -14,7 +14,7 @@ Pleos 즐겨찾기 분류에는 정비소가 없어 정비소 방문을 스스�
 
 | 항목 | 결정 내용 |
 |---|---|
-| 조회 | `GET /api/v1/context/place-checks`. 응답은 `$defs/placeChecks` |
+| 조회 | `GET /api/v1/context/place-checks`. 선택 칸 `surface=phone|car`(기본 phone). 차량은 마지막 기어가 P일 때만 질문을 주고, 그 밖에는 빈 `checks`. 응답은 `$defs/placeChecks` |
 | 답변 | `POST /api/v1/context/place-checks/{placeId}/answer`. 입력 `$defs/placeCheckAnswer`, 응답 `200` `$defs/placeCheckResult` |
 | 인증·인가 | 서버가 확인한 신원의 장소와 방문만 |
 

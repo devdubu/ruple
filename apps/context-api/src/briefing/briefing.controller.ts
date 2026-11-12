@@ -11,6 +11,11 @@ class CommuteBriefingQuery {
   @IsOptional() @IsIn(['phone', 'car']) surface?: BriefingSurface;
 }
 
+class PlaceChecksQuery {
+  @ApiPropertyOptional({ enum: ['phone', 'car'], description: '차량이면 정차(P단) 중일 때만 묻습니다. 기본은 phone입니다.' })
+  @IsOptional() @IsIn(['phone', 'car']) surface?: BriefingSurface;
+}
+
 class PlaceSearchQuery {
   @ApiProperty({ description: '찾을 장소 이름. 내용은 서버에 저장되지 않습니다.' })
   @IsString() @Length(1, 50) keyword!: string;
@@ -47,8 +52,8 @@ export class BriefingController {
   }
 
   @Get('place-checks')
-  placeChecks(@Req() request: Request) {
-    return answer(this.briefing.placeChecks(principalOf(request)));
+  placeChecks(@Req() request: Request, @Query() query: PlaceChecksQuery) {
+    return answer(this.briefing.placeChecks(principalOf(request), query.surface ?? 'phone'));
   }
 
   @Post('place-checks/:placeId/answer')

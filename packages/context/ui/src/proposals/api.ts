@@ -1,4 +1,5 @@
 import { serviceQueryKey, useApiClient, useMutation, useQuery, useQueryClient } from '@ruple/platform-client';
+import { useDeviceProfile } from '@ruple/presentation';
 
 // Follows the draft contracts context-routine-proposal 0.2.0 and context-proposal-response 0.2.0.
 // 🚧 Move these types to @ruple/context-contracts when the contracts are registered.
@@ -62,11 +63,14 @@ function decodeResult(value: unknown): ResponseResult {
 
 const proposalsKey = serviceQueryKey('context', 'proposals');
 
+/** The server fits the list to the moment for this surface; in the car it is read again as the car stops or moves. */
 export function useProposals() {
   const api = useApiClient('context');
+  const surface = useDeviceProfile() === 'car' ? 'car' : 'phone';
   return useQuery({
-    queryKey: proposalsKey,
-    queryFn: ({ signal }) => api.get('/api/v1/context/proposals', decodeProposalList, { signal }),
+    queryKey: [...proposalsKey, surface],
+    queryFn: ({ signal }) => api.get(`/api/v1/context/proposals?surface=${surface}`, decodeProposalList, { signal }),
+    refetchInterval: surface === 'car' ? 30_000 : false,
   });
 }
 

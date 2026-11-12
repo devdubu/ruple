@@ -24,6 +24,9 @@ class HasChange implements ValidatorConstraintInterface {
 export class ListProposalsQuery {
   @ApiPropertyOptional({ enum: proposalStatuses, default: 'proposed' })
   @IfPresent() @IsIn(proposalStatuses) status?: ProposalStatus;
+
+  @ApiPropertyOptional({ enum: ['phone', 'car'], description: '보는 기기. 주면 지금 보여 줄 만한 추천만 고릅니다. 차량은 주행 중이면 비고, 정차 중이면 방금 다녀온 곳의 추천이 먼저 옵니다. 휴대폰은 출근 시각 전후 1시간에 그 출근 추천을 뺍니다.' })
+  @IfPresent() @IsIn(['phone', 'car']) surface?: 'phone' | 'car';
 }
 
 export class ModificationDto {

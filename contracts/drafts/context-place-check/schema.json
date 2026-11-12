@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruple:contract:context-place-check:0.1.0",
+  "$id": "urn:ruple:contract:context-place-check:0.2.0",
   "title": "DRAFT context-place-check",
   "description": "최근 방문한 곳이 정비소인지, 무엇을 정비했는지 사용자에게 묻고 답을 받는다. 앱 화면이 사용자 신원으로 트랙 A에 묻는다. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
   "$ref": "#/$defs/placeChecks",

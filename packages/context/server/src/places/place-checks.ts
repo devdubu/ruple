@@ -8,6 +8,8 @@ import type { StoredRoutes } from '../external/stored-routes';
 import type { PlaceMatch } from '../external/tmap-client';
 import { stableId } from '../ids';
 import { judgeSubject } from '../jobs/judgment-job';
+import { asksPlacesNow, type Surface } from '../proposal/moment';
+import { readMoment } from '../proposal/moment-store';
 import { ContextError, type DataMode, type Db, type Principal } from '../runtime-types';
 
 export type MaintenanceItem = (typeof maintenanceItemAnswers)[number];
@@ -77,9 +79,12 @@ async function answered(db: Db, subjectRef: string, placeIds: string[], visitIds
   };
 }
 
-export async function readPlaceChecks(db: Db, routes: StoredRoutes, principal: Principal, now: Date): Promise<PlaceChecks> {
+/** On the car, only while it is known to be parked (proposal/moment.ts); the phone always asks. */
+export async function readPlaceChecks(db: Db, routes: StoredRoutes, principal: Principal, now: Date, surface: Surface = 'phone'): Promise<PlaceChecks> {
   const subjectRef = principal.userId;
   const dataMode = await dataModeOf(db, principal);
+  const moment = await readMoment(db, subjectRef, surface, now, principal.vehicleId);
+  if (!asksPlacesNow(surface, moment.motion)) return { asOf: now.toISOString(), dataMode, checks: [] };
   const rows = await db.select({ visit: schema.placeVisit, place: schema.place }).from(schema.placeVisit)
     .innerJoin(schema.place, eq(schema.place.id, schema.placeVisit.placeId))
     .where(and(eq(schema.placeVisit.subjectRef, subjectRef), eq(schema.placeVisit.dataMode, dataMode),

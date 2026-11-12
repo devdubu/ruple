@@ -64,13 +64,17 @@ function CheckCard({ check }: { check: PlaceCheck }) {
   </Card>;
 }
 
-/** One question at a time, and never while driving. A failed lookup shows nothing: this card is optional. */
+/**
+ * One question at a time, and never while driving: in the car the server asks only while it is parked. Just after
+ * leaving a repair shop is when the user remembers best what was done. A failed lookup shows nothing: this card is optional.
+ */
 export function PlaceChecks() {
   const api = useApiClient('context');
-  const isCar = useDeviceProfile() === 'car';
+  const surface = useDeviceProfile() === 'car' ? 'car' : 'phone';
   const checks = useQuery({
-    queryKey: checksKey, enabled: !isCar, staleTime: 5 * 60_000, refetchOnWindowFocus: false,
-    queryFn: ({ signal }) => api.get('/api/v1/context/place-checks', decodeChecks, { signal }),
+    queryKey: [...checksKey, surface], staleTime: surface === 'car' ? 0 : 5 * 60_000, refetchOnWindowFocus: false,
+    refetchInterval: surface === 'car' ? 60_000 : false,
+    queryFn: ({ signal }) => api.get(`/api/v1/context/place-checks?surface=${surface}`, decodeChecks, { signal }),
   });
   const first = checks.data?.[0];
   return first ? <CheckCard key={first.visitId} check={first} /> : null;

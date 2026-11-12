@@ -1,7 +1,7 @@
 # context-routine-proposal 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
-- 검토 버전: `0.2.1`(2026-11-12, 출근 시각 기준 ±30분 → ±20분 설명·예시 문장 보정, 모양은 같음). `0.2.0`(2026-11-05, 장주기·정비 후보 추가). 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.3.0`(2026-11-12, 목록 요청에 선택 칸 `surface` 추가, 응답 모양은 같음). `0.2.1`(2026-11-12, 출근 시각 기준 ±30분 → ±20분 설명·예시 문장 보정, 모양은 같음). `0.2.0`(2026-11-05, 장주기·정비 후보 추가). 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: context-api(트랙 A, M2). 후보 상태는 `ruple_context`의 `routine_proposal`이 정본
 - 소비 서비스·화면: 트랙 A의 제안 화면(웹·차량 공통 웹 화면), 🚧 트랙 B의 제안 전달(M6 `PresentationRequest`)이 이 응답을 그대로 쓸지는 B 검토 필요
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 A 담당자 작성(2026-11-04, 0.2.0은 2026-11-05) / 🚧 트랙 B 담당자 검토 전 / 🚧 프로젝트 책임자 확인 전
@@ -27,7 +27,7 @@ DB의 표·열 이름, 판정 알고리즘, 근거 원본은 이 계약에 고�
 
 | 항목 | 결정 내용 |
 |---|---|
-| 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/proposals`(목록, 기본은 `status=proposed`. 승인 뒤 루틴 등록을 기다리는 후보는 응답할 수 없으므로 이 목록에서 빠짐), `GET /api/v1/context/proposals/{proposalId}`(한 건, 최신 판). 🚧 경로는 검토 후 확정 |
+| 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/proposals`(목록, 기본은 `status=proposed`. 승인 뒤 루틴 등록을 기다리는 후보는 응답할 수 없으므로 이 목록에서 빠짐. 선택 칸 `surface=phone|car`를 주면 지금 보여 줄 만한 후보만 고름: 차량은 마지막 기어가 P가 아니면 비고, P면 3시간 안에 다녀온 곳의 후보가 먼저 옴, 기어 기록이 없으면 그대로. 휴대폰은 출근 후보를 그 출근 요일의 출발 시각 전후 60분에 뺌), `GET /api/v1/context/proposals/{proposalId}`(한 건, 최신 판). 🚧 경로는 검토 후 확정 |
 | 입력·정상 출력 | 목록은 `$defs/proposalList`(예시 `list-with-timed-commute`, `empty-list`, `list-with-accumulation-propose`), 한 건은 `$defs/proposal`(예시 `confirm-commute-registered-only`, `accumulation-ask-registered-place`, `maintenance-approved-engine-oil`). 목록은 "이번엔 아니요"로 숨긴 후보도 뺌 |
 | 정상 응답 코드·접수 의미 | `200`. 조회 시점에 저장된 후보 상태를 돌려줌. 제안 화면에 전달·표시되었다는 뜻이 아님 |
 | 인증·인가 | 서버가 검증한 신원(`platform-http` `principal.userId`)의 후보만 돌려줌. 클라이언트가 보낸 사용자 값을 쓰지 않음 |
