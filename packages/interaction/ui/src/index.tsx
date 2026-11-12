@@ -25,7 +25,8 @@ function Toast() {
     return () => window.clearTimeout(timer);
   }, [notice]);
   if (!notice) return null;
-  return <div className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--nav-item-height)+2rem)] z-30 flex justify-center landscape:bottom-6 landscape:left-[calc(var(--rail-width)+1rem)]">
+  // 창 위쪽에 띄운다. 절반 폭 차량 창에서는 행동 버튼이 창 바닥에 오므로 아래쪽 토스트가 버튼을 덮는다. 가로 창은 오른쪽 위가 비어 있다.
+  return <div className="pointer-events-none fixed inset-x-4 top-[calc(var(--top-bar-height)+1rem)] z-30 flex justify-center landscape:top-4 landscape:right-4 landscape:left-auto landscape:justify-end">
     <p role="status" className="rounded-[var(--control-radius)] bg-primary px-4 py-3 text-sm text-primary-foreground shadow-lg">{notice.text}</p>
   </div>;
 }
@@ -234,14 +235,14 @@ export function LongCycleAlertCard({ execution, commands }: { execution: Executi
 export function CarTodayView({ executions, alerts, commands }: { executions: Execution[]; alerts: Execution[]; commands: ExecutionCommands }) {
   // 열을 minmax(0,1fr)로 묶는다. 자동 열이면 카드가 제목 한 줄 폭(max-content)으로 늘어나 절반 폭 창을 넘친다.
   return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 break-keep" data-testid="car-today">
-    {alerts.map((alert) => <Card key={alert.id} data-testid="alert-card" className="grid gap-6 border-0 p-8">
+    {alerts.map((alert) => <Card key={alert.id} data-testid="alert-card" className="grid gap-6 border-0 p-6 sm:p-8">
       <div className="grid gap-2">
-        <h2 className="text-3xl font-semibold">{alertTitle(alert)}</h2>
+        <h2 className="text-2xl font-semibold sm:text-3xl">{alertTitle(alert)}</h2>
         <p className="text-xl text-muted-foreground">{placeName(alert)}</p>
       </div>
       {/* 차량 창이 절반 폭(분할 1:1, 세로)이면 버튼을 세로로 쌓는다. 자동 열 계산은 좁은 창에서도 2열을 잡아 카드가 넘쳤다. */}
       <div className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-        <Button size="lg" variant="secondary" disabled={!alert.allowed.snooze} onClick={() => commands.snooze(alert)}>다음에</Button>
+        <Button size="lg" variant="secondary" className="order-last sm:order-none" disabled={!alert.allowed.snooze} onClick={() => commands.snooze(alert)}>다음에</Button>
         <Button size="lg" disabled={!commands.resolve} onClick={() => commands.resolve?.(alert)}>다녀왔어요</Button>
       </div>
     </Card>)}
@@ -251,11 +252,12 @@ export function CarTodayView({ executions, alerts, commands }: { executions: Exe
         {executions.map((execution) => {
           const failed = execution.status === 'failed';
           return <li key={execution.id} data-testid="execution-row" data-status={execution.status}>
-            <Card className="flex items-center gap-8 border-0 p-8">
-              <span className="shrink-0 text-2xl text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
-              <span className="min-w-0 flex-1 truncate text-2xl font-semibold">{execution.routineName}</span>
-              <span className={`shrink-0 text-xl ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{statusText(execution)}</span>
-              {execution.allowed.retry && <Button size="lg" variant="secondary" className="shrink-0" onClick={() => commands.retry(execution)}>다시 시도</Button>}
+            {/* 좁은 창: 첫 줄 시각·상태, 둘째 줄 이름. 한 줄에 다 두면 이름이 두세 글자로 잘린다. 넓은 창: 한 줄. */}
+            <Card className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-0 p-6 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-x-8 sm:p-8">
+              <span className="text-2xl text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
+              <span className="col-span-2 min-w-0 truncate text-2xl font-semibold sm:col-span-1">{execution.routineName}</span>
+              <span className={`col-start-2 row-start-1 justify-self-end text-xl sm:col-start-3 sm:justify-self-auto ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{statusText(execution)}</span>
+              {execution.allowed.retry && <Button size="lg" variant="secondary" className="col-span-2 sm:col-span-1" onClick={() => commands.retry(execution)}>다시 시도</Button>}
             </Card>
           </li>;
         })}
@@ -274,9 +276,9 @@ function CarExecutionView({ execution, commands, started: startedHere, onStarted
   const { allowed } = execution;
   const canStart = (execution.status === 'requested' || execution.status === 'accepted') && commands.start;
   // 길안내 확인이 먼저. 장주기 알림은 이 건을 처리한 뒤 오늘 목록에서 보여준다. 🚧 차량 팝업 여부·시점은 M4 알림 정책 미정.
-  return <div className="grid gap-12 break-keep" data-testid="car-execution">
+  return <div className="grid gap-8 break-keep sm:gap-12" data-testid="car-execution">
     <div className="grid gap-6">
-      <h1 className="text-4xl leading-tight font-semibold tracking-tight">
+      <h1 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
         {started ? `${place}로 안내 중` : `${place}로 길안내를 시작할까요?`}
       </h1>
       <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-6 gap-y-3 text-xl">
@@ -287,15 +289,16 @@ function CarExecutionView({ execution, commands, started: startedHere, onStarted
       {!started && !canStart && !allowed.confirmNow && <p className="text-xl text-muted-foreground">차량 앱이 안내를 시작하면 여기에 표시돼요.</p>}
     </div>
     {/* 버튼은 운전석(왼쪽)에서 손이 닿는 폭 안에 둔다. 본문은 화면 폭을 따라 넓어진다. */}
+    {/* 절반 폭 창에서는 세로로 쌓고 주 버튼을 위에 둔다. 두 열이면 '오늘은 안 할게요'가 두 줄로 꺾이고, 쌓으면 아래 버튼이 창 밖으로 밀린다. */}
     {started
-      ? <div className="grid max-w-2xl grid-cols-2 gap-6">
-        <Button size="lg" variant="secondary" onClick={onDismiss}>닫기</Button>
+      ? <div className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
+        <Button size="lg" variant="secondary" className="order-last sm:order-none" onClick={onDismiss}>닫기</Button>
         {commands.finish && <Button size="lg" onClick={() => { void commands.finish?.(execution); onDismiss(); }}>안내 종료</Button>}
       </div>
-      : <div className="grid max-w-2xl grid-cols-2 gap-6">
+      : <div className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
         {allowed.snooze
-          ? <Button size="lg" variant="secondary" onClick={() => commands.snooze(execution)}>나중에</Button>
-          : allowed.cancel && <Button size="lg" variant="secondary" onClick={() => { commands.cancel(execution); onDismiss(); }}>오늘은 안 할게요</Button>}
+          ? <Button size="lg" variant="secondary" className="order-last sm:order-none" onClick={() => commands.snooze(execution)}>나중에</Button>
+          : allowed.cancel && <Button size="lg" variant="secondary" className="order-last sm:order-none" onClick={() => { commands.cancel(execution); onDismiss(); }}>오늘은 안 할게요</Button>}
         {allowed.confirmNow
           ? <Button size="lg" onClick={() => commands.confirmNow(execution)}>지금 시작</Button>
           : canStart && <Button size="lg" onClick={() => { void commands.start?.(execution).then((ok) => { if (ok) onStarted(); }); }}>길안내 시작</Button>}
