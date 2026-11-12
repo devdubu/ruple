@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { commuteRule } from '../commute/judge-commute';
 import { ContextError, type Db } from '../runtime-types';
+import { byPriority } from './frequency-cap';
 import type { AccumulationCondition, AdjustmentNote, CommuteCondition, MaintenanceCondition } from './conditions';
 
 type ProposalStatus = 'proposed' | 'approved' | 'rejected' | 'superseded' | 'withdrawn';
@@ -168,7 +169,7 @@ export async function listProposals(db: Db, subjectRef: string, status: Proposal
     .filter((r) => r.status === status)
     .filter((r) => !(waiting && busy.has(`${r.proposalId}:${r.version}`)))
     .filter((r) => !(waiting && now && r.hiddenUntil && r.hiddenUntil > now))
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    .sort(byPriority);
   return { proposals: await Promise.all(rows.map((row) => toView(db, row))) };
 }
 

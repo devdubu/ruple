@@ -4,7 +4,7 @@
 // (quality/rejection.ts). So after a rejection only the days since then are judged:
 // - early: the departures since then clearly moved away from the rejected time (the adjustment rule, commuteDrift).
 //   This may come back before the rest ends.
-// - afterRest: the same days scored with the commute rule itself (±30 min on 70 %). Used once the rest is over.
+// - afterRest: the same days scored with the commute rule itself (±20 min on 70 %). Used once the rest is over.
 import { adjustmentRule, commuteDrift } from '../tuning/adjustment-rules';
 import { minutesOf } from '../proposal/conditions';
 import { commuteRule, confidenceOf, formatMinutes, scoreDays, seoulDate, type CommuteDecision } from './judge-commute';

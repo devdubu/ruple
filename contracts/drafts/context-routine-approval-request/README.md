@@ -1,7 +1,7 @@
 # context-routine-approval-request 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음. **최종 계약은 트랙 B 소유**(`ApproveOrCreateRoutine`, `Share/track-b-db.md`)이며, 이 초안은 트랙 A가 보낼 본문의 제안이다
-- 검토 버전: `0.1.0`. 트랙 B가 자기 계약으로 옮길 때 이름·버전을 정함
+- 검토 버전: `0.1.1`(2026-11-12, 예시 설명 문장만 보정). 트랙 B가 자기 계약으로 옮길 때 이름·버전을 정함
 - 생산자: context(트랙 A). 소비자·상태 소유: automation(트랙 B, M3)
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 A 담당자 작성(2026-11-05) / 🚧 트랙 B 담당자 검토 전 / 🚧 프로젝트 책임자 확인 전
 - 관련: 응답 계약 초안 `context-proposal-response` 0.2.0, 기준점 사건 초안 `context-baseline-updated`, 트랙 A 문서 "트랙 B 루틴 등록 요청 A 제안안 v0.1 초안"(기대 결과·질문 Q1~Q7)

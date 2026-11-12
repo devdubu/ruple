@@ -101,3 +101,47 @@ describe('judgeCommute', () => {
     expect(judgeCommute({ now: NOW, registered: { officePlaceId: OFFICE }, visits }).observedDays).toBe(0);
   });
 });
+
+describe('commute weekdays', () => {
+  const registered = { homePlaceId: HOME, officePlaceId: OFFICE };
+  const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+  const judge = (dates: string[]) => judgeCommute({ now: NOW, registered, visits: dates.flatMap((d) => trip(d, '08:05')) });
+
+  /** Weekdays of the eight weeks before NOW: the weekday window is 56 days. */
+  const eightWeeks = Array.from({ length: 56 }, (_, i) => new Date(Date.parse('2026-09-07T00:00:00Z') + i * 86_400_000).toISOString().slice(0, 10))
+    .filter((d) => ![0, 6].includes(weekdayOf(d)));
+
+  it('learns a four-day week from eight weeks', () => {
+    expect(judge(eightWeeks.filter((d) => weekdayOf(d) !== 5)).weekdays).toEqual([1, 2, 3, 4]);
+  });
+
+  it('does not drop a weekday from four weeks alone', () => {
+    expect(judge(WEEKDAYS.filter((d) => weekdayOf(d) !== 5)).weekdays).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('keeps a weekday the user missed only on public holidays', () => {
+    // 5 October (substitute for 개천절) and 9 October (한글날) are holidays.
+    const decision = judge(WEEKDAYS.filter((d) => d !== '2026-10-05' && d !== '2026-10-09'));
+    expect(decision.weekdays).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('drops a weekday when the user went on at most a quarter of its days', () => {
+    // Four Tuesdays in the window, one of them commuted.
+    const tuesdays = WEEKDAYS.filter((d) => weekdayOf(d) === 2);
+    expect(judge(WEEKDAYS.filter((d) => weekdayOf(d) !== 2 || d === tuesdays[1])).weekdays).toEqual([1, 3, 4, 5]);
+  });
+
+  it('keeps a weekday the user went on one of its three working days (a holiday took the fourth)', () => {
+    const fridays = WEEKDAYS.filter((d) => weekdayOf(d) === 5);
+    expect(judge(WEEKDAYS.filter((d) => weekdayOf(d) !== 5 || d === fridays[1])).weekdays).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('keeps a weekday the user went on two of four times', () => {
+    const fridays = WEEKDAYS.filter((d) => weekdayOf(d) === 5);
+    expect(judge(WEEKDAYS.filter((d) => weekdayOf(d) !== 5 || d === fridays[1] || d === fridays[3])).weekdays).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('keeps all five when there is too little to tell', () => {
+    expect(judge(WEEKDAYS.slice(15, 18)).weekdays).toEqual([1, 2, 3, 4, 5]);
+  });
+});

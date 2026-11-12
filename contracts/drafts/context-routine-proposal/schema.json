@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruple:contract:context-routine-proposal:0.2.0",
+  "$id": "urn:ruple:contract:context-routine-proposal:0.2.1",
   "title": "DRAFT context-routine-proposal",
   "description": "트랙 A(context-api)가 만든 루틴 후보의 조회 응답. 출근(commute), 장주기 방문(accumulation), 정비(maintenance) 후보를 다룬다. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
   "oneOf": [
@@ -271,7 +271,7 @@
               "minimum": 0
             },
             "matchedDays": {
-              "description": "출발 시각이 중앙값 ±30분 안에 든 날 수",
+              "description": "출발 시각이 중앙값 ±20분 안에 든 날 수(2026-11-12 전에는 ±30분)",
               "type": "integer",
               "minimum": 0
             },

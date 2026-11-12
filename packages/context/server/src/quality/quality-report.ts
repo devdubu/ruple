@@ -25,6 +25,7 @@ async function measure(tx: Db, history: History) {
     return {
       placeId: r.placeId as string, kind: r.routineKind as JudgedProposal['kind'], firm: r.mode === 'timed' || r.mode === 'propose',
       departureMin: condition.kind === 'commute' ? minutes(condition.departure) : null,
+      weekdays: condition.kind === 'commute' ? condition.weekdays : undefined,
       nextDueAt: condition.kind === 'accumulation' && condition.nextDueAt ? new Date(condition.nextDueAt) : null,
     };
   });

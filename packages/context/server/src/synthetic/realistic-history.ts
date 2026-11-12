@@ -1,6 +1,7 @@
 // Months of personal history that no API can give us, built to look like a real, messy record
 // (Vault "트랙 A 합성 이력 명세 v0.1 초안"). Unlike scenarios S1–S7 it is not made to be judged correctly.
 // All numbers are our own judgment, not statistics. The same seed always gives the same history.
+import { isPublicHoliday } from '../calendar/holidays';
 import { Scenario, type PlaceSpec } from './core-scenarios';
 import { seoulTime } from './commute-scenario';
 import type { ScenarioRows } from './load';
@@ -16,8 +17,6 @@ export const historyRule = {
   passByMaxMin: 5,
 } as const;
 
-/** Weekday public holidays in 2026 inside the history. */
-const HOLIDAYS = new Set(['2026-05-05', '2026-05-25', '2026-06-03', '2026-08-17', '2026-09-24', '2026-09-25', '2026-10-05', '2026-10-09']);
 const DAY = 86_400_000;
 
 export type Persona = 'regular' | 'flexible' | 'irregular' | 'mover' | 'empty';
@@ -56,7 +55,7 @@ function random(seed: number) {
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
-const isWorkday = (date: string) => ![0, 6].includes(weekday(date)) && !HOLIDAYS.has(date);
+const isWorkday = (date: string) => ![0, 6].includes(weekday(date)) && !isPublicHoliday(date);
 
 function daysOf() {
   const days: string[] = [];

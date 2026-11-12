@@ -39,7 +39,7 @@
           ],
           "departureLocalTime": "08:05"
         },
-        "explanation": "최근 4주 평일 17일 중 16일, 08:05 전후(±30분)에 출발했습니다.",
+        "explanation": "최근 4주 평일 17일 중 16일, 08:05 전후(±20분)에 출발했습니다.",
         "includesSynthetic": true
       }
     },
@@ -405,7 +405,7 @@
           ],
           "departureLocalTime": null
         },
-        "explanation": "최근 4주 평일 17일 중 16일, 08:05 전후(±30분)에 출발했습니다.",
+        "explanation": "최근 4주 평일 17일 중 16일, 08:05 전후(±20분)에 출발했습니다.",
         "includesSynthetic": true
       }
     },

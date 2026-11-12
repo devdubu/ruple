@@ -15,10 +15,13 @@ export async function readReactions(db: Db, subjectRef: string): Promise<Reactio
   const adjustments = await db.select({ proposalId: schema.routineProposal.proposalId, condition: schema.routineProposal.estimatedCondition })
     .from(schema.routineProposal).where(and(eq(schema.routineProposal.subjectRef, subjectRef), eq(schema.routineProposal.mode, 'adjust')));
   const baseOf = new Map(adjustments.map((a) => [a.proposalId, (a.condition as { adjustment: { baseProposalId: string } }).adjustment.baseProposalId]));
-  const routines = await db.select({ proposalId: schema.routineProposal.proposalId, routineRef: schema.routineProposal.approvedRoutineRef })
+  const routines = await db.select({ proposalId: schema.routineProposal.proposalId, routineRef: schema.routineProposal.approvedRoutineRef,
+    condition: schema.routineProposal.estimatedCondition })
     .from(schema.routineProposal)
     .where(and(eq(schema.routineProposal.subjectRef, subjectRef), isNotNull(schema.routineProposal.approvedRoutineRef)));
   const proposalOf = new Map(routines.map((r) => [r.routineRef as string, r.proposalId]));
+  // The approved condition a routine reaction (such as a deletion) is about.
+  const conditionOf = new Map(routines.map((r) => [r.routineRef as string, r.condition]));
   const feedback = await db.select({ evidence: schema.evidence, feedback: schema.userFeedback }).from(schema.userFeedback)
     .innerJoin(schema.evidence, eq(schema.evidence.id, schema.userFeedback.evidenceId))
     .where(and(eq(schema.evidence.subjectRef, subjectRef), inArray(schema.userFeedback.targetKind, ['routine', 'proposal']),
@@ -32,7 +35,8 @@ export async function readReactions(db: Db, subjectRef: string): Promise<Reactio
     }),
     ...feedback.flatMap(({ evidence, feedback: f }): Reaction[] => {
       const proposalId = f.targetKind === 'proposal' ? f.targetRef : proposalOf.get(f.targetRef);
-      return proposalId ? [{ proposalId, at: evidence.observedAt ?? evidence.receivedAt, kind: f.feedbackKind as ReactionKind }] : [];
+      return proposalId ? [{ proposalId, at: evidence.observedAt ?? evidence.receivedAt, kind: f.feedbackKind as ReactionKind,
+        condition: f.targetKind === 'routine' ? conditionOf.get(f.targetRef) : undefined }] : [];
     }),
   ];
 }

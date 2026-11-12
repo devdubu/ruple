@@ -9,7 +9,7 @@ import { ProposalCard, proposalTitle } from './proposals/proposal-card';
 
 /** Says what happened: recording an approval is not the same as the routine being registered. */
 function noticeFor(result: ResponseResult) {
-  if (result.response === 'postponed') return '30일 동안 이 추천을 숨겨 둘게요.';
+  if (result.response === 'postponed') return '당분간 이 추천을 숨겨 둘게요.';
   if (result.response === 'rejected') return '이 추천을 닫았어요.';
   return '승인을 기록했어요. 루틴 반영은 진행 중이에요.';
 }

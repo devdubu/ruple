@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruple:contract:context-routine-approval-request:0.1.0",
+  "$id": "urn:ruple:contract:context-routine-approval-request:0.1.1",
   "title": "DRAFT context-routine-approval-request (A proposal for B's ApproveOrCreateRoutine)",
   "description": "사용자가 루틴 후보를 승인했을 때 트랙 A가 트랙 B(automation)에 보내는 등록 요청 본문. 최종 계약(ApproveOrCreateRoutine)은 트랙 B 소유이며, 이 초안은 트랙 A의 제안이다.",
   "$ref": "#/$defs/approvalRequest",

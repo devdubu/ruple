@@ -1,17 +1,25 @@
 // Commute proposal judgment (pure function, no DB).
 // Rules: Vault design v0.4 D5 (decided 2026-10-31) with departure source C2 (2026-11-04).
-//   - Window: the 28 days before `now`. Weekdays only (Seoul). No holiday handling.
+//   - Window: the 28 days before `now`. Weekdays only (Seoul).
+//   - Weekdays (2026-11-12): read from the last 56 days, not 28. A weekday is left out when it came round at least 4
+//     times, public holidays not counted, and the user commuted on at most a quarter of them. Too few samples keep the
+//     weekday. Dropping a real weekday costs more than keeping a spare one: measured on the realistic history, 28 days
+//     with "fewer than half" dropped a weekday for 4 of 30 regular commuters (a holiday week plus missed days).
 //   - Departure: 1) last exit from another place before the office arrival that day,
 //                2) arrival minus trip duration when the arrival carries one.
 //   - Commute day: weekday with a morning office arrival whose departure is 05:00–11:00 (Seoul).
 //     An arrival before 12:00 without a known departure still counts as an observed day.
-//   - Time criterion: departures within ±30 min of the median on ≥ 70 % (rounded up) of observed days.
+//   - Time criterion: departures within ±20 min of the median on ≥ 70 % (rounded up) of observed days. Was ±30 until
+//     2026-11-12: on the realistic history it let 13 of 90 flexible workers (departures spread about ±40 min) get a
+//     fixed time. ±20 removed all of them and changed nothing for the 90 regular commuters (seeds 1–90).
 //   - Registered office: 0–2 days → confirm proposal; ≥ 3 days and criterion → timed proposal;
 //     ≥ 3 days without criterion → confirm proposal.
 //   - No registered office: ≥ 5 distinct weekdays to the same place and criterion → timed proposal.
 //   - Confidence: matched days ≥ 8 "frequent", 5–7 "sometimes", otherwise none.
 
-export const COMMUTE_METHOD_VERSION = 'commute-d5-c2-v1';
+import { KOREAN_PUBLIC_HOLIDAYS } from '../calendar/holidays';
+
+export const COMMUTE_METHOD_VERSION = 'commute-d5-c2-v2';
 
 const SEOUL_OFFSET_MS = 9 * 3_600_000;
 const DAY_MS = 86_400_000;
@@ -20,13 +28,18 @@ export const commuteRule = {
   departureStartMin: 5 * 60,
   departureEndMin: 11 * 60,
   arrivalLatestMin: 12 * 60,
-  toleranceMin: 30,
+  toleranceMin: 20,
   matchRatio: 0.7,
   registeredMinDays: 3,
   unregisteredMinDays: 5,
   frequentDays: 8,
   sometimesDays: 5,
+  weekdayWindowDays: 56,
+  weekdayMinSamples: 4,
+  weekdayMaxShareToDrop: 0.25,
 } as const;
+
+export const ALL_WEEKDAYS = [1, 2, 3, 4, 5] as const;
 
 export interface VisitInput {
   evidenceId: string;
@@ -42,6 +55,8 @@ export interface CommuteInput {
   /** Registered places from the latest bookmark list. */
   registered: { homePlaceId?: string; officePlaceId?: string; evidenceId?: string; synthetic?: boolean };
   visits: VisitInput[];
+  /** Seoul dates that are not working days; defaults to the public holiday list. */
+  holidays?: ReadonlySet<string>;
 }
 
 export type DepartureMethod = 'home_exit' | 'arrival_minus_trip';
@@ -59,6 +74,8 @@ export interface CommuteDecision {
   placeId?: string;
   registered: boolean;
   departure?: string;
+  /** ISO weekdays (1 = Monday) the user commutes on, learned from the window. */
+  weekdays: number[];
   observedDays: number;
   timedDays: number;
   matchedDays: number;
@@ -112,6 +129,45 @@ export function collectCommuteDays(visits: VisitInput[], targetPlaceId: string):
   return days;
 }
 
+/**
+ * Weekdays the user commutes on. Each weekday is kept unless it came round often enough (holidays and the days before
+ * the first commute in the window not counted) and the user went on at most a quarter of those days. Never empty.
+ */
+export function learnWeekdays(days: CommuteDay[], windowStart: Date, windowEnd: Date,
+  holidays: ReadonlySet<string> = KOREAN_PUBLIC_HOLIDAYS): number[] {
+  const possible = new Map<number, number>();
+  const last = seoulDate(new Date(windowEnd.getTime() - 1));
+  // Before the first commute there may be no record at all, which says nothing about the weekdays.
+  const first = [...days].map((d) => d.date).sort()[0];
+  if (!first) return [...ALL_WEEKDAYS];
+  const start = first > seoulDate(windowStart) ? first : seoulDate(windowStart);
+  for (let date = start; date <= last; date = new Date(Date.parse(`${date}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)) {
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (weekday === 0 || weekday === 6 || holidays.has(date)) continue;
+    possible.set(weekday, (possible.get(weekday) ?? 0) + 1);
+  }
+  const present = new Map<number, number>();
+  for (const day of days) {
+    const weekday = new Date(`${day.date}T00:00:00Z`).getUTCDay();
+    present.set(weekday, (present.get(weekday) ?? 0) + 1);
+  }
+  const kept = ALL_WEEKDAYS.filter((weekday) => {
+    const came = possible.get(weekday) ?? 0;
+    return came < commuteRule.weekdayMinSamples || (present.get(weekday) ?? 0) / came > commuteRule.weekdayMaxShareToDrop;
+  });
+  return kept.length ? kept : [...ALL_WEEKDAYS];
+}
+
+/** Weekdays from the longer weekday window, for the place the decision is about. */
+function weekdaysOf(input: CommuteInput, placeId: string | undefined, windowEnd: Date): number[] {
+  if (!placeId) return [...ALL_WEEKDAYS];
+  const start = new Date(windowEnd.getTime() - commuteRule.weekdayWindowDays * DAY_MS);
+  const days = collectCommuteDays(input.visits.filter((v) => v.at >= start && v.at < windowEnd), placeId);
+  return learnWeekdays(days, start, windowEnd, input.holidays);
+}
+
+export const weekdayText = (weekdays: number[]) => weekdays.map((d) => '일월화수목금토'[d]).join('·');
+
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor((sorted.length - 1) / 2)];
@@ -162,6 +218,7 @@ export function judgeCommute(input: CommuteInput): CommuteDecision {
     placeId: outcome === 'observing' ? undefined : placeId,
     registered: Boolean(officeId),
     departure: outcome === 'timed_proposal' && score.center !== undefined ? formatMinutes(score.center) : undefined,
+    weekdays: weekdaysOf(input, placeId, windowEnd),
     observedDays: days.length,
     timedDays: score.timed,
     matchedDays: score.matched,
