@@ -55,6 +55,7 @@ export const vehicleAction = app.table('vehicle_action', {
   sentAt: timestamptz('sent_at'),
   expiresAt: timestamptz('expires_at').notNull(),
   lastReportAt: timestamptz('last_report_at'),
+  cancelRequestedAt: timestamptz('cancel_requested_at'),
   ...auditColumns,
 }, (t) => [
   unique('vehicle_action_execution_attempt').on(t.executionRef, t.attempt),

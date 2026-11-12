@@ -1,7 +1,7 @@
 # interaction-dispatch 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
-- 검토 버전: `0.1.0`(2026-11-09). 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.2.0`(2026-11-12, 차량 작업에 `cancelRequestedAt` 추가). 이전 `0.1.0`(2026-11-09). 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: interaction-api(M5 차량 동작 연계, M6 전달, 트랙 B). 차량 작업·보고·표시 요청·전달은 `ruple_interaction`이 정본
 - 소비 서비스·화면: automation(M4)이 요청을 보내고 보고를 받음. 차량 화면(차량 앱 대역)과 폰·차량 화면이 조회·보고
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 B 담당자 작성(2026-11-09) / 🚧 프로젝트 책임자 확인 전
@@ -19,7 +19,7 @@ M4가 판정한 실행 건을 차량과 화면에 전하고, 차량·화면의 �
 |---|---|
 | 호출 또는 이벤트 | automation outbox → REST: `POST /api/v1/vehicle-actions`, `POST /api/v1/presentations`, `POST /api/v1/vehicle-actions/cancel-requests`. 화면 → REST: `GET /api/v1/vehicle-actions`(차량), `POST /api/v1/vehicle-actions/{id}/reports`(차량), `GET /api/v1/presentations?device=phone\|car`(기기). 반대 방향(interaction outbox → automation)은 `automation-executions`의 `POST /executions/{id}/reports` |
 | 입력·정상 출력 | `vehicleActionRequest`·`presentationRequest`·`cancelRequest` → `vehicleActionReceipt`·`presentationReceipt`·`cancelResult`. `GET /vehicle-actions` → `vehicleActionList`, `vehicleReport` → `vehicleAction`, `GET /presentations` → `presentationList`. 예시 `vehicle-action-request`, `vehicle-action-list-sent`, `vehicle-report-in-progress`, `presentation-list-delivered` 등 |
-| 정상 응답 코드·접수 의미 | 요청 저장 201(같은 사건 200). 보고 반영 201(같은 보고 200). 취소 요청은 차량이 가져가기 전이면 200 `cancelled`, 가져간 뒤면 202 `forwarded`(접수일 뿐 취소 아님). 조회 200 |
+| 정상 응답 코드·접수 의미 | 요청 저장 201(같은 사건 200). 보고 반영 201(같은 보고 200). 취소 요청은 차량이 가져가기 전이면 200 `cancelled`, 가져간 뒤면 202 `forwarded`(접수일 뿐 취소 아님. 작업에 `cancelRequestedAt`을 적고 차량 화면의 `cancelled` 보고로 확정). 조회 200 |
 | 인증·인가 | 화면 호출은 공통 가드가 확인한 신원의 `userId`·`deviceId`·`vehicleId`를 씀. 차량 조회·보고는 신원의 차량과 작업의 차량이 같아야 함. 🚧 서버 사이(M4→M5) 신원은 공통 결정 대기. 개발 신원으로 오면 본문 `subjectRef`를 소유자로 씀 |
 | 사용자·기기·차량 맥락 | 차량 작업은 `vehicleRef`로, 알림은 `subjectRef`와 `targetPolicy`로 대상 결정. 기기는 처음 조회할 때 `deviceId`로 등록(`device`) |
 | 조회·빈 결과·페이지 | 차량 조회는 끝나지 않은 작업만(received·sent·accepted·in_progress). 알림 조회는 pending·delivered 중 만료 전만. 빈 목록 `{ "items": [] }`. 페이지 없음(사용자당 수가 작음) |
@@ -31,6 +31,7 @@ M4가 판정한 실행 건을 차량과 화면에 전하고, 차량·화면의 �
 - `presentationRequest`: 알림 문구(`message`, 없으면 루틴 이름), 대상 정책. `vehicleRef`는 없을 수 있음.
 - `vehicleReport`: `reportRef`(화면이 만드는 UUID), 단계(`accepted`·`in_progress`·`succeeded`·`failed`·`cancelled`), SDK 이벤트, 실패 이유, 차량 쪽 시각. 도착 이벤트도 방문 완료로 쓰지 않습니다.
 - `vehicleAction.status`: `received` M4가 보낸 것을 받음 → `sent` 차량이 가져감 → `accepted` → `in_progress` → `succeeded`·`failed`·`cancelled`. 앞으로만 갑니다.
+- `vehicleAction.cancelRequestedAt`: 차량이 가져간 뒤 취소 요청이 온 시각. 상태는 그대로이고 작업은 열린 목록에 남습니다. 차량 화면은 이 값이 있으면 `cancelled` 보고(`sdkEvent` `route_cancelled`)를 올리고, 그 보고가 M4에 닿아야 실행 건이 취소됩니다. 같은 취소 요청이 다시 와도 처음 시각을 지킵니다.
 - `presentation.status`: `pending` → `delivered`(첫 기기 화면이 가져감). 만료는 조회에서 뺍니다.
 - 시각은 모두 UTC RFC 3339.
 
@@ -43,7 +44,7 @@ M4가 판정한 실행 건을 차량과 화면에 전하고, 차량·화면의 �
 | 버전·충돌 | 보고 순서가 어긋나면(시작 전에 종료, 끝난 뒤 보고) 409이고 저장하지 않음. 화면은 작업을 다시 조회 |
 | 중복 요청·재전달 | M4 사건은 `vehicleActionRef`·`presentationRef`(및 실행 건+시도)로, 보고는 `reportRef`로 한 번만 반영. 전달 기록은 기기마다 하나 |
 | 시각·유효기간 | 차량 작업 `expiresAt`과 알림 `expiresAt`은 M4가 정함. interaction은 만료 판정을 하지 않고 M4가 만료시킴(알림 조회에서만 만료 건 제외) |
-| 취소·응답 불명 | 취소 요청은 차량이 가져가기 전이면 interaction이 취소하고 M4에 `cancelled` 보고. 가져간 뒤면 202로 접수만. 🚧 차량 앱에 취소를 전하는 길은 M5 차량 계약에서 |
+| 취소·응답 불명 | 취소 요청은 차량이 가져가기 전이면 interaction이 취소하고 M4에 `cancelled` 보고. 가져간 뒤면 202로 접수하고 작업에 `cancelRequestedAt`을 적음. 차량 화면이 다음 조회(🚧 1차는 15초 주기)에서 보고 `cancelled`를 보고하면 확정. 차량이 끝내 응답하지 않으면 M4가 만료시킴. 🚧 실제 차량 앱(Pleos SDK)이 안내를 멈추는 길은 M5 차량 계약에서 |
 
 ## 오류와 의존성
 

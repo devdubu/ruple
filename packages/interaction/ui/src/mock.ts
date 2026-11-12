@@ -113,6 +113,8 @@ export function createMockExecutionSource(): MockExecutionSource {
         if (!activeStatuses.includes(execution.status)) throw conflict();
         return view(move(execution, 'succeeded', 'vehicle_report'));
       },
+      // 목업의 취소는 명령 때 바로 확정되므로 확인할 것이 없다.
+      async confirmCancels() { return []; },
     },
     async resolve(id) {
       const execution = find(id);

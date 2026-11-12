@@ -142,6 +142,29 @@ describe.skipIf(!todayExample || !dispatchExample('vehicle-action-list-sent'))('
     const { clients } = fakeApi(() => ({ body: { items: [] } }));
     await expect(createApiExecutionSource(clients, 'car').vehicle!.start('missing')).rejects.toMatchObject({ kind: 'http', status: 404 });
   });
+
+  it('confirms only the open actions that carry a cancel request and reports them cancelled', async () => {
+    const requested = dispatchExample('vehicle-action-list-cancel-requested') as { items: Record<string, unknown>[] };
+    const untouched = { ...action, id: '99999999-1111-4222-8333-444444444444', executionRef: 'other' };
+    const finished = { ...requested.items[0], id: '99999999-2222-4222-8333-444444444444', executionRef: 'done', status: 'cancelled' };
+    const { calls, clients } = fakeApi((call) => {
+      if (call.path.endsWith('/vehicle-actions')) return { body: { items: [requested.items[0], untouched, finished] } };
+      return { status: 201, body: { ...requested.items[0], status: 'cancelled' } };
+    });
+    const confirmed = await createApiExecutionSource(clients, 'car').vehicle!.confirmCancels();
+    expect(confirmed).toEqual([{ executionRef: requested.items[0].executionRef, routineName: '회사까지 길안내' }]);
+    expect(calls.map((call) => [call.method, call.path])).toEqual([
+      ['GET', '/services/interaction/api/v1/vehicle-actions'],
+      ['POST', `/services/interaction/api/v1/vehicle-actions/${requested.items[0].id}/reports`],
+    ]);
+    expect(reports(calls).map((report) => [report.status, report.sdkEvent])).toEqual([['cancelled', 'route_cancelled']]);
+  });
+
+  it('has nothing to confirm when no open action carries a cancel request', async () => {
+    const { calls, clients } = fakeApi(() => ({ body: { items: [action] } }));
+    expect(await createApiExecutionSource(clients, 'car').vehicle!.confirmCancels()).toEqual([]);
+    expect(calls).toHaveLength(1);
+  });
 });
 
 describe.skipIf(!todayExample || !dispatchExample('presentation-list-delivered'))('alerts on the api source', () => {

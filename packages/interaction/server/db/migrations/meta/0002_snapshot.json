@@ -1,0 +1,961 @@
+{
+  "id": "ebcbc510-bf78-4d83-9974-f81b92fb0e2c",
+  "prevId": "117b6815-25d7-49af-9323-96f1d644b4fa",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "app.command_receipt": {
+      "name": "command_receipt",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject_ref": {
+          "name": "subject_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_ref": {
+          "name": "device_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "command_ref": {
+          "name": "command_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_digest": {
+          "name": "request_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_ref": {
+          "name": "target_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seen_version": {
+          "name": "seen_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "command_receipt_subject_command": {
+          "name": "command_receipt_subject_command",
+          "nullsNotDistinct": false,
+          "columns": [
+            "subject_ref",
+            "command_ref"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.delivery": {
+      "name": "delivery",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "presentation_request_id": {
+          "name": "presentation_request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_forwarded_at": {
+          "name": "receipt_forwarded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "delivery_request": {
+          "name": "delivery_request",
+          "columns": [
+            {
+              "expression": "presentation_request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "delivery_presentation_request_id_presentation_request_id_fk": {
+          "name": "delivery_presentation_request_id_presentation_request_id_fk",
+          "tableFrom": "delivery",
+          "tableTo": "presentation_request",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "presentation_request_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "delivery_device_id_device_id_fk": {
+          "name": "delivery_device_id_device_id_fk",
+          "tableFrom": "delivery",
+          "tableTo": "device",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "delivery_channel": {
+          "name": "delivery_channel",
+          "value": "\"channel\" in ('screen', 'push', 'voice')"
+        },
+        "delivery_status": {
+          "name": "delivery_status",
+          "value": "\"status\" in ('delivered', 'undelivered', 'seen', 'acted')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.development_probe": {
+      "name": "development_probe",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "observed_at": {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.device": {
+      "name": "device",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject_ref": {
+          "name": "subject_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vehicle_ref": {
+          "name": "vehicle_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_mode": {
+          "name": "data_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_ref": {
+          "name": "device_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "registered_at": {
+          "name": "registered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "device_subject_device": {
+          "name": "device_subject_device",
+          "nullsNotDistinct": false,
+          "columns": [
+            "subject_ref",
+            "device_ref"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "device_data_mode": {
+          "name": "device_data_mode",
+          "value": "\"data_mode\" in ('test', 'real')"
+        },
+        "device_kind": {
+          "name": "device_kind",
+          "value": "\"kind\" in ('phone', 'car')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.outbox": {
+      "name": "outbox",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "aggregate_kind": {
+          "name": "aggregate_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aggregate_id": {
+          "name": "aggregate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "outbox_unpublished": {
+          "name": "outbox_unpublished",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"published_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.presentation_request": {
+      "name": "presentation_request",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject_ref": {
+          "name": "subject_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_mode": {
+          "name": "data_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_ref": {
+          "name": "request_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requester": {
+          "name": "requester",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refs": {
+          "name": "refs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_policy": {
+          "name": "target_policy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "presentation_request_subject_status": {
+          "name": "presentation_request_subject_status",
+          "columns": [
+            {
+              "expression": "subject_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "presentation_request_requester_ref": {
+          "name": "presentation_request_requester_ref",
+          "nullsNotDistinct": false,
+          "columns": [
+            "requester",
+            "request_ref"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "presentation_request_data_mode": {
+          "name": "presentation_request_data_mode",
+          "value": "\"data_mode\" in ('test', 'real')"
+        },
+        "presentation_request_requester": {
+          "name": "presentation_request_requester",
+          "value": "\"requester\" in ('context', 'automation')"
+        },
+        "presentation_request_kind": {
+          "name": "presentation_request_kind",
+          "value": "\"kind\" in ('proposal', 'reminder', 'execution_confirm', 'execution_status', 'management_result')"
+        },
+        "presentation_request_target_policy": {
+          "name": "presentation_request_target_policy",
+          "value": "\"target_policy\" in ('phone', 'car', 'any')"
+        },
+        "presentation_request_status": {
+          "name": "presentation_request_status",
+          "value": "\"status\" in ('pending', 'delivered', 'undelivered', 'expired')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.user_response": {
+      "name": "user_response",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject_ref": {
+          "name": "subject_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_ref": {
+          "name": "device_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivery_id": {
+          "name": "delivery_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "command_ref": {
+          "name": "command_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seen_version": {
+          "name": "seen_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "responded_at": {
+          "name": "responded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forward_target": {
+          "name": "forward_target",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forward_state": {
+          "name": "forward_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forward_state_at": {
+          "name": "forward_state_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "user_response_delivery_id_delivery_id_fk": {
+          "name": "user_response_delivery_id_delivery_id_fk",
+          "tableFrom": "user_response",
+          "tableTo": "delivery",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "delivery_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "user_response_subject_command": {
+          "name": "user_response_subject_command",
+          "nullsNotDistinct": false,
+          "columns": [
+            "subject_ref",
+            "command_ref"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "user_response_action": {
+          "name": "user_response_action",
+          "value": "\"action\" in ('approve', 'approve_modified', 'reject', 'postpone', 'snooze', 'cancel', 'confirm_now', 'skip', 'visited', 'dismiss')"
+        },
+        "user_response_forward_target": {
+          "name": "user_response_forward_target",
+          "value": "\"forward_target\" in ('context', 'automation')"
+        },
+        "user_response_forward_state": {
+          "name": "user_response_forward_state",
+          "value": "\"forward_state\" in ('pending', 'succeeded', 'failed', 'conflict', 'unknown')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.vehicle_action": {
+      "name": "vehicle_action",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject_ref": {
+          "name": "subject_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vehicle_ref": {
+          "name": "vehicle_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_ref": {
+          "name": "device_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_mode": {
+          "name": "data_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "execution_ref": {
+          "name": "execution_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "routine_ref": {
+          "name": "routine_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "routine_version": {
+          "name": "routine_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt": {
+          "name": "attempt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "user_confirmation_ref": {
+          "name": "user_confirmation_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_report_at": {
+          "name": "last_report_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancel_requested_at": {
+          "name": "cancel_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "vehicle_action_vehicle_status": {
+          "name": "vehicle_action_vehicle_status",
+          "columns": [
+            {
+              "expression": "vehicle_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "vehicle_action_execution_attempt": {
+          "name": "vehicle_action_execution_attempt",
+          "nullsNotDistinct": false,
+          "columns": [
+            "execution_ref",
+            "attempt"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "vehicle_action_data_mode": {
+          "name": "vehicle_action_data_mode",
+          "value": "\"data_mode\" in ('test', 'real')"
+        },
+        "vehicle_action_status": {
+          "name": "vehicle_action_status",
+          "value": "\"status\" in ('received', 'sent', 'accepted', 'in_progress', 'succeeded', 'failed', 'cancelled', 'unconfirmed')"
+        },
+        "vehicle_action_attempt_non_negative": {
+          "name": "vehicle_action_attempt_non_negative",
+          "value": "\"attempt\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.vehicle_action_report": {
+      "name": "vehicle_action_report",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "vehicle_action_id": {
+          "name": "vehicle_action_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sdk_event": {
+          "name": "sdk_event",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_detail": {
+          "name": "error_detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observed_range": {
+          "name": "observed_range",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forwarded_at": {
+          "name": "forwarded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "vehicle_action_report_action_received": {
+          "name": "vehicle_action_report_action_received",
+          "columns": [
+            {
+              "expression": "vehicle_action_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "vehicle_action_report_vehicle_action_id_vehicle_action_id_fk": {
+          "name": "vehicle_action_report_vehicle_action_id_vehicle_action_id_fk",
+          "tableFrom": "vehicle_action_report",
+          "tableTo": "vehicle_action",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "vehicle_action_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "vehicle_action_report_status": {
+          "name": "vehicle_action_report_status",
+          "value": "\"status\" in ('accepted', 'in_progress', 'succeeded', 'failed', 'cancelled')"
+        },
+        "vehicle_action_report_sdk_event": {
+          "name": "vehicle_action_report_sdk_event",
+          "value": "\"sdk_event\" is null or \"sdk_event\" in ('route_started', 'route_guiding', 'route_cancelled', 'destination_arrived')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

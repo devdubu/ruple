@@ -23,10 +23,22 @@ export interface ExecutionSource {
    * 차량 앱 대역. 🚧 실제 차량 앱(Pleos SDK)이 생기기 전까지 웹 차량 화면이 interaction의 작업을 가져가 길안내 시작·종료를 보고한다.
    * 응답은 보고 직후의 실행 건이다. API 모드에서는 보고가 interaction outbox를 거쳐 M4에 닿기 전이라 상태가 아직 그대로일 수 있다.
    */
-  vehicle?: { start(id: string): Promise<Execution>; finish(id: string): Promise<Execution> };
+  vehicle?: {
+    start(id: string): Promise<Execution>;
+    finish(id: string): Promise<Execution>;
+    /**
+     * 차량이 가져간 뒤 들어온 취소 요청을 확정한다. 취소 요청이 적힌 열린 작업마다 cancelled를 보고하고, 보고한 건을 돌려준다.
+     * 실행 건은 그 보고가 M4에 닿은 뒤 취소되므로, 화면은 돌려받은 건을 먼저 치운다. 목업은 취소가 바로 확정돼 빈 목록이다.
+     */
+    confirmCancels(): Promise<CancelledAction[]>;
+  };
   /** 목업 전용: 알림형 건의 "다녀왔어요". 🚧 해소 계약은 트랙 A 방문 판정과 맞춘 뒤 */
   resolve?(id: string): Promise<Execution>;
 }
+
+export interface CancelledAction { executionRef: string; routineName: string }
+
+const CANCELLABLE: readonly VehicleAction['status'][] = ['sent', 'accepted', 'in_progress'];
 
 export interface SourceClients { automation: ApiClients['automation']; interaction: ApiClients['interaction'] }
 
@@ -40,7 +52,7 @@ export function createApiExecutionSource({ automation, interaction }: SourceClie
     if (!action) throw new ApiError('http', { status: 404, code: 'NOT_FOUND' });
     return action;
   };
-  const report = (action: VehicleAction, status: 'accepted' | 'in_progress' | 'succeeded', sdkEvent?: 'route_started') =>
+  const report = (action: VehicleAction, status: 'accepted' | 'in_progress' | 'succeeded' | 'cancelled', sdkEvent?: 'route_started' | 'route_cancelled') =>
     interaction.request(`/api/v1/vehicle-actions/${encodeURIComponent(action.id)}/reports`, decodeVehicleAction, {
       method: 'POST', body: { reportRef: randomId(), status, ...(sdkEvent ? { sdkEvent } : {}), reportedAt: new Date().toISOString() },
     });
@@ -70,6 +82,17 @@ export function createApiExecutionSource({ automation, interaction }: SourceClie
         const action = await openAction(id);
         await report(action, 'succeeded');
         return execution(id);
+      },
+      // 폰에서 취소한 건. 실제 차량 앱이라면 여기서 내비 안내를 멈춘다. 보고가 실패한 건은 다음 주기에 다시 시도한다.
+      async confirmCancels() {
+        const actions = await interaction.get('/api/v1/vehicle-actions', decodeVehicleActionList);
+        const pending = actions.filter((action) => action.cancelRequestedAt && CANCELLABLE.includes(action.status));
+        const confirmed: CancelledAction[] = [];
+        for (const action of pending) {
+          await report(action, 'cancelled', 'route_cancelled');
+          confirmed.push({ executionRef: action.executionRef, routineName: action.routineName });
+        }
+        return confirmed;
       },
     },
   };

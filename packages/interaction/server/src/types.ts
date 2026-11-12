@@ -34,6 +34,8 @@ export interface VehicleActionRecord {
   sentAt: Date | null;
   expiresAt: Date;
   lastReportAt: Date | null;
+  /** M4의 취소 요청이 차량이 가져간 뒤에 온 시각. 차량 앱이 이를 보고 cancelled 보고를 올려야 취소가 확정됩니다. */
+  cancelRequestedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

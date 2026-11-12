@@ -4,7 +4,7 @@ import {
   ActivityIcon, AsyncContent, Button, Card, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState,
   ErrorState, HomeCard, LoadingState, PageHeading, useDeviceProfile, type FeatureEntry,
 } from '@ruple/presentation';
-import { useAlerts, useCommandRunner, useExecutionSource, useTodayExecutions } from './data';
+import { useAlerts, useCommandRunner, useExecutionSource, useTodayExecutions, useVehicleCancelSync } from './data';
 import {
   alertTitle, executionSteps, formatDateTime, formatShortDate, formatTime, isActive, isGuidancePrompt, isOpenAlert, placeAddress, placeName,
   reportedAt, statusText, type Execution, type ExecutionStatus,
@@ -317,6 +317,8 @@ export function InteractionPage() {
   const [dismissed, setDismissed] = useState<string[]>([]);
   // 이 차량 화면에서 길안내 시작을 보고한 건. 보고가 M4에 닿아 상태가 바뀔 때까지 안내 중으로 보여준다.
   const [started, setStarted] = useState<string[]>([]);
+  // 폰에서 취소한 건. 차량 앱 대역으로서 취소를 확정했으니 서버 상태가 따라오기 전에 확인 화면에서 치운다.
+  const cancelled = useVehicleCancelSync();
   const failure = apiErrorDetails(query.error);
   const content = (render: (today: Execution[]) => ReactNode) => <AsyncContent data={query.data} isPending={query.isPending} isError={query.isError}
     fetchStatus={query.fetchStatus} errorMessage={failure.message} requestId={failure.requestId} onRetry={() => void query.refetch()}>{render}</AsyncContent>;
@@ -330,12 +332,14 @@ export function InteractionPage() {
     return <div className="grid grid-cols-[minmax(0,1fr)] gap-8 break-keep">
       <Toast />
       {content((today) => {
-        const prompt = today.find((execution) => isGuidancePrompt(execution) && !dismissed.includes(execution.id));
+        const prompt = today.find((execution) => isGuidancePrompt(execution) && !dismissed.includes(execution.id) && !cancelled.includes(execution.id));
         if (prompt) return <CarExecutionView execution={prompt} commands={commands} started={started.includes(prompt.id)}
           onStarted={() => setStarted((ids) => [...ids, prompt.id])} onDismiss={() => setDismissed((ids) => [...ids, prompt.id])} />;
         return <>
           {alertError}
-          <CarTodayView executions={today.filter((execution) => !isOpenAlert(execution))} alerts={alerts} commands={commands} />
+          {/* 차량이 취소를 보고한 건은 서버가 따라오기 전에도 취소로 보여준다. 안내 시작 때와 같은 방식이다. */}
+          <CarTodayView executions={today.filter((execution) => !isOpenAlert(execution)).map((execution) => (cancelled.includes(execution.id) ? { ...execution, status: 'cancelled' as const } : execution))}
+            alerts={alerts} commands={commands} />
         </>;
       })}
     </div>;

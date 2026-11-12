@@ -84,7 +84,8 @@
       "value": {
         "outcome": "forwarded",
         "vehicleActionId": "cccccccc-1111-4222-8333-444444444444",
-        "status": "sent"
+        "status": "sent",
+        "cancelRequestedAt": "2026-11-03T22:28:00.000Z"
       }
     },
     {
@@ -108,7 +109,35 @@
             },
             "requestedAt": "2026-11-03T22:25:00.000Z",
             "sentAt": "2026-11-03T22:25:01.000Z",
-            "lastReportAt": null
+            "lastReportAt": null,
+            "cancelRequestedAt": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "vehicle-action-list-cancel-requested",
+      "value": {
+        "items": [
+          {
+            "id": "cccccccc-1111-4222-8333-444444444444",
+            "executionRef": "aaaaaaaa-1111-4222-8333-444444444444",
+            "routineRef": "bbbbbbbb-1111-4222-8333-444444444444",
+            "routineVersion": 1,
+            "attempt": 0,
+            "status": "accepted",
+            "routineName": "회사까지 길안내",
+            "dueAt": "2026-11-03T22:30:00.000Z",
+            "expiresAt": "2026-11-04T01:30:00.000Z",
+            "target": {
+              "poiId": "TEST-POI-0002",
+              "name": "회사",
+              "address": "서울특별시 시험구 시험로 2"
+            },
+            "requestedAt": "2026-11-03T22:25:00.000Z",
+            "sentAt": "2026-11-03T22:25:01.000Z",
+            "lastReportAt": "2026-11-03T22:25:03.000Z",
+            "cancelRequestedAt": "2026-11-03T22:28:00.000Z"
           }
         ]
       }
@@ -142,6 +171,15 @@
             "receivedAt": "2026-11-03T00:50:01.000Z"
           }
         ]
+      }
+    },
+    {
+      "name": "vehicle-report-cancelled",
+      "value": {
+        "reportRef": "11111111-2222-4333-8444-555555555559",
+        "status": "cancelled",
+        "sdkEvent": "route_cancelled",
+        "reportedAt": "2026-11-03T22:28:20.000Z"
       }
     }
   ],

@@ -33,6 +33,8 @@ export interface VehicleActionView {
   requestedAt: string;
   sentAt: string | null;
   lastReportAt: string | null;
+  /** 차량이 가져간 뒤 취소 요청이 온 시각. 차량 화면은 이 값이 있으면 cancelled를 보고해 취소를 확정합니다. */
+  cancelRequestedAt: string | null;
 }
 
 export interface PresentationView {
@@ -88,7 +90,7 @@ export class InteractionService {
       executionRef: uuid(v.executionId, 'executionId'), routineRef: uuid(v.routineId, 'routineId'), routineVersion: int(v.routineVersion, 'routineVersion', 1),
       action: { type: 'navigate', target: rec(action.target ?? v.target, 'target'), routineName: str(v.routineName, 'routineName', 60), dueAt: instant(v.dueAt, 'dueAt').toISOString() },
       attempt: int(v.attempt, 'attempt', 0), userConfirmationRef: null, status: 'received',
-      requestedAt: instant(v.occurredAt, 'occurredAt'), sentAt: null, expiresAt: instant(v.expiresAt, 'expiresAt'), lastReportAt: null,
+      requestedAt: instant(v.occurredAt, 'occurredAt'), sentAt: null, expiresAt: instant(v.expiresAt, 'expiresAt'), lastReportAt: null, cancelRequestedAt: null,
       createdAt: this.clock.now(), updatedAt: this.clock.now(),
     };
     return this.store.transaction(async (uow) => {
@@ -150,7 +152,8 @@ export class InteractionService {
 
   /**
    * M4의 ExecutionCancelRequested. 아직 차량이 가져가지 않은 작업은 여기서 취소하고 M4에 취소 보고를 보냅니다.
-   * 이미 차량이 가져간 작업은 차량 앱이 취소를 처리해야 하므로 접수(202)만 합니다. 🚧 차량 앱에 취소를 전하는 길은 M5 계약에서.
+   * 이미 차량이 가져간 작업은 접수(202)하고 취소 요청 시각만 적습니다. 차량 화면이 다음 조회에서 그 시각을 보고 cancelled를 보고해야 취소가 확정됩니다.
+   * 차량이 끝내 응답하지 않으면 M4가 만료시킵니다. 🚧 실제 차량 앱(Pleos SDK)이 안내를 멈추는 길은 M5 차량 계약에서.
    */
   async cancelRequest(body: unknown): Promise<Result> {
     const v = rec(body, 'event');
@@ -162,8 +165,14 @@ export class InteractionService {
       const action = actionRef ? await uow.findVehicleAction(actionRef) : await uow.findLatestVehicleActionByExecution(executionRef);
       if (!action || action.executionRef !== executionRef) throw new InteractionError('not_found');
       if (!OPEN_ACTION_STATUSES.includes(action.status)) return { status: 200, body: { outcome: 'already_final', vehicleActionId: action.id, status: action.status } };
-      if (action.status !== 'received') return { status: 202, body: { outcome: 'forwarded', vehicleActionId: action.id, status: action.status } };
       const now = this.clock.now();
+      if (action.status !== 'received') {
+        if (!action.cancelRequestedAt) {
+          action.cancelRequestedAt = now; action.updatedAt = now;
+          await uow.updateVehicleAction(action);
+        }
+        return { status: 202, body: { outcome: 'forwarded', vehicleActionId: action.id, status: action.status, cancelRequestedAt: action.cancelRequestedAt.toISOString() } };
+      }
       const reportId = randomUUID();
       await uow.insertVehicleReport({ id: reportId, vehicleActionId: action.id, status: 'cancelled', sdkEvent: null, errorDetail: `cancel requested (${eventId})`, observedRange: null, reportedAt: null, receivedAt: now, forwardedAt: null });
       action.status = 'cancelled'; action.lastReportAt = now; action.updatedAt = now;
@@ -263,6 +272,7 @@ export function toActionView(row: VehicleActionRecord): VehicleActionView {
     id: row.id, executionRef: row.executionRef, routineRef: row.routineRef, routineVersion: row.routineVersion, attempt: row.attempt, status: row.status,
     routineName: row.action.routineName, dueAt: row.action.dueAt, expiresAt: row.expiresAt.toISOString(), target: row.action.target,
     requestedAt: row.requestedAt.toISOString(), sentAt: row.sentAt?.toISOString() ?? null, lastReportAt: row.lastReportAt?.toISOString() ?? null,
+    cancelRequestedAt: row.cancelRequestedAt?.toISOString() ?? null,
   };
 }
 

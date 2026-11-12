@@ -44,6 +44,32 @@ export function useAlerts() {
   return useQuery({ queryKey: alertsKey(device), queryFn: () => source.listAlerts(), refetchInterval: refreshInterval(source) });
 }
 
+const cancelSyncKey = serviceQueryKey('interaction', 'vehicle-actions', 'cancel-sync');
+
+/**
+ * 차량 화면 전용. 폰에서 보낸 취소 요청을 주기적으로 확인하고 차량 앱 대역으로서 취소를 확정한다.
+ * 확정한 건의 실행 건 ID를 돌려준다. 실행 건 상태는 보고가 M4에 닿은 뒤 바뀌므로 화면은 이 목록으로 먼저 치운다.
+ */
+export function useVehicleCancelSync(): string[] {
+  const source = useExecutionSource();
+  const device = useDeviceProfile();
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: cancelSyncKey,
+    enabled: device === 'car' && source.mode === 'api' && !!source.vehicle,
+    refetchInterval: refreshInterval(source),
+    queryFn: async () => {
+      const confirmed = await source.vehicle!.confirmCancels();
+      if (confirmed.length) {
+        notify(confirmed.map((item) => `${item.routineName} 요청이 취소됐어요.`).join(' '));
+        await queryClient.invalidateQueries({ queryKey: todayKey });
+      }
+      return confirmed.map((item) => item.executionRef);
+    },
+  });
+  return query.data ?? [];
+}
+
 /** 명령 하나를 보내고 결과 문구를 토스트로 띄운다. 성공이든 실패든 오늘 목록과 알림을 다시 읽어 최신 상태를 보여준다. */
 export function useCommandRunner() {
   const queryClient = useQueryClient();

@@ -89,6 +89,7 @@ export function decodeVehicleAction(value: unknown): VehicleAction {
   return {
     id: str(v.id, 'id'), executionRef: str(v.executionRef, 'executionRef'), status: oneOf(v.status, 'status', actionStatuses),
     routineName: str(v.routineName, 'routineName'), dueAt: str(v.dueAt, 'dueAt'), expiresAt: str(v.expiresAt, 'expiresAt'), target,
+    cancelRequestedAt: nullableStr(v.cancelRequestedAt ?? null, 'cancelRequestedAt'),
   };
 }
 export const decodeVehicleActionList = (value: unknown): VehicleAction[] => arr(rec(value, 'vehicle action list').items, 'items', decodeVehicleAction);

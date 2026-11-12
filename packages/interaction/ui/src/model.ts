@@ -53,6 +53,8 @@ export interface VehicleAction {
   dueAt: string;
   expiresAt: string;
   target: Place;
+  /** 차량이 가져간 뒤 폰 등에서 취소를 요청한 시각. 값이 있으면 차량 화면이 cancelled를 보고해 취소를 확정한다. */
+  cancelRequestedAt: string | null;
 }
 /** 기기에 온 알림. 처음 가져간 기기에 전달 기록이 남고(delivered) M4에는 전달됨으로 보고된다. */
 export interface Presentation {
