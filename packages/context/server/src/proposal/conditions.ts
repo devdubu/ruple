@@ -68,6 +68,14 @@ export const minutesOf = (time: string | null | undefined) => {
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 };
 
+/** The rounded median of the recorded intervals, as the accumulation judgment takes it; null without any. */
+function recordedInterval(intervals: number[] | undefined): number | null {
+  if (!Array.isArray(intervals) || intervals.length === 0) return null;
+  const sorted = [...intervals].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return Math.round(sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2);
+}
+
 /**
  * True when what the records now suggest is clearly not what the user turned down: another departure time, another
  * interval, or a newer service. A condition that cannot be compared never counts as changed.
@@ -81,10 +89,11 @@ export function conditionChanged(rejected: unknown, next: ProposalCondition): bo
     return was !== null && now !== null && Math.abs(now - was) >= changedConditionRule.departureMin;
   }
   if (next.kind === 'accumulation') {
-    // An interval the user set is not what the records said, so the records differing from it is not news: without
-    // this the card the user just turned down would come back on the next judgment with the recorded interval.
-    if ((before as AccumulationCondition).thresholdSource === 'user') return false;
-    const was = (before as AccumulationCondition).intervalDays;
+    // An interval the user set is not what the records said then, so compare with the records of that time (the same
+    // median the judgment uses): the records merely differing from the user's own value is not news, and without this
+    // the card the user just turned down would come back on the next judgment (review 2026-11-12).
+    const rejectedCard = before as AccumulationCondition;
+    const was = rejectedCard.thresholdSource === 'user' ? recordedInterval(rejectedCard.intervalsDays) : rejectedCard.intervalDays;
     const now = next.intervalDays;
     return typeof was === 'number' && was > 0 && now !== null && Math.abs(now - was) > was * changedConditionRule.intervalRatio;
   }

@@ -48,8 +48,14 @@ describe('changed since a rejection', () => {
     expect(conditionChanged({ ...commute('08:05'), adjustment: { reason: 'drift' } }, commute('09:00'))).toBe(false);
   });
 
-  it('does not count the records differing from an interval the user set (review 2026-11-12 #1)', () => {
-    expect(conditionChanged({ ...every(60), thresholdSource: 'user' }, every(35))).toBe(false);
+  it('compares an interval the user set with the records of that time, not with the user value (review 2026-11-12)', () => {
+    const userSet = { ...every(60), thresholdSource: 'user' as const, intervalsDays: [34, 35, 36] };
+    // The records still say 35: only the user's 60 differs, so the rejected card keeps resting.
+    expect(conditionChanged(userSet, every(35))).toBe(false);
+    // The records themselves moved from 35 to 15: that is news, so it may come back early.
+    expect(conditionChanged(userSet, every(15))).toBe(true);
+    // Without the records of that time it cannot compare.
+    expect(conditionChanged({ ...userSet, intervalsDays: [] }, every(15))).toBe(false);
     expect(conditionChanged({ ...every(60), thresholdSource: 'history' }, every(35))).toBe(true);
   });
 });

@@ -14,7 +14,7 @@ Pleos 즐겨찾기 분류에는 정비소가 없어 정비소 방문을 스스�
 
 | 항목 | 결정 내용 |
 |---|---|
-| 조회 | `GET /api/v1/context/place-checks`. 선택 칸 `surface=phone|car`(기본 phone). 차량은 마지막 기어가 P일 때만 질문을 주고, 그 밖에는 빈 `checks`. 응답은 `$defs/placeChecks` |
+| 조회 | `GET /api/v1/context/place-checks`. 선택 칸 `surface=phone|car`(기본 phone). 차량은 3분 안에 확인된 마지막 기어가 P일 때만 질문을 주고, 그 밖에는 빈 `checks`. 응답은 `$defs/placeChecks` |
 | 답변 | `POST /api/v1/context/place-checks/{placeId}/answer`. 입력 `$defs/placeCheckAnswer`, 응답 `200` `$defs/placeCheckResult` |
 | 인증·인가 | 서버가 확인한 신원의 장소와 방문만 |
 

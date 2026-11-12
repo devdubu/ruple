@@ -27,7 +27,7 @@ DB의 표·열 이름, 판정 알고리즘, 근거 원본은 이 계약에 고�
 
 | 항목 | 결정 내용 |
 |---|---|
-| 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/proposals`(목록, 기본은 `status=proposed`. 승인 뒤 루틴 등록을 기다리는 후보는 응답할 수 없으므로 이 목록에서 빠짐. 선택 칸 `surface=phone|car`를 주면 지금 보여 줄 만한 후보만 고름: 차량은 마지막 기어가 P가 아니면 비고, P면 3시간 안에 다녀온 곳의 후보가 먼저 옴, 기어 기록이 없으면 그대로. 휴대폰은 출근 후보를 그 출근 요일의 출발 시각 전후 60분에 뺌), `GET /api/v1/context/proposals/{proposalId}`(한 건, 최신 판). 🚧 경로는 검토 후 확정 |
+| 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/proposals`(목록, 기본은 `status=proposed`. 승인 뒤 루틴 등록을 기다리는 후보는 응답할 수 없으므로 이 목록에서 빠짐. 선택 칸 `surface=phone|car`를 주면 지금 보여 줄 만한 후보만 고름: 차량은 마지막 기어가 P가 아니면 비고(오래된 값이어도), 3분 안에 확인된 P면 3시간 안에 다녀온 곳의 후보가 먼저 옴, 기어 기록이 없거나 P가 3분 넘게 확인되지 않으면 그대로. 조회 실패 기록은 세지 않음. 휴대폰은 출근 후보를 그 출근 요일의 출발 시각 전후 60분에 뺌), `GET /api/v1/context/proposals/{proposalId}`(한 건, 최신 판). 🚧 경로는 검토 후 확정 |
 | 입력·정상 출력 | 목록은 `$defs/proposalList`(예시 `list-with-timed-commute`, `empty-list`, `list-with-accumulation-propose`), 한 건은 `$defs/proposal`(예시 `confirm-commute-registered-only`, `accumulation-ask-registered-place`, `maintenance-approved-engine-oil`). 목록은 "이번엔 아니요"로 숨긴 후보도 뺌 |
 | 정상 응답 코드·접수 의미 | `200`. 조회 시점에 저장된 후보 상태를 돌려줌. 제안 화면에 전달·표시되었다는 뜻이 아님 |
 | 인증·인가 | 서버가 검증한 신원(`platform-http` `principal.userId`)의 후보만 돌려줌. 클라이언트가 보낸 사용자 값을 쓰지 않음 |

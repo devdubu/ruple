@@ -4,7 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runCommuteJudgment } from '../commute/commute-store';
 import * as schema from '../db/schema';
 import { createDatabase, createProposalService } from '../index';
-import type { Db } from '../runtime-types';
+import { ingestEvidence } from '../ingest/ingest-evidence';
+import type { Db, Principal } from '../runtime-types';
+import { readMotion } from './moment-store';
 import { buildCommuteScenario, commuteScenario } from '../synthetic/commute-scenario';
 import { loadScenario } from '../synthetic/load';
 import { clearSubjects } from '../testing/clear-subjects';
@@ -56,16 +58,50 @@ describe.skipIf(!url)('proposals for the moment on the local database', () => {
     expect((await list(tx, noon, 'car')).proposals).toHaveLength(0);
   }));
 
-  it('treats a gear no longer confirmed as unknown, and a resent one as still holding (review 2026-11-12 #3)', () => withCommuteCard(async (tx) => {
+  it('keeps an old moving gear hiding the cards, so staleness never shows them to a moving car (review 2026-11-12)', () => withCommuteCard(async (tx) => {
     const noon = new Date('2026-11-02T12:00:00+09:00');
-    const hourAgo = new Date(noon.getTime() - 3_600_000);
-    // Driving an hour ago and confirmed a minute ago: still driving.
-    await gear(tx, 'GEAR_DRIVE', hourAgo, new Date(noon.getTime() - 60_000));
+    await gear(tx, 'GEAR_DRIVE', new Date(noon.getTime() - 3_600_000));
     expect((await list(tx, noon, 'car')).proposals).toHaveLength(0);
-    // The same reading, five minutes later with nothing new: the collector has stopped, so the state is unknown (one card).
-    const later = new Date(noon.getTime() + 5 * 60_000);
-    expect((await list(tx, later, 'car')).proposals).toHaveLength(1);
   }));
+
+  describe('the gear read for the moment', () => {
+    const motion = (tx: Db, now: Date) => readMotion(tx, subject, undefined, now);
+    const noon = new Date('2026-11-02T12:00:00+09:00');
+    const minutesAgo = (m: number) => new Date(noon.getTime() - m * 60_000);
+
+    it('trusts a park gear only while it is still being confirmed', () => withCommuteCard(async (tx) => {
+      await gear(tx, 'GEAR_PARK', minutesAgo(60), minutesAgo(1));
+      expect(await motion(tx, noon)).toBe('parked');
+      expect(await motion(tx, new Date(noon.getTime() + 5 * 60_000))).toBe('unknown');
+    }));
+
+    it('falls back to when the reading came when it was never confirmed again', () => withCommuteCard(async (tx) => {
+      const id = randomUUID();
+      await tx.insert(schema.evidence).values({ id, subjectRef: subject, dataMode: 'test', dataOrigin: 'synthetic_seed', usageScope: 'allowed',
+        kind: 'vehicle_state', source: 'vehicle', basis: 'observed', status: 'present', receivedAt: minutesAgo(1), observedAt: null, lastConfirmedAt: null });
+      await tx.insert(schema.vehicleStateReading).values({ evidenceId: id, metric: 'gear', valueText: 'GEAR_PARK' });
+      expect(await motion(tx, noon)).toBe('parked');
+      expect(await motion(tx, new Date(noon.getTime() + 5 * 60_000))).toBe('unknown');
+    }));
+
+    it('keeps moving when the gear is old or a later read failed', () => withCommuteCard(async (tx) => {
+      await gear(tx, 'GEAR_DRIVE', minutesAgo(60));
+      await gear(tx, null, minutesAgo(1));
+      expect(await motion(tx, noon)).toBe('moving');
+    }));
+
+    it('stays parked while the collector resends the same gear through the ingest (end to end)', () => withCommuteCard(async (tx) => {
+      const principal: Principal = { userId: subject, deviceId: 'emulator', source: 'development' };
+      const send = (n: number, at: Date) => ingestEvidence(tx, principal, {
+        eventId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, dataOrigin: 'emulator_live', deviceReceivedAt: at.toISOString(),
+        kind: 'vehicle_state', metric: 'gear', outcome: 'received', valueText: 'GEAR_PARK' }, { now: () => at });
+      await send(1, minutesAgo(10));
+      expect(await motion(tx, noon)).toBe('unknown');
+      // The same value a minute ago only moves the confirmation of the first row, which is enough to trust it again.
+      await send(2, minutesAgo(1));
+      expect(await motion(tx, noon)).toBe('parked');
+    }));
+  });
 
   it('holds the commute card back on the phone around its departure, and not without a surface', () => withCommuteCard(async (tx) => {
     const departure = (await list(tx, judgedAt)).proposals[0];

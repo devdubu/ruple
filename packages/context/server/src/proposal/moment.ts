@@ -5,8 +5,8 @@
 // - Parked, the card about a place the user has just been to comes first: that visit is fresh in mind.
 // - On the phone, a commute card is held back in the hour around its own departure time, when the user is getting
 //   ready or on the way.
-// - In the car with no gear reading at all, or none confirmed within `gearFreshMin`, proposals behave as before (one
-//   card) and place questions stay hidden.
+// - In the car with no gear reading at all, or a park gear not confirmed within `gearFreshMin`, proposals behave as
+//   before (one card) and place questions stay hidden. An unconfirmed moving gear still hides everything.
 //   What to do without a driving state is a project lead decision (application architecture, UXR policy 🚧).
 // The numbers are our own judgment.
 export type Surface = 'phone' | 'car';
@@ -18,8 +18,9 @@ export const momentRule = {
   /** Minutes either side of a commute card's departure time when the phone holds it back. */
   commuteQuietMin: 60,
   /**
-   * A gear not confirmed this recently is unknown. The collector reads the gear every minute and sends it even when
-   * unchanged, so a stopped collector (a last "parked" that may no longer hold) shows up within three minutes.
+   * A park gear not confirmed this recently is unknown. The collector reads the gear every minute and sends it even
+   * when unchanged, so a stopped collector (a last "parked" that may no longer hold) shows up within three minutes.
+   * An old moving gear stays moving: staleness never makes a car look parked.
    */
   gearFreshMin: 3,
 } as const;

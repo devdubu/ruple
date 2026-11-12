@@ -5,11 +5,14 @@ import type { Db } from '../runtime-types';
 import { momentRule, motionOf, type MomentContext, type Motion, type Surface } from './moment';
 
 /**
- * The latest gear the vehicle reported, if it is still being confirmed. A failed read carries no value and says
- * nothing about the gear, so it neither replaces the last real one nor counts as a confirmation.
+ * The latest gear the vehicle reported. A failed read carries no value and says nothing about the gear, so it
+ * neither replaces the last real one nor counts as a confirmation. A gear no longer being confirmed is not trusted to
+ * mean parked (the collector may have stopped and the car moved off), but an old "moving" still hides the cards:
+ * staleness must never make a moving car look safe to show to.
  */
-async function readMotion(db: Db, subjectRef: string, vehicleRef: string | undefined, now: Date): Promise<Motion> {
-  const at = sql<Date>`coalesce(${schema.evidence.observedAt}, ${schema.evidence.receivedAt})`;
+export async function readMotion(db: Db, subjectRef: string, vehicleRef: string | undefined, now: Date): Promise<Motion> {
+  // node-postgres returns a raw timestamptz as text; new Date() reads it.
+  const at = sql<string>`coalesce(${schema.evidence.observedAt}, ${schema.evidence.receivedAt})`;
   const [latest] = await db.select({ value: schema.vehicleStateReading.valueText, at, confirmedAt: schema.evidence.lastConfirmedAt })
     .from(schema.evidence)
     .innerJoin(schema.vehicleStateReading, eq(schema.vehicleStateReading.evidenceId, schema.evidence.id))
@@ -18,9 +21,10 @@ async function readMotion(db: Db, subjectRef: string, vehicleRef: string | undef
       vehicleRef ? eq(schema.evidence.vehicleRef, vehicleRef) : undefined, lte(at, now)))
     .orderBy(desc(at)).limit(1);
   if (!latest) return 'unknown';
+  const motion = motionOf(latest.value);
   const confirmed = new Date(latest.confirmedAt ?? latest.at).getTime();
-  if (now.getTime() - confirmed > momentRule.gearFreshMin * 60_000) return 'unknown';
-  return motionOf(latest.value);
+  const stale = now.getTime() - confirmed > momentRule.gearFreshMin * 60_000;
+  return stale && motion === 'parked' ? 'unknown' : motion;
 }
 
 async function readJustVisited(db: Db, subjectRef: string, now: Date): Promise<Set<string>> {

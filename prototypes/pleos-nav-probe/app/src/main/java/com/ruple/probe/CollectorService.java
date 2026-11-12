@@ -161,8 +161,13 @@ public final class CollectorService extends Service {
         @Override public void onEvBatteryStateOfChargeUpdated(Integer value) { number("ev_soc_percent", value, "%"); }
         @Override public void onFailed(Exception e) { failed("ev_soc_percent", e); }
     };
+    /** When the gear listener last fired (System.nanoTime), so a periodic read that raced it is dropped. */
+    private volatile long gearHeardAt = System.nanoTime();
     private final GearSelectionListener gearListener = new GearSelectionListener() {
-        @Override public void onSelected(VehicleGear value) { text("gear", value == null ? null : value.name()); }
+        @Override public void onSelected(VehicleGear value) {
+            gearHeardAt = System.nanoTime();
+            text("gear", value == null ? null : value.name());
+        }
         @Override public void onFailed(Exception e) { failed("gear", e); }
     };
 
@@ -265,8 +270,13 @@ public final class CollectorService extends Service {
         // does not document that. Reading it here keeps the gear known at start on any car and refills a missed change within
         // a minute. It is sent even when unchanged: the server treats a gear not confirmed for three minutes as unknown, so a
         // stopped collector cannot leave a stale "parked" behind (moment.ts gearFreshMin).
-        this.<VehicleGear>read("gear", (ok, fail) -> gear.getCurrentGearSelectionState(ok, fail),
-                v -> confirm("gear", v == null ? null : v.name()));
+        // A shift heard after the read was asked makes the read's answer older than what was already sent: dropping it
+        // keeps a "parked" from landing after a "drive" (review 2026-11-12).
+        final long gearAskedAt = System.nanoTime();
+        this.<VehicleGear>read("gear", (ok, fail) -> gear.getCurrentGearSelectionState(ok, fail), v -> {
+            if (gearHeardAt - gearAskedAt > 0) return;
+            confirm("gear", v == null ? null : v.name());
+        });
         this.<Float>read("cabin_temperature_c", (ok, fail) -> hvac.getHvacTemperatureCurrent(driverSeat, ok, fail),
                 v -> number("cabin_temperature_c", v, "C"));
         this.<Boolean>read("door_lock", (ok, fail) -> door.getDoorLockState(allDoors, ok, fail),
