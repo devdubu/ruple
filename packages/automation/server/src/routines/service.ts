@@ -300,19 +300,25 @@ export class RoutineService {
   }
 
   /**
-   * 예정 단계의 실행 건은 바로 취소합니다. 이미 차량에 요청한 건은 상태를 바꾸지 않고 취소 요청 사건만 남깁니다.
-   * 그 건은 차량 보고(cancelled)가 와야 취소로 확정됩니다. 🚧 취소 가능 범위는 M5 계약에서
+   * 루틴이 바뀌거나 꺼지거나 지워질 때 열린 실행 건을 닫습니다.
+   * 예정 단계의 건은 바로 취소합니다. 길안내 건을 이미 차량에 요청한 뒤라면 상태를 바꾸지 않고 취소 요청 사건만 남기며,
+   * 그 건은 차량 보고(cancelled)가 와야 취소로 확정됩니다.
+   * 알림 건은 차량 동작이 없어 화면에 보낸 뒤(requested)나 전달된 뒤(accepted)에도 바로 취소합니다. 확인을 기다릴 상대가 없고,
+   * 화면은 실행 건 상태를 보므로 카드가 내려갑니다. 트랙 A가 방문을 감지해 기준점을 갱신하면 이 길로 떠 있던 알림이 닫힙니다.
+   * action 종류는 그 건이 속한 버전에서 읽습니다. 사용자가 버전을 바꾸며 action을 바꿨을 수 있기 때문입니다.
    */
   private async cancelOpen(uow: RoutineUnitOfWork, open: ExecutionState[], reason: 'routine_changed' | 'routine_deleted', now: Date): Promise<ExecutionState[]> {
     const kept: ExecutionState[] = [];
     for (const execution of open) {
-      if (execution.status === 'planned' || execution.status === 'due' || execution.status === 'snoozed') {
-        const result = transition(execution, { type: 'cancel', reason }, { now, actionType: 'navigate', policy: DEFAULT_POLICY });
-        if (result.ok) await uow.updateExecution(result.execution, result.event);
-      } else {
-        await uow.appendOutbox({ aggregateKind: 'execution', aggregateId: execution.id, eventType: 'ExecutionCancelRequested', payload: { executionId: execution.id, reason }, createdAt: now });
-        kept.push(execution);
+      const version = await uow.findVersion(execution.routineId, execution.routineVersion);
+      const actionType = version?.action.type ?? 'navigate';
+      const result = transition(execution, { type: 'cancel', reason }, { now, actionType, policy: DEFAULT_POLICY });
+      if (result.ok) {
+        await uow.updateExecution(result.execution, result.event);
+        continue;
       }
+      await uow.appendOutbox({ aggregateKind: 'execution', aggregateId: execution.id, eventType: 'ExecutionCancelRequested', payload: { executionId: execution.id, reason }, createdAt: now });
+      kept.push(execution);
     }
     return kept;
   }
