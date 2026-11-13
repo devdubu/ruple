@@ -26,6 +26,7 @@ function reasonLine(proposal: Proposal) {
     return reason === 'repeated_skips' ? `최근 ${observed}번 건너뛰셨어요` : `최근 ${observed}번 미루셨어요`;
   }
   if (proposal.routineKind === 'commute') {
+    if (proposal.mode === 'confirm' && proposal.condition.leaving) return '나가시는 시각이 날마다 달랐어요';
     if (proposal.mode === 'confirm') return '몇 시에 나가시는지 알려 주세요';
     return `${proposal.basis.observedDays}일 중 ${proposal.basis.matchedDays}일 이 시간에 나가셨어요`;
   }
@@ -36,6 +37,7 @@ function reasonLine(proposal: Proposal) {
 function basisBadge(proposal: Proposal) {
   if (proposal.mode === 'adjust') return '조정 추천';
   if (proposal.routineKind === 'commute') {
+    if (proposal.condition.leaving) return '내 출발 기록';
     return proposal.basis.confidence === 'frequent' ? '자주 있는 일' : proposal.basis.confidence === 'sometimes' ? '가끔 있는 일' : '확인 필요';
   }
   if (proposal.routineKind === 'accumulation') return proposal.mode === 'ask' ? '확인 필요' : `내 기록 ${proposal.basis.visitCount}회`;
@@ -50,6 +52,9 @@ function certaintyNote(proposal: Proposal) {
     return `확인: 최근 ${observed}번의 반응이에요. 바꾸기 전까지 지금 루틴은 그대로예요.`;
   }
   if (proposal.routineKind === 'commute') {
+    if (proposal.mode === 'confirm' && proposal.condition.leaving) {
+      return '추정: 집에서 나선 기록에서 읽었어요. 미확인: 출발 시각이 일정하지 않아 시각은 정하지 않았어요.';
+    }
     if (proposal.mode === 'confirm') return '미확인: 기록만으로는 출발 시각을 정하지 못했어요.';
     return `추정: 이동한 ${proposal.basis.observedDays}일 중 ${proposal.basis.matchedDays}일의 출발 시각에서 읽었어요.`;
   }
@@ -61,16 +66,25 @@ function certaintyNote(proposal: Proposal) {
   return `확인: 교체 사실은 직접 답한 내용이에요. 추정: 다음 시기는 공식 주기로 계산했어요.${distance}`;
 }
 
-/** The first answer needs input when the proposal has no value to approve yet. */
+/** The first answer needs input when the proposal has no value to approve yet. Leaving home is a value. */
 const needsInput = (proposal: Proposal) => (proposal.routineKind === 'commute'
-  ? proposal.condition.departureLocalTime === null || (proposal.adjustment !== undefined && proposal.adjustment.reason !== 'drift')
+  ? (proposal.condition.departureLocalTime === null && !proposal.condition.leaving) || (proposal.adjustment !== undefined && proposal.adjustment.reason !== 'drift')
   : proposal.routineKind === 'accumulation' && proposal.condition.intervalDays === null);
 
 /** The big picture of the card: a time, a cycle, or the car. */
 function Hero({ proposal }: { proposal: Proposal }) {
   if (proposal.routineKind === 'commute') {
-    const { departureLocalTime, weekdays } = proposal.condition;
+    const { departureLocalTime, weekdays, leaving } = proposal.condition;
     const before = proposal.adjustment?.reason === 'drift' ? proposal.adjustment.from.departure : null;
+    if (departureLocalTime === null && leaving) {
+      return <div className="grid gap-3">
+        <div className="grid gap-1">
+          <p className="text-3xl leading-tight font-bold">집에서 나설 때</p>
+          <p className="text-base text-muted-foreground tabular-nums">{leaving.between.join('~')} 사이</p>
+        </div>
+        <WeekdayDots days={weekdays} />
+      </div>;
+    }
     return <div className="grid gap-3">
       <p className="flex items-baseline gap-3 tabular-nums">
         {before && <span className="text-2xl text-muted-foreground line-through">{before}</span>}
@@ -113,10 +127,11 @@ function CommuteEditor({ proposal, pending, onSubmit }: {
   const toggle = (day: number) => setDays((now) => (now.includes(day) ? now.filter((d) => d !== day) : [...now, day]));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!time) { setError('출발 시각을 입력해 주세요.'); return; }
+    // On a leaving-home card the time is optional: without one only the weekdays change.
+    if (!time && !proposal.condition.leaving) { setError('출발 시각을 입력해 주세요.'); return; }
     if (!days.length) { setError('요일을 하나 이상 골라 주세요.'); return; }
     const change: Modification = {};
-    if (time !== proposal.condition.departureLocalTime) change.departureLocalTime = time;
+    if (time && time !== proposal.condition.departureLocalTime) change.departureLocalTime = time;
     if ([...days].sort().join() !== [...proposal.condition.weekdays].sort().join()) change.weekdays = [...days].sort();
     if (!Object.keys(change).length) { setError('바뀐 내용이 없어요.'); return; }
     setError(undefined);
@@ -198,7 +213,8 @@ export function ProposalCard({ proposal, onAnswered }: {
   const failure = respond.error ? apiErrorDetails(respond.error) : null;
   const picture = proposal.routineKind === 'maintenance' ? art.maintenance
     : placeArt(proposal.place.category, proposal.place.name, proposal.routineKind === 'commute' ? art.office : art.calendar);
-  const editLabel = proposal.routineKind === 'commute' ? '시간 바꾸기' : '주기 바꾸기';
+  const editLabel = proposal.routineKind === 'commute'
+    ? (proposal.condition.leaving ? '시간으로 정하기' : '시간 바꾸기') : '주기 바꾸기';
 
   return <Card>
     <CardContent className="grid gap-5 pt-6">

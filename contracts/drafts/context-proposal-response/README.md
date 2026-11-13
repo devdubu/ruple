@@ -1,7 +1,7 @@
 # context-proposal-response 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
-- 검토 버전: `0.2.1`(2026-11-12, 숨김 기간을 루틴 주기에 맞춤. 요청·응답 모양은 `0.2.0`과 같음). `0.2.0`(2026-11-05, 장주기 간격·숨김 추가). 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.2.2`(2026-11-13, 집에서 나설 때 선택지가 있는 확인형은 시각 없이 승인 가능. 요청·응답 모양은 같음). `0.2.1`(2026-11-12, 숨김 기간을 루틴 주기에 맞춤. 요청·응답 모양은 `0.2.0`과 같음). `0.2.0`(2026-11-05, 장주기 간격·숨김 추가). 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: context-api(트랙 A, M2). 응답 기록은 `ruple_context`의 `proposal_response`가 정본
 - 소비 서비스·화면: 트랙 A의 제안 화면(웹·차량 공통 웹 화면). 🚧 트랙 B의 음성·카드 수신부(M6)가 같은 요청으로 응답을 넘길지는 B 검토 필요
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 A 담당자 작성(2026-11-04) / 🚧 트랙 B 담당자 검토 전 / 🚧 프로젝트 책임자 확인 전
@@ -70,7 +70,7 @@
 
 의미 규칙(스키마로 검사하지 않음):
 
-- 출발 시각이 없는 확인형 후보(`mode: confirm`)는 `approved`로 승인할 수 없고 `approved_modified`로 `departureLocalTime`을 보내야 함. 어기면 `400 INVALID_REQUEST`
+- 출발 시각이 없는 확인형 후보(`mode: confirm`)는 `approved`로 승인할 수 없고 `approved_modified`로 `departureLocalTime`을 보내야 함. 어기면 `400 INVALID_REQUEST`. 단, 조건에 `leaving`(집에서 나설 때)이 있으면 `approved`로 그대로 승인할 수 있고, `weekdays`만 바꾼 `approved_modified`도 됨(2026-11-13)
 - 기록 간격이 없는 장주기 묻기 카드(`condition.intervalDays: null`)도 `approved_modified`로 `intervalDays`를 보내야 함
 - 후보 종류에 맞지 않는 수정 항목(장주기에 출발 시각, 출근에 간격, 정비에 무엇이든)은 `400 INVALID_REQUEST`
 - `modification`의 값이 후보와 같으면 고친 것이 없으므로 `400 INVALID_REQUEST` 🚧(그대로 `approved`로 받을지 검토)

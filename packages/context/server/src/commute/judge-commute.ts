@@ -16,6 +16,11 @@
 //     ≥ 3 days without criterion → confirm proposal.
 //   - No registered office: ≥ 5 distinct weekdays to the same place and criterion → timed proposal.
 //   - Confidence: matched days ≥ 8 "frequent", 5–7 "sometimes", otherwise none.
+//   - Leaving home (2026-11-13, behind a switch until track B takes `state.when`, proposal P1): when no time can be
+//     proposed but the user left the registered home on ≥ 70 % (rounded up) of the observed days, the confirm card
+//     also offers "when you leave home" between the earliest and latest of those departures, 30 min either side,
+//     rounded out to 10 min and kept inside 05:00–11:00. The margin is our own judgment. Needs the same minimum days
+//     as a timed proposal, and a registered home: the trigger is leaving that place.
 
 import { KOREAN_PUBLIC_HOLIDAYS } from '../calendar/holidays';
 
@@ -37,6 +42,8 @@ export const commuteRule = {
   weekdayWindowDays: 56,
   weekdayMinSamples: 4,
   weekdayMaxShareToDrop: 0.25,
+  leavingMarginMin: 30,
+  leavingRoundMin: 10,
 } as const;
 
 export const ALL_WEEKDAYS = [1, 2, 3, 4, 5] as const;
@@ -59,12 +66,22 @@ export interface CommuteInput {
   holidays?: ReadonlySet<string>;
 }
 
+export interface CommuteOptions {
+  /** Offer "when you leave home" on confirm cards. Off until track B accepts the condition (proposal P1). */
+  leaving?: boolean;
+}
+
+/** "When you leave this place, on these weekdays, between these times." `observed` is the first and last departure. */
+export interface Leaving { placeId: string; between: [string, string]; observed: [string, string]; days: number }
+
 export type DepartureMethod = 'home_exit' | 'arrival_minus_trip';
 
 export interface CommuteDay {
   date: string;
   arrivalEvidenceId: string;
   departureEvidenceId?: string;
+  /** The place the user left, for a home exit. */
+  departurePlaceId?: string;
   departureMin?: number;
   method?: DepartureMethod;
 }
@@ -81,6 +98,8 @@ export interface CommuteDecision {
   matchedDays: number;
   requiredDays: number;
   confidence?: 'frequent' | 'sometimes';
+  /** On a confirm proposal: the user leaves home regularly, so the routine can start then (CommuteOptions.leaving). */
+  leaving?: Leaving;
   windowStart: Date;
   windowEnd: Date;
   days: CommuteDay[];
@@ -116,7 +135,8 @@ export function collectCommuteDays(visits: VisitInput[], targetPlaceId: string):
       && v.at.getTime() < arrival.at.getTime()).pop();
     let day: CommuteDay = { date, arrivalEvidenceId: arrival.evidenceId };
     if (exit) {
-      day = { ...day, departureEvidenceId: exit.evidenceId, departureMin: seoulMinutes(exit.at), method: 'home_exit' };
+      day = { ...day, departureEvidenceId: exit.evidenceId, departurePlaceId: exit.placeId, departureMin: seoulMinutes(exit.at),
+        method: 'home_exit' };
     } else if (arrival.tripDurationS) {
       day = { ...day, departureMin: seoulMinutes(new Date(arrival.at.getTime() - arrival.tripDurationS * 1000)),
         method: 'arrival_minus_trip' };
@@ -184,7 +204,21 @@ export function scoreDays(days: CommuteDay[]) {
 export const confidenceOf = (matched: number) => matched >= commuteRule.frequentDays ? 'frequent'
   : matched >= commuteRule.sometimesDays ? 'sometimes' : undefined;
 
-export function judgeCommute(input: CommuteInput): CommuteDecision {
+/** Leaving home as the start of the routine, when most observed days began with leaving it; otherwise undefined. */
+export function leavingFor(days: CommuteDay[], homePlaceId: string): Leaving | undefined {
+  const left = days.filter((d) => d.method === 'home_exit' && d.departurePlaceId === homePlaceId)
+    .map((d) => d.departureMin as number);
+  if (!days.length || left.length < Math.ceil(days.length * commuteRule.matchRatio)) return undefined;
+  const step = commuteRule.leavingRoundMin;
+  const first = Math.min(...left);
+  const last = Math.max(...left);
+  const from = Math.max(commuteRule.departureStartMin, Math.floor((first - commuteRule.leavingMarginMin) / step) * step);
+  const to = Math.min(commuteRule.departureEndMin, Math.ceil((last + commuteRule.leavingMarginMin) / step) * step);
+  return { placeId: homePlaceId, between: [formatMinutes(from), formatMinutes(to)],
+    observed: [formatMinutes(first), formatMinutes(last)], days: left.length };
+}
+
+export function judgeCommute(input: CommuteInput, options: CommuteOptions = {}): CommuteDecision {
   const windowEnd = input.now;
   const windowStart = new Date(windowEnd.getTime() - commuteRule.windowDays * DAY_MS);
   const visits = input.visits.filter((v) => v.at >= windowStart && v.at < windowEnd);
@@ -209,6 +243,10 @@ export function judgeCommute(input: CommuteInput): CommuteDecision {
   if (days.length >= minDays && score.met) outcome = 'timed_proposal';
   else if (officeId) outcome = 'confirm_proposal';
   else outcome = 'observing';
+  const homeId = input.registered.homePlaceId;
+  const leaving = options.leaving && outcome !== 'timed_proposal' && homeId && placeId && placeId !== homeId
+    && days.length >= minDays ? leavingFor(days, homeId) : undefined;
+  if (leaving) outcome = 'confirm_proposal';
 
   const usedIds = days.flatMap((d) => [d.arrivalEvidenceId, d.departureEvidenceId].filter(Boolean) as string[]);
   const evidenceIds = [...(officeId && input.registered.evidenceId ? [input.registered.evidenceId] : []), ...usedIds];
@@ -224,6 +262,7 @@ export function judgeCommute(input: CommuteInput): CommuteDecision {
     matchedDays: score.matched,
     requiredDays: score.required,
     confidence: outcome === 'timed_proposal' ? confidenceOf(score.matched) : undefined,
+    ...(leaving ? { leaving } : {}),
     windowStart,
     windowEnd,
     days,

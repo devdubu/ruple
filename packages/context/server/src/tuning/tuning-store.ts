@@ -63,14 +63,20 @@ export async function recomputeTuning(db: Db, subjectRef: string, now: Date) {
  * records now suggest is clearly different from what was turned down. Without a recalculated tuning row nothing is
  * written, so a stale table can never bring a rejected proposal back.
  */
-export async function proposalSlot(tx: Db, proposalId: string, now: Date, upgrade?: { from: 'confirm' | 'ask'; to: string },
+/**
+ * `upgrade.stale` says the waiting card has the same mode but lacks what the records now support (a confirm card
+ * without "when you leave home"), so it gives way too.
+ */
+export async function proposalSlot(tx: Db, proposalId: string, now: Date,
+  upgrade?: { from: 'confirm' | 'ask'; to: string; stale?: (condition: unknown) => boolean },
   changedFrom?: (rejectedCondition: unknown) => boolean) {
   const [latest] = await tx.select().from(schema.routineProposal).where(eq(schema.routineProposal.proposalId, proposalId))
     .orderBy(desc(schema.routineProposal.version)).limit(1);
   if (!latest) return { write: true as const, version: 1, patternId: null, userValue: null, early: false };
   // A card that could only ask gives way to a real proposal once the records can support one, unless the user is
   // already answering it or has put it off.
-  if (upgrade && latest.status === 'proposed' && latest.mode === upgrade.from && upgrade.to !== upgrade.from && !(latest.hiddenUntil && latest.hiddenUntil > now)) {
+  if (upgrade && latest.status === 'proposed' && latest.mode === upgrade.from
+    && (upgrade.to !== upgrade.from || Boolean(upgrade.stale?.(latest.estimatedCondition))) && !(latest.hiddenUntil && latest.hiddenUntil > now)) {
     const answering = await tx.select({ id: schema.proposalResponse.id }).from(schema.proposalResponse)
       .where(and(eq(schema.proposalResponse.proposalId, proposalId), eq(schema.proposalResponse.version, latest.version),
         inArray(schema.proposalResponse.approvalState, ['pending', 'unknown']))).limit(1);

@@ -1,6 +1,7 @@
 import {
   createBriefingService, createDatabase, createDeliveryJob, createEvidenceService, createExternalRetentionJob, createHttpAutomationClient, createJudgmentJob,
-  createPlaceService, createProposalService, createStoredRoutes, createTmapClient, DELIVERY_INTERVAL_MS, EXTERNAL_RETENTION_INTERVAL_MS, judgmentIntervalMs,
+  createPlaceService, createProposalService, createStoredRoutes, createTmapClient, DELIVERY_INTERVAL_MS, EXTERNAL_RETENTION_INTERVAL_MS, judgeSubject,
+  judgmentIntervalMs, judgmentOptions,
 } from '@ruple/context-server';
 import { runService } from '@ruple/platform-server';
 import { serviceOptions } from './app';
@@ -12,7 +13,8 @@ function options() {
   if (!url) return serviceOptions();
   const resource = createDatabase(url, process.env.CONTEXT_DATABASE_MAX_CONNECTIONS);
   const clock = { now: () => new Date() };
-  const job = createJudgmentJob(resource.db, clock);
+  // CONTEXT_COMMUTE_LEAVING=on offers "when you leave home" on commute cards; off until track B accepts it.
+  const job = createJudgmentJob(resource.db, clock, judgeSubject, judgmentOptions(process.env.CONTEXT_COMMUTE_LEAVING));
   const intervalMs = judgmentIntervalMs(process.env.CONTEXT_JUDGMENT_INTERVAL_SECONDS);
   if (intervalMs) job.start(intervalMs);
   // Approved proposals reach track B only when its address is given; until then they wait in the outbox.

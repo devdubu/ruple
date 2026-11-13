@@ -42,8 +42,8 @@ function checkChange(condition: ProposalCondition, response: ResponseKind, chang
   const invalid = (message: string) => new ContextError('INVALID_REQUEST', message);
   if (condition.kind === 'commute') {
     if (change?.intervalDays !== undefined) throw invalid('commute proposals have no interval');
-    // A confirm proposal has no time yet, so any approval must bring one.
-    if (isApproval(response) && condition.departure === null && !change?.departureLocalTime) {
+    // A confirm proposal has no time yet, so any approval must bring one, unless it offers leaving home instead.
+    if (isApproval(response) && condition.departure === null && !condition.leaving && !change?.departureLocalTime) {
       throw invalid('confirm proposals need a departure time (approved_modified)');
     }
     // After repeated skips there is no better value to suggest: agreeing only makes sense with a change.

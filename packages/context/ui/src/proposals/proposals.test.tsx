@@ -114,6 +114,35 @@ describe('proposal cards', () => {
     expect(posts).toHaveLength(0);
   });
 
+  it('approves a leaving-home card as it is, without asking for a time', async () => {
+    const leaving = { ...confirm, proposalId: '10000000-0000-4000-8000-000000000009',
+      condition: { ...confirm.condition, leaving: { placeId: 'h', between: ['07:30', '10:20'] } } };
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([leaving]);
+    renderPage();
+    expect(await screen.findByText('집에서 나설 때')).toBeVisible();
+    expect(screen.getByText('07:30~10:20 사이')).toBeVisible();
+    expect(screen.getByText('나가시는 시각이 날마다 달랐어요')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '챙겨 주세요' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ response: 'approved' });
+    expect(posts[0].body).not.toHaveProperty('modification');
+  });
+
+  it('lets a leaving-home card change only the weekdays, or take a time', async () => {
+    const leaving = { ...confirm, proposalId: '10000000-0000-4000-8000-000000000009',
+      condition: { ...confirm.condition, leaving: { placeId: 'h', between: ['07:30', '10:20'] } } };
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([leaving]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '시간으로 정하기' }));
+    await user.click(screen.getByRole('button', { name: '금' }));
+    await user.click(screen.getByRole('button', { name: '이대로 챙겨 주세요' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ response: 'approved_modified', modification: { weekdays: [1, 2, 3, 4] } });
+    expect(posts[0].body.modification).not.toHaveProperty('departureLocalTime');
+  });
+
   it('lets an ask card answer with one of the offered intervals', async () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([ask]);

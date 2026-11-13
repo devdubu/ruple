@@ -1,7 +1,7 @@
 // Scheduling rules of the judgment job, without a database. The database side is in judgment-job.db.test.ts.
 import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../runtime-types';
-import { createJudgmentJob, judgmentIntervalMs, type JudgeSubject } from './judgment-job';
+import { createJudgmentJob, judgmentIntervalMs, judgmentOptions, type JudgeSubject } from './judgment-job';
 
 const clockAt = { value: new Date('2026-11-09T01:00:00.000Z') };
 const clock = { now: () => clockAt.value };
@@ -64,4 +64,14 @@ describe('job interval setting', () => {
   });
   it('reads whole seconds', () => { expect(judgmentIntervalMs('30')).toBe(30_000); });
   it.each(['0', '-1', '1.5', 'often'])('refuses %s', (value) => { expect(() => judgmentIntervalMs(value)).toThrow(); });
+});
+
+describe('leaving-home switch', () => {
+  it('is off unless turned on', () => {
+    expect(judgmentOptions(undefined)).toEqual({});
+    expect(judgmentOptions('')).toEqual({});
+    expect(judgmentOptions('off')).toEqual({});
+    expect(judgmentOptions('on')).toEqual({ commute: { leaving: true } });
+  });
+  it.each(['yes', 'true', 'ON'])('refuses %s', (value) => { expect(() => judgmentOptions(value)).toThrow(); });
 });

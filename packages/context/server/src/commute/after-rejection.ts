@@ -7,7 +7,7 @@
 // - afterRest: the same days scored with the commute rule itself (±20 min on 70 %). Used once the rest is over.
 import { adjustmentRule, commuteDrift } from '../tuning/adjustment-rules';
 import { minutesOf } from '../proposal/conditions';
-import { commuteRule, confidenceOf, formatMinutes, scoreDays, seoulDate, type CommuteDecision } from './judge-commute';
+import { commuteRule, confidenceOf, formatMinutes, leavingFor, scoreDays, seoulDate, type CommuteDecision } from './judge-commute';
 
 export interface AfterRejection { early: CommuteDecision | null; afterRest: CommuteDecision }
 
@@ -34,9 +34,14 @@ export function afterRejection(decision: CommuteDecision, rejectedAt: Date, reje
   const score = scoreDays(after);
   const minDays = decision.registered ? commuteRule.registeredMinDays : commuteRule.unregisteredMinDays;
   const met = after.length >= minDays && score.met && score.center !== undefined;
+  // "When you leave home" is read again from the same days, like the time.
+  const rest: CommuteDecision = { ...decision };
+  delete rest.leaving;
+  const leaving = !met && decision.leaving && after.length >= minDays ? leavingFor(after, decision.leaving.placeId) : undefined;
   const afterRest: CommuteDecision = {
-    ...decision,
-    outcome: met ? 'timed_proposal' : decision.registered ? 'confirm_proposal' : 'observing',
+    ...rest,
+    ...(leaving ? { leaving } : {}),
+    outcome: met ? 'timed_proposal' : decision.registered || leaving ? 'confirm_proposal' : 'observing',
     departure: met ? formatMinutes(score.center as number) : undefined,
     days: after, observedDays: after.length, timedDays: score.timed, matchedDays: score.matched, requiredDays: score.required,
     confidence: met ? confidenceOf(score.matched) : undefined,

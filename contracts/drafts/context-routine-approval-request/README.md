@@ -1,7 +1,7 @@
 # context-routine-approval-request 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음. **최종 계약은 트랙 B 소유**(`ApproveOrCreateRoutine`, `Share/track-b-db.md`)이며, 이 초안은 트랙 A가 보낼 본문의 제안이다
-- 검토 버전: `0.1.1`(2026-11-12, 예시 설명 문장만 보정). 트랙 B가 자기 계약으로 옮길 때 이름·버전을 정함
+- 검토 버전: `0.2.0`(2026-11-13, 출근 조건에 `when` 추가: 집에서 나설 때로 승인하면 `departureLocalTime`이 `null`이고 `when`을 실음. 본문 `schema` 이름은 트랙 B 계약이 고정값으로 받으므로 그대로 둠). `0.1.1`(2026-11-12, 예시 설명 문장만 보정). 트랙 B가 자기 계약으로 옮길 때 이름·버전을 정함
 - 생산자: context(트랙 A). 소비자·상태 소유: automation(트랙 B, M3)
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 A 담당자 작성(2026-11-05) / 🚧 트랙 B 담당자 검토 전 / 🚧 프로젝트 책임자 확인 전
 - 관련: 응답 계약 초안 `context-proposal-response` 0.2.0, 기준점 사건 초안 `context-baseline-updated`, 트랙 A 문서 "트랙 B 루틴 등록 요청 A 제안안 v0.1 초안"(기대 결과·질문 Q1~Q7)
@@ -17,7 +17,7 @@
 | 항목 | 결정 내용 |
 |---|---|
 | 호출 또는 이벤트 | 트랙 A outbox → 트랙 B REST. 🚧 경로·메서드는 트랙 B가 정함 |
-| 입력 | `$defs/approvalRequest`(예시 `commute-timed-approved`, `accumulation-history-approved`, `accumulation-user-interval`, `maintenance-engine-oil-approved`) |
+| 입력 | `$defs/approvalRequest`(예시 `commute-timed-approved`, `commute-leaving-home-approved`, `accumulation-history-approved`, `accumulation-user-interval`, `maintenance-engine-oil-approved`) |
 | 정상 응답 | 🚧 트랙 B가 정함. 트랙 A는 성공(루틴 ID·판), 실패, 충돌, 무응답을 구분해 처리 |
 | 인증·인가 | 🚧 서비스 사이 인증은 공통 결정 대기 |
 
@@ -32,7 +32,7 @@
 | `dataMode` | `test`·`real` |
 | `proposal` | 후보 ID·판, 루틴 종류, 모드, 응답 ID, 응답 종류(`approved`·`approved_modified`) |
 | `place` | 장소 사본(A의 장소 ID, 이름, 주소, 좌표, POI 식별자). 장소가 없는 후보면 `null` |
-| `condition` | 승인된 조건. 사용자가 고친 값을 반영한 뒤의 값. 출근(요일·출발 시각), 장주기(간격·출처·마지막 방문·다음 예상 시점), 정비(항목·지난 정비·기준·출처·다음 예상 시점) |
+| `condition` | 승인된 조건. 사용자가 고친 값을 반영한 뒤의 값. 출근(요일·출발 시각, 또는 출발 시각 `null`과 집에서 나설 때 `when: { metric: "left_place", placeId, weekdays, between }`. `when`은 트랙 B `state.when`에 그대로 옮기도록 제안한 모양 🚧 제안 P1·P2, 트랙 B 수용 전. 그때까지 트랙 A 서버 설정 `CONTEXT_COMMUTE_LEAVING`이 꺼져 있어 보내지 않음), 장주기(간격·출처·마지막 방문·다음 예상 시점), 정비(항목·지난 정비·기준·출처·다음 예상 시점) |
 | `explanation` | 후보 카드에 보였던 설명 문장 |
 | `includesSynthetic` | 합성 이력을 근거로 썼는지 |
 
@@ -54,7 +54,7 @@
 pnpm contract:check context-routine-approval-request
 ```
 
-- 정상 예시 4개는 로컬 DB에서 시나리오 S1~S4를 승인해 실제로 만든 본문(2026-11-05, 되돌린 트랜잭션), 거부 예시 8개
+- 정상 예시 5개는 로컬 DB에서 실제로 만든 본문(되돌린 트랜잭션): 시나리오 S1~S4(2026-11-05), 출발이 들쭉날쭉한 합성 사용자의 "집에서 나설 때" 승인(`commute-leaving-home-approved`, 2026-11-13). 거부 예시 9개(`commute-time-and-leaving`: 시각과 `when`을 함께 보냄)
 - 생산자 시험: `packages/context/server/src/outbox/approval-flow.db.test.ts`가 outbox에 들어간 본문을 이 스키마와 대조
 - 🚧 트랙 B 검토 후 트랙 B 계약으로 옮김. 이 초안은 그때 지움
 

@@ -1,7 +1,7 @@
 import { serviceQueryKey, useApiClient, useMutation, useQuery, useQueryClient } from '@ruple/platform-client';
 import { useDeviceProfile } from '@ruple/presentation';
 
-// Follows the draft contracts context-routine-proposal 0.2.0 and context-proposal-response 0.2.0.
+// Follows the draft contracts context-routine-proposal 0.4.0 and context-proposal-response 0.2.2.
 // 🚧 Move these types to @ruple/context-contracts when the contracts are registered.
 
 export interface Adjustment {
@@ -21,7 +21,8 @@ export interface CommuteProposal extends ProposalCommon {
   routineKind: 'commute';
   mode: 'timed' | 'confirm' | 'adjust';
   adjustment?: Adjustment;
-  condition: { weekdays: number[]; departureLocalTime: string | null };
+  /** `leaving`: a confirm card that can start the routine when the user leaves home, approved as it is. */
+  condition: { weekdays: number[]; departureLocalTime: string | null; leaving?: { placeId: string; between: [string, string] } };
   basis: { confidence: 'frequent' | 'sometimes' | null; observedDays: number; matchedDays: number };
 }
 export interface AccumulationProposal extends ProposalCommon {

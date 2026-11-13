@@ -9,11 +9,16 @@ export interface AdjustmentNote {
   observed: number;
 }
 
+/** Start the routine when the user leaves this place inside these Seoul times (judge-commute leavingFor). */
+export interface LeavingCondition { placeId: string; between: [string, string] }
+
 export interface CommuteCondition {
   kind: 'commute';
   weekdays: number[];
   departure: string | null;
   timeZone: 'Asia/Seoul';
+  /** Only on a confirm card without a time: approving it as it is starts the routine on leaving home. */
+  leaving?: LeavingCondition;
   adjustment?: AdjustmentNote;
 }
 
@@ -110,8 +115,11 @@ export function deliverableDueAt(dueAt: Date, now: Date): Date {
 /** Condition as approved: the proposal's condition with the user's changes applied. */
 export function approvedCondition(condition: ProposalCondition, change: Modification | null): ProposalCondition {
   if (condition.kind === 'commute') {
-    return { ...condition, departure: change?.departureLocalTime ?? condition.departure,
+    const approved: CommuteCondition = { ...condition, departure: change?.departureLocalTime ?? condition.departure,
       weekdays: change?.weekdays ?? condition.weekdays };
+    // A time the user gave replaces leaving home: the routine then runs at that time.
+    if (approved.departure !== null) delete approved.leaving;
+    return approved;
   }
   // An ask card prefilled with the recorded interval and approved as is follows the user's record (review #5).
   if (condition.kind === 'accumulation' && change?.intervalDays === undefined && condition.intervalDays !== null
