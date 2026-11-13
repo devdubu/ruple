@@ -1,7 +1,7 @@
 # automation-executions 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
-- 검토 버전: `0.3.0`(2026-11-12, 실행 건에 `cancelRequestedAt` 추가. 0.2.0은 2026-11-09 interaction의 보고 수신 `POST /executions/{id}/reports` 추가). 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.3.1`(2026-11-13, 길안내 건의 연기 거부. 모양은 그대로이고 `allowed.snooze` 규칙만 바뀜. 0.3.0은 2026-11-12 실행 건에 `cancelRequestedAt` 추가. 0.2.0은 2026-11-09 interaction의 보고 수신 `POST /executions/{id}/reports` 추가). 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: automation-api (M4 조건 판정·실행 조정, 트랙 B). 실행 건 상태는 `ruple_automation`의 `execution`이 정본
 - 소비 서비스·화면: 트랙 B 화면(interaction-ui "실행과 알림", automation-ui 홈 카드, 폰·차량 프로필)
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 B 담당자 작성(2026-11-07) / 🚧 검토 전 / 🚧 프로젝트 책임자 확인 전
@@ -64,7 +64,7 @@ M4는 차량 작업 요청(`VehicleActionRequest`)과 표시 요청(`Presentatio
 | 항목 | 결정 내용 |
 | --- | --- |
 | 식별·연관 관계 | 실행 건 `id`(서버 UUID). `routineId`·`routineVersion`으로 루틴 API와 이어집니다. `x-request-id`는 추적용이고 `commandRef`와 다릅니다 |
-| 상태 소유권·전이 | automation만 바꿉니다. 사용자 명령: `snooze` planned·due→snoozed(알림 건은 requested·accepted에서도), `confirm-now` planned·snoozed→due, `cancel` planned·due·snoozed→cancelled(`user_cancel`; 알림 건은 전달된 뒤에도 바로 cancelled), `retry` failed·unconfirmed·expired→due(attempt+1). 시스템: snoozed→planned(깨어남), planned·due·requested→expired, in_progress→unconfirmed. 차량 보고: requested→accepted→in_progress→succeeded, 진행 중→failed·cancelled |
+| 상태 소유권·전이 | automation만 바꿉니다. 사용자 명령: `snooze` 알림 건만 planned·due·requested·accepted→snoozed(길안내 건은 409. 연기 간격이 기본 7일이라 매일 도는 길안내를 일주일 멈추게 하므로, 오늘 건은 취소로), `confirm-now` planned·snoozed→due, `cancel` planned·due·snoozed→cancelled(`user_cancel`; 알림 건은 전달된 뒤에도 바로 cancelled), `retry` failed·unconfirmed·expired→due(attempt+1). 시스템: snoozed→planned(깨어남), planned·due·requested→expired, in_progress→unconfirmed. 차량 보고: requested→accepted→in_progress→succeeded, 진행 중→failed·cancelled |
 | 버전·충돌 | 실행 건에는 버전이 없습니다. 현재 상태에서 허용되지 않는 명령은 409이고 화면은 재조회합니다. 폰과 차에서 연달아 누르면 뒤의 것이 409 |
 | 중복 요청·재전달 | `commandRef`로 사용자 범위 중복 방지. 같은 키·같은 내용은 처음 응답(상태 코드 포함) 재생, 같은 키·다른 내용은 409. 영수증은 상태 변경과 같은 트랜잭션 |
 | 시각·유효기간 | 연기 간격·횟수는 알림 정책(기본 7일·3회 🚧 트랙 B가 정한 값). 다시 시도는 예정 +3시간 안에만. 모든 시각은 UTC RFC 3339 |

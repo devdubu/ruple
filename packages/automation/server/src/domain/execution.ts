@@ -187,7 +187,7 @@ export function transition(current: ExecutionState, command: ExecutionCommand, c
     }
 
     case 'snooze': {
-      // 길안내 건은 requested 이후의 연기를 받지 않습니다(먼저 차량 작업을 취소해야 합니다). 알림 건은 차량 작업이 없으므로 전달 뒤에도 연기할 수 있습니다.
+      // 연기는 알림 건만 받습니다. 연기 간격(기본 7일)은 장주기 알림용이라 매일 도는 길안내를 일주일 멈추게 하므로, 길안내 건은 오늘 건을 취소하는 길만 둡니다.
       if (!canSnoozeFrom(s, ctx.actionType)) return fail('conflict');
       if (current.snoozeCount >= ctx.policy.maxSnoozes) return fail('snooze_limit');
       return move('snoozed', 'user', {
@@ -241,7 +241,7 @@ function event(
 }
 
 export interface AllowedUserCommands {
-  /** "다음에". 길안내 건은 예정 단계에서만, 알림 건은 전달 뒤에도. 최대 횟수 안에서 */
+  /** "다음에". 알림 건만, 예정 단계와 전달 뒤에, 최대 횟수 안에서. 길안내 건은 항상 false */
   snooze: boolean;
   /** 취소. 차량에 요청한 뒤라면 취소 요청을 보내고 확인을 기다립니다. 이미 취소 요청을 보낸 건은 다시 누를 수 없습니다 */
   cancel: boolean;
@@ -251,10 +251,10 @@ export interface AllowedUserCommands {
   confirmNow: boolean;
 }
 
-/** "다음에"를 받는 상태. 길안내 건은 예정 단계까지, 알림 건은 화면에 보낸 뒤(requested)와 전달된 뒤(accepted)에도. */
+/** "다음에"를 받는 상태. 알림 건만: 예정 단계(planned·due), 화면에 보낸 뒤(requested), 전달된 뒤(accepted). 길안내 건은 받지 않습니다(위 snooze 주석). */
 export function canSnoozeFrom(status: ExecutionStatus, actionType: ActionType): boolean {
-  if (status === 'planned' || status === 'due') return true;
-  return actionType === 'notify' && (status === 'requested' || status === 'accepted');
+  if (actionType !== 'notify') return false;
+  return status === 'planned' || status === 'due' || status === 'requested' || status === 'accepted';
 }
 
 /** 화면이 어떤 버튼을 보여줄지. transition과 같은 규칙이며, 버튼을 숨겨도 서버는 다시 검사합니다. */

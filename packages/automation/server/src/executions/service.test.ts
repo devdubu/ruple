@@ -38,7 +38,7 @@ describe('ExecutionService', () => {
     await routines.create(actor, commute('cmd-2', { target: { ...office, poiId: 'TEST-POI-0003', name: '헬스장' } })); // 내일 07:30
     const today = await service.listToday(actor);
     expect(today.map((e) => [e.routineName, e.dueAt, e.status])).toEqual([['회사까지 길안내', '2026-11-03T09:30:00.000Z', 'planned']]);
-    expect(today[0].allowed).toEqual({ snooze: true, cancel: true, retry: false, confirmNow: true });
+    expect(today[0].allowed).toEqual({ snooze: false, cancel: true, retry: false, confirmNow: true }); // 길안내 건은 연기 없음
     expect(today[0].timeline).toEqual([{ status: 'planned', at: '2026-11-03T09:00:00.000Z', source: 'system' }]);
 
     // 18:30 건을 차량에 요청한 뒤 날이 바뀌어도 진행 중이면 오늘 목록에 남습니다.
@@ -52,8 +52,11 @@ describe('ExecutionService', () => {
     expect(await failure(service.listToday(actor, 'Mars/Olympus'))).toBe('invalid');
   });
 
-  it('snoozes within the policy limit and refuses after it', async () => {
-    await routines.create(actor, commute('cmd-1'));
+  it('snoozes a reminder within the policy limit, refuses after it, and refuses snooze on guidance runs outright', async () => {
+    await routines.create(actor, commute('cmd-0'));
+    expect(await failure(service.snooze(actor, firstExecutionId(), { commandRef: 'cmd-nav' }))).toBe('state_conflict');
+    store = new MemoryRoutineStore(); routines = new RoutineService(store, clock); service = new ExecutionService(store, clock);
+    await routines.create(actor, commute('cmd-1', { action: { type: 'notify', message: '세차한 지 3개월이 지났어요' } }));
     const id = firstExecutionId();
     const snoozed = body(await service.snooze(actor, id, { commandRef: 'cmd-s1' }));
     expect(snoozed).toMatchObject({ status: 'snoozed', snoozeCount: 1, snoozedUntil: '2026-11-10T09:00:00.000Z', dueAt: '2026-11-03T22:30:00.000Z' });

@@ -99,13 +99,13 @@ function ChevronIcon({ className }: { className?: string }) {
 
 // 서버가 허용한 명령만 버튼으로. 서버는 요청 때 다시 검사한다.
 // 오른쪽 정렬로 "지금 길안내"(알림 건은 "다음에"와 "지금 알림") 다음에 작은 회색 "취소". 취소는 확인창을 거친다.
-// 길안내 건의 "다음에"는 화면에서 뺀다. 연기 간격(기본 7일)이 장주기 알림용이라 매일 도는 길안내를 일주일 멈추게 된다. 🚧 서버 정책도 맞출지 결정 뒤
+// 길안내 건에는 "다음에"가 없다. 연기 간격(기본 7일)이 장주기 알림용이라 매일 도는 길안내를 일주일 멈추게 되어, 서버가 allowed.snooze를 false로 주고 요청도 409로 거부한다.
 function CommandButtons({ execution, commands, onCancel }: { execution: Execution; commands: ExecutionCommands; onCancel: () => void }) {
   const { allowed } = execution;
   const notify = execution.action.type === 'notify';
   if (!allowed.snooze && !allowed.confirmNow && !allowed.retry && !allowed.cancel) return null;
   return <div className="flex flex-wrap items-center justify-end gap-2">
-    {notify && allowed.snooze && <Button variant="secondary" size="sm" onClick={() => commands.snooze(execution)}>다음에</Button>}
+    {allowed.snooze && <Button variant="secondary" size="sm" onClick={() => commands.snooze(execution)}>다음에</Button>}
     {allowed.confirmNow && <Button variant="primary" size="sm" onClick={() => commands.confirmNow(execution)}>{notify ? '지금 알림' : '지금 길안내'}</Button>}
     {allowed.retry && <Button variant="primary" size="sm" onClick={() => commands.retry(execution)}>다시 시도</Button>}
     {allowed.cancel && <Button variant="secondary" size="sm" className="text-muted-foreground" onClick={onCancel}>취소</Button>}
@@ -295,9 +295,7 @@ function CarExecutionView({ execution, commands, started: startedHere, onStarted
         {commands.finish && <Button size="lg" onClick={() => { void commands.finish?.(execution); onDismiss(); }}>안내 종료</Button>}
       </div>
       : <div className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-        {allowed.snooze
-          ? <Button size="lg" variant="secondary" className="order-last sm:order-none" onClick={() => commands.snooze(execution)}>나중에</Button>
-          : allowed.cancel && <Button size="lg" variant="secondary" className="order-last sm:order-none" onClick={() => { commands.cancel(execution); onDismiss(); }}>오늘은 안 할게요</Button>}
+        {allowed.cancel && <Button size="lg" variant="secondary" className="order-last sm:order-none" onClick={() => { commands.cancel(execution); onDismiss(); }}>오늘은 안 할게요</Button>}
         {allowed.confirmNow
           ? <Button size="lg" onClick={() => commands.confirmNow(execution)}>지금 시작</Button>
           : canStart && <Button size="lg" onClick={() => { void commands.start?.(execution).then((ok) => { if (ok) onStarted(); }); }}>길안내 시작</Button>}

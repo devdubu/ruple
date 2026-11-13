@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruple:contract:automation-executions:0.3.0",
+  "$id": "urn:ruple:contract:automation-executions:0.3.1",
   "title": "DRAFT automation-executions",
   "description": "M4·M6 실행 건 API(automation-api /api/v1/executions)의 응답과 명령 본문. 오늘 목록·지난 실행 목록·한 건 조회, 연기·취소·다시 시도·지금 출발. 공통 오류 응답은 platform-http@1.0.0을 그대로 씁니다.",
   "oneOf": [
@@ -54,7 +54,7 @@
       "required": ["snooze", "cancel", "retry", "confirmNow"],
       "additionalProperties": false,
       "properties": {
-        "snooze": { "description": "다음에. 예정 단계에서 최대 횟수 안에서만", "type": "boolean" },
+        "snooze": { "description": "다음에. 알림 건만, 예정 단계와 전달 뒤에 최대 횟수 안에서. 길안내 건은 항상 false(연기 간격이 장주기 알림용이라 매일 도는 길안내를 멈추게 함)", "type": "boolean" },
         "cancel": { "description": "취소. 차량에 요청한 뒤라면 취소 요청(202)이 됨", "type": "boolean" },
         "retry": { "description": "다시 시도. 실패·확인 안 됨·만료 건에서 예정 +3시간 안에만", "type": "boolean" },
         "confirmNow": { "description": "지금 출발. 예정·연기 건", "type": "boolean" }

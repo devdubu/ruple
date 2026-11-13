@@ -157,17 +157,21 @@ describe('execution transitions', () => {
     expect(step(requested, { type: 'expire' }, ctx('2026-11-04T01:30:00Z')).execution.status).toBe('expired');
   });
 
-  it('snoozes at most three times by default and wakes at the snoozed time', () => {
+  it('snoozes a reminder at most three times by default, wakes it at the snoozed time, and never snoozes a guidance run', () => {
+    // 길안내 건은 연기 간격(7일)이 매일 도는 길안내를 멈추게 하므로 예정 단계에서도 받지 않습니다.
+    expect(transition(base(), { type: 'snooze', commandRef: 'cmd-nav' }, ctx('2026-11-03T22:20:00Z'))).toMatchObject({ ok: false, code: 'conflict' });
+    expect(allowedUserCommands(base(), at('2026-11-03T22:20:00Z'), DEFAULT_POLICY, 'navigate').snooze).toBe(false);
+    expect(allowedUserCommands(base(), at('2026-11-03T22:20:00Z'), DEFAULT_POLICY, 'notify').snooze).toBe(true);
     let state = base();
     for (let i = 1; i <= 3; i += 1) {
-      state = step(state, { type: 'snooze', commandRef: `cmd-${i}` }, ctx('2026-11-03T22:20:00Z')).execution;
+      state = step(state, { type: 'snooze', commandRef: `cmd-${i}` }, ctx('2026-11-03T22:20:00Z', 'notify')).execution;
       expect(state).toMatchObject({ status: 'snoozed', snoozeCount: i });
       expect(state.snoozedUntil?.toISOString()).toBe('2026-11-10T22:20:00.000Z');
-      state = step(state, { type: 'wake' }, ctx('2026-11-10T22:20:00Z')).execution;
+      state = step(state, { type: 'wake' }, ctx('2026-11-10T22:20:00Z', 'notify')).execution;
       expect(state.status).toBe('planned');
       expect(state.dueAt.toISOString()).toBe('2026-11-10T22:20:00.000Z');
     }
-    expect(transition(state, { type: 'snooze', commandRef: 'cmd-4' }, ctx('2026-11-10T22:21:00Z'))).toMatchObject({ ok: false, code: 'snooze_limit' });
+    expect(transition(state, { type: 'snooze', commandRef: 'cmd-4' }, ctx('2026-11-10T22:21:00Z', 'notify'))).toMatchObject({ ok: false, code: 'snooze_limit' });
     expect(pendingTimeout({ ...state, status: 'snoozed', snoozedUntil: at('2026-11-17T00:00:00Z') }, at('2026-11-16T00:00:00Z'))).toBeNull();
   });
 

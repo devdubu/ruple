@@ -25,7 +25,8 @@ const byDue = (direction: 1 | -1) => (a: Execution, b: Execution) => direction *
 export function allowedCommands(execution: Execution, now: Date): AllowedCommands {
   const s = execution.status;
   return {
-    snooze: (s === 'planned' || s === 'due') && execution.snoozeCount < MAX_SNOOZES,
+    // 서버와 같은 규칙: 연기는 알림 건만. 길안내 건은 연기 간격(7일)이 매일 도는 길안내를 멈추게 하므로 받지 않는다.
+    snooze: execution.action.type === 'notify' && (s === 'planned' || s === 'due' || s === 'requested' || s === 'accepted') && execution.snoozeCount < MAX_SNOOZES,
     cancel: s !== 'succeeded' && s !== 'cancelled' && s !== 'expired' && !(activeStatuses.includes(s) && execution.cancelRequestedAt !== null),
     retry: (s === 'failed' || s === 'unconfirmed' || s === 'expired') && Date.parse(execution.dueAt) + RETRY_WINDOW_MS > now.getTime(),
     confirmNow: s === 'planned' || s === 'snoozed',
