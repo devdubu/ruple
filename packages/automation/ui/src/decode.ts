@@ -110,6 +110,7 @@ function decodeProposalPlace(value: unknown): ProposalPlace {
 }
 
 // 출근 제안만 조건·근거까지 읽는다. 장주기·정비는 공통 필드만 읽어 목록이 깨지지 않게 한다(카드 본편은 트랙 A 화면).
+// 조정 카드(mode: adjust)는 같은 종류의 제안과 칸이 같고 adjustment 칸이 하나 더 붙는데, 여기서는 읽지 않는다. 한 장이라도 거부하면 탭 전체가 비므로 받기만 한다.
 export function decodeProposal(value: unknown): Proposal {
   const v = rec(value, 'proposal');
   const explanation = rec(v.explanation, 'explanation');
@@ -121,13 +122,13 @@ export function decodeProposal(value: unknown): Proposal {
   };
   const routineKind = oneOf(v.routineKind, 'routineKind', ['commute', 'accumulation', 'maintenance'] as const);
   if (routineKind !== 'commute') {
-    return { ...base, routineKind, mode: oneOf(v.mode, 'mode', ['ask', 'propose'] as const), place: v.place === null ? null : decodeProposalPlace(v.place) };
+    return { ...base, routineKind, mode: oneOf(v.mode, 'mode', ['ask', 'propose', 'adjust'] as const), place: v.place === null ? null : decodeProposalPlace(v.place) };
   }
   const condition = rec(v.condition, 'condition');
   const basis = rec(v.basis, 'basis');
   const count = rec(basis.evidenceCount, 'evidenceCount');
   return {
-    ...base, routineKind, mode: oneOf(v.mode, 'mode', ['timed', 'confirm'] as const), place: decodeProposalPlace(v.place),
+    ...base, routineKind, mode: oneOf(v.mode, 'mode', ['timed', 'confirm', 'adjust'] as const), place: decodeProposalPlace(v.place),
     condition: {
       weekdays: arr(condition.weekdays, 'weekdays', (d) => num(d, 'weekday')),
       departureLocalTime: nullableStr(condition.departureLocalTime, 'departureLocalTime'), timeZone: str(condition.timeZone, 'timeZone'),

@@ -99,6 +99,16 @@ describe('proposal api source', () => {
     expect(list[3].explanation.text).toMatch(/엔진오일/);
   });
 
+  it('keeps the list when track A mixes in an adjustment card and ignores what it proposes to change', async () => {
+    // 조정 카드는 같은 종류의 제안에 adjustment 칸이 더 붙은 모양. 한 장이라도 거부하면 탭 전체가 비어 보인다.
+    const adjustment = { reason: 'drift', baseProposalId: sampleProposals[0].proposalId, from: { departure: '08:05', intervalDays: null }, observed: { departure: '08:40', intervalDays: null } };
+    const proposals = [{ ...sampleProposals[0], mode: 'adjust', adjustment }, { ...accumulationProposeExample, mode: 'adjust', adjustment }];
+    const { client } = fakeApi(() => ({ body: { proposals } }));
+    const list = await createApiProposalSource(client).list();
+    expect(list.map((p) => [p.routineKind, p.mode])).toEqual([['commute', 'adjust'], ['accumulation', 'adjust']]);
+    expect(list[0]).not.toHaveProperty('adjustment');
+  });
+
   it('rejects a proposal kind outside the contract and a commute proposal without a place', async () => {
     const unknownKind = fakeApi(() => ({ body: { proposals: [{ ...accumulationProposeExample, routineKind: 'fuel' }] } }));
     await expect(createApiProposalSource(unknownKind.client).list()).rejects.toMatchObject({ kind: 'invalid-response' });

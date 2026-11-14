@@ -65,14 +65,14 @@ interface ProposalBase {
 /** 장주기(세차장 등)·정비(엔진오일) 제안. 조건·근거 모양은 종류마다 달라 이 화면에서는 읽지 않는다. */
 export interface OtherProposal extends ProposalBase {
   routineKind: 'accumulation' | 'maintenance';
-  /** ask: 간격을 묻는 카드. propose: 기록·공식 기준으로 챙길지 묻는 제안 */
-  mode: 'ask' | 'propose';
+  /** ask: 간격을 묻는 카드. propose: 기록·공식 기준으로 챙길지 묻는 제안. adjust: 승인된 루틴을 바꾸자는 조정 카드(바꿀 내용은 트랙 A 화면이 보여 줌) */
+  mode: 'ask' | 'propose' | 'adjust';
   place: ProposalPlace | null;
 }
 export interface CommuteProposal extends ProposalBase {
   routineKind: 'commute';
-  /** timed: 시각까지 제안. confirm: 등록 장소만 있어 사용자가 시각을 정해야 함 */
-  mode: 'timed' | 'confirm';
+  /** timed: 시각까지 제안. confirm: 등록 장소만 있어 사용자가 시각을 정해야 함. adjust: 승인된 루틴을 바꾸자는 조정 카드(바꿀 내용은 트랙 A 화면이 보여 줌) */
+  mode: 'timed' | 'confirm' | 'adjust';
   place: ProposalPlace;
   condition: { weekdays: number[]; departureLocalTime: string | null; timeZone: string };
   checkItems: ('departure_time' | 'weekdays')[];
