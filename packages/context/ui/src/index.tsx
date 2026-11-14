@@ -28,13 +28,15 @@ function ContextPage() {
   const [notice, setNotice] = useState<string>();
   const [managing, setManaging] = useState(false);
   // One decision at a time while driving.
-  const shown = useDeviceProfile() === 'car' ? 1 : Number.POSITIVE_INFINITY;
+  const car = useDeviceProfile() === 'car';
+  const shown = car ? 1 : Number.POSITIVE_INFINITY;
   const failure = proposals.error ? apiErrorDetails(proposals.error) : undefined;
   if (managing) return <PlacesView onBack={() => setManaging(false)} />;
   const count = proposals.data?.length ?? 0;
   // Korean wraps between words, not inside one: "엔진오일 교체", never "엔진오일 교 / 체".
-  return <div className="grid gap-8 break-keep">
-    <PageHeading title="추천 루틴" description="내 이동 기록에서 찾았어요." />
+  // The car's screen is short: the description and wide gaps would push the decision off it (the home does the same).
+  return <div className={car ? 'grid gap-4 break-keep' : 'grid gap-8 break-keep'}>
+    <PageHeading title="추천 루틴" description={car ? undefined : '내 이동 기록에서 찾았어요.'} />
     <p role="status" className={notice ? 'rounded-lg bg-primary/10 px-4 py-3 text-base font-medium' : 'sr-only'}>{notice}</p>
     <section className="grid gap-4" aria-labelledby="decide-title">
       <h2 id="decide-title" className="text-lg font-semibold">{count ? `골라 주세요 · ${count}건` : '골라 주세요'}</h2>
