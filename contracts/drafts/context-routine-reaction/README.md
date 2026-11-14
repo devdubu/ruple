@@ -31,7 +31,7 @@
 | `routine_enabled` | 사용자가 루틴을 켬 | 끔으로 인한 보류 해제 |
 | `execution_skipped` | 다음 실행 건너뛰기 | 연속 3회면 조정 후보 |
 | `alert_snoozed` | 알림 연기 | 3회 이상이면 조정 후보 |
-| `execution_succeeded` | 길안내 종료 또는 알림 표시 | 연속 건너뛰기 초기화. 방문 사실은 아님 |
+| `execution_succeeded` | 길안내 종료. 알림이 전달된 것만으로는 보내지 않음 | 연속 건너뛰기 초기화. 방문 사실은 아님 |
 | `execution_failed`, `execution_unconfirmed`, `execution_expired` | 실패, 보고 없음, 만료 | 학습하지 않음 |
 
 처리 기준 값은 트랙 A 내부 규칙이며 이 계약에 고정하지 않습니다.

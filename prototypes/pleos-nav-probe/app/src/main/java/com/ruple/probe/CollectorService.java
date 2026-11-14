@@ -4,7 +4,9 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
@@ -86,6 +88,8 @@ public final class CollectorService extends Service {
     /** The host machine as seen from the Android emulator. */
     private static final String DEFAULT_SERVER = "http://10.0.2.2:3001";
     private static final String ORIGIN = "emulator_live";
+    private static final String KEY_STARTED = "started";
+    private static final String KEY_SERVER = "server";
     /** Waits between tries while the server does not answer; the last one repeats. */
     private static final long[] BACKOFF_MS = {3_000, 10_000, 30_000, 60_000, 300_000};
     /** About two weeks of a parked car's once-a-minute readings. Past this the oldest record is given up and counted. */
@@ -196,6 +200,13 @@ public final class CollectorService extends Service {
 
     static String status() { return statusLine; }
 
+    static SharedPreferences settings(Context context) {
+        return context.getSharedPreferences("collector", Context.MODE_PRIVATE);
+    }
+
+    /** True once the collector has been started by hand, so a reboot only resumes what someone chose to run. */
+    static boolean wasStarted(Context context) { return settings(context).getBoolean(KEY_STARTED, false); }
+
     static String logText() {
         synchronized (LOG) { return String.join("\n", LOG); }
     }
@@ -215,8 +226,11 @@ public final class CollectorService extends Service {
             log("not_emulator: a real vehicle needs a verified identity, so nothing is sent");
             return START_NOT_STICKY;
         }
+        // Without an address (started after a reboot) it goes on with the one used last.
+        SharedPreferences settings = settings(this);
         String requested = intent == null ? null : intent.getStringExtra("server");
-        server = requested == null ? DEFAULT_SERVER : requested;
+        server = requested != null ? requested : settings.getString(KEY_SERVER, DEFAULT_SERVER);
+        settings.edit().putBoolean(KEY_STARTED, true).putString(KEY_SERVER, server).apply();
         log("server " + server);
         openOutbox();
         network.execute(this::drain);
