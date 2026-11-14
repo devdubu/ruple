@@ -2,7 +2,7 @@ import { ApiError, apiErrorDetails } from '@ruple/platform-client';
 import { Badge, Button, Card, CardContent, CardTitle, InputField, useDeviceProfile, vehicleImage } from '@ruple/presentation';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Art, art, CycleRing, placeArt, WeekdayDots } from '../visuals';
-import { newCommandId, useRespondToProposal, type Modification, type Proposal, type ResponseKind, type ResponseResult } from './api';
+import { newCommandId, useRespondToProposal, type Modification, type Proposal, type ResponseBody, type ResponseKind, type ResponseResult } from './api';
 
 const weekdayNames = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -191,7 +191,7 @@ function Quiet({ children, ...props }: { children: ReactNode; disabled?: boolean
 }
 
 export function ProposalCard({ proposal, onAnswered }: {
-  proposal: Proposal; onAnswered: (result: ResponseResult) => void;
+  proposal: Proposal; onAnswered: (result: ResponseResult, request: { proposalId: string; body: ResponseBody }) => void;
 }) {
   const respond = useRespondToProposal();
   const car = useDeviceProfile() === 'car';
@@ -204,10 +204,11 @@ export function ProposalCard({ proposal, onAnswered }: {
   function send(response: ResponseKind, modification?: Modification) {
     const answer = JSON.stringify({ response, modification });
     if (sent.current?.answer !== answer) sent.current = { answer, commandId: newCommandId() };
-    respond.mutate({ proposalId: proposal.proposalId, body: {
+    const request = { proposalId: proposal.proposalId, body: {
       commandId: sent.current.commandId, version: proposal.version, response, ...(modification ? { modification } : {}),
-    } }, {
-      onSuccess: (result) => { sent.current = null; onAnswered(result); },
+    } };
+    respond.mutate(request, {
+      onSuccess: (result) => { sent.current = null; onAnswered(result, request); },
       onError: (error) => { if (error instanceof ApiError && error.kind === 'http') sent.current = null; },
     });
   }

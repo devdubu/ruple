@@ -81,6 +81,29 @@ describe('proposal cards', () => {
     expect(posts[0].body).not.toHaveProperty('modification');
   });
 
+  it('follows an approval until the routine is registered, asking with the same key', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([timed], [
+      () => Response.json({ response: 'approved', approval: { state: 'pending' } }),
+      () => Response.json({ response: 'approved', approval: { state: 'succeeded' } }),
+    ]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '챙겨 주세요' }));
+    await screen.findByText('승인을 기록했어요. 루틴 반영은 진행 중이에요.');
+    await screen.findByText('루틴에 추가했어요. 루틴 메뉴에서 볼 수 있어요.', {}, { timeout: 4000 });
+    // The second request is the first one again, so the server records nothing new.
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toEqual(posts[0]);
+  });
+
+  it('says so when the routine could not be made', async () => {
+    const user = userEvent.setup();
+    const { renderPage } = setup([timed], [() => Response.json({ response: 'approved', approval: { state: 'failed' } })]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '챙겨 주세요' }));
+    await screen.findByText('승인은 기록했지만 루틴을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+  });
+
   it('sends only what the user changed', async () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([timed]);

@@ -1,16 +1,23 @@
 import { apiErrorDetails } from '@ruple/platform-client';
 import { AsyncContent, BackIcon, Button, HomeCard, PageHeading, ProposalIcon, useDeviceProfile, type FeatureEntry } from '@ruple/presentation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CommuteBriefing } from './briefing/commute-briefing';
 import { LearnedPlaces } from './places/learned-places';
 import { PlaceChecks } from './places/place-check';
-import { useProposals, type ResponseResult } from './proposals/api';
+import { useApprovalOutcome, useProposals, type ResponseBody, type ResponseResult } from './proposals/api';
 import { ProposalCard, proposalTitle } from './proposals/proposal-card';
 
 /** Says what happened: recording an approval is not the same as the routine being registered. */
 function noticeFor(result: ResponseResult) {
   if (result.response === 'postponed') return '당분간 이 추천을 숨겨 둘게요.';
   if (result.response === 'rejected') return '이 추천을 닫았어요.';
+  return approvalNotice(result.approval?.state ?? 'pending');
+}
+
+/** How the routine registration ended. Track B registers it a few seconds after the approval is recorded. */
+function approvalNotice(state: string) {
+  if (state === 'succeeded') return '루틴에 추가했어요. 루틴 메뉴에서 볼 수 있어요.';
+  if (state === 'failed' || state === 'conflict') return '승인은 기록했지만 루틴을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   return '승인을 기록했어요. 루틴 반영은 진행 중이에요.';
 }
 
@@ -27,6 +34,21 @@ function ContextPage() {
   const proposals = useProposals();
   const [notice, setNotice] = useState<string>();
   const [managing, setManaging] = useState(false);
+  const approvalOutcome = useApprovalOutcome();
+  const watching = useRef<AbortController | null>(null);
+  useEffect(() => () => watching.current?.abort(), []);
+  // An approval is only recorded at first; the notice follows it until the routine exists, or says that it could not be made.
+  const answered = (result: ResponseResult, request: { proposalId: string; body: ResponseBody }) => {
+    setNotice(noticeFor(result));
+    watching.current?.abort();
+    if (result.approval?.state !== 'pending') return;
+    const watch = new AbortController();
+    watching.current = watch;
+    approvalOutcome(request.proposalId, request.body, watch.signal)
+      .then((state) => { if (!watch.signal.aborted) setNotice(approvalNotice(state)); })
+      // Leaving the page or a lost connection: the first notice already said the routine is on its way.
+      .catch(() => undefined);
+  };
   // One decision at a time while driving.
   const car = useDeviceProfile() === 'car';
   const shown = car ? 1 : Number.POSITIVE_INFINITY;
@@ -46,7 +68,7 @@ function ContextPage() {
         emptyDescription="이동 기록이 쌓이면 나에게 맞는 루틴을 추천해 드릴게요.">
         {(items) => <div className="grid gap-4">
           {items.slice(0, shown).map((proposal) => <ProposalCard key={`${proposal.proposalId}:${proposal.version}`} proposal={proposal}
-            onAnswered={(result) => setNotice(noticeFor(result))} />)}
+            onAnswered={answered} />)}
         </div>}
       </AsyncContent>
     </section>
