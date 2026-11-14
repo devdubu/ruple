@@ -44,7 +44,7 @@ flowchart TD
 | 컴파일 SDK / Build Tools | Android 35 / 35.0.0 |
 | 앱 최소 / 대상 SDK | 28 / 34 |
 | NaviHelper / 전이 의존성 navi-data | 3.0.5 / 3.0.4 |
-| 현재 검증 앱 버전 | 0.4.1 |
+| 현재 검증 앱 버전 | 0.5.6 |
 | Vehicle / FusedLocation | 2.3.2 / 1.1.3 |
 | 가상 기기 | Pleos Connect 2.1.0, Android 34, arm64-v8a, RAM 4096 MB, Cold Boot |
 
@@ -135,6 +135,23 @@ python3 prototypes/pleos-nav-probe/scripts/capture_probe.py \
   - `LocationProbeActivity`: `last`, `finish`
 - Virtual Console은 브라우저 페이지가 열려 있을 때만 값을 바꿉니다. 페이지 없이 HTTP로 바꾸려면 1~2초마다 `POST /browser/session?client=<이름>`을 보내야 합니다(없으면 `503 emulator_inactive`)
 - 🚧 에뮬레이터 내비의 현재 위치는 고정이라 `geo fix`를 따르지 않습니다. 내비 앱은 NMEA 문장을 직접 해석하는데, Android Emulator `37.2.13`이 만드는 NMEA 체크섬이 항상 `*47`로 틀려 버려집니다(`adb logcat`의 `GpsLocationSource`). 도착 이벤트는 이 앱으로 재현하지 못했습니다
+
+## 수집 모드 실행
+
+위 "개발 환경과 재현"대로 빌드한 뒤, 에뮬레이터에 설치하고 수집 화면을 한 번 엽니다. 차량용 Android는 현재 사용자가 0이 아닐 수 있어 사용자 번호를 먼저 읽습니다.
+
+```sh
+ADB="$HOME/Library/Android/sdk/platform-tools/adb"
+ANDROID_USER=$("$ADB" shell am get-current-user | tr -d '\r')
+"$ADB" install -r --user "$ANDROID_USER" prototypes/pleos-nav-probe/app/build/outputs/apk/debug/app-debug.apk
+"$ADB" shell am start --user "$ANDROID_USER" -n com.ruple.probe/.CollectorActivity
+```
+
+- 서버 주소 기본값 `http://10.0.2.2:3001`은 에뮬레이터에서 본 개발 PC의 3001 포트입니다. 다른 주소로 보내려면 마지막 명령에 `--es server http://<주소>:<포트>`를 붙입니다
+- 받는 쪽은 트랙 A 서버(`context-api`)입니다. 수집기는 신원을 보내지 않으므로 서버가 개발용 신원으로 떠 있어야 받습니다. 함께 띄우는 방법은 `Share/track-a-server-setup.md`의 "받아서 함께 돌리기"에 있습니다
+- 화면을 닫아도 수집은 계속되고, 기기를 다시 켜면 마지막 주소로 스스로 시작합니다. 서버에 닿지 않는 동안의 기록은 기기에 보관했다가 순서대로 보냅니다
+- 화면 위쪽에 보낸 수와 대기 수가, 아래에 최근 기록이 나옵니다. 같은 내용을 `"$ADB" logcat -s RupleCollector`로도 볼 수 있습니다
+- 🚧 팀 서버로는 보낼 수 없습니다. 팀 서버는 검증된 신원만 받게 되어 있고, 로그인·차량 연결 방식이 정해지면 수집기가 그 신원을 싣도록 고칩니다
 
 ## 공식 근거
 
