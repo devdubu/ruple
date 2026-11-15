@@ -36,10 +36,11 @@ describe.skipIf(!url)('DrizzleRoutineStore against ruple_automation', () => {
     const skipped = await service.skipNext(actor, routine.id, { commandRef: 'cmd-3' });
     expect(skipped.body).toMatchObject({ nextRunAt: '2026-11-04T22:20:00.000Z' });
 
-    // 끄고 다시 켜면 같은 예정 시각을 다시 잡아야 합니다(부분 유니크 인덱스).
+    // 끄고 다시 켜면 끄면서 닫힌 회차(목요일 07:20)를 같은 예정 시각으로 다시 잡아야 합니다(부분 유니크 인덱스).
+    // 건너뛴 수요일은 다시 잡지 않습니다(planning.ts: 사용자가 닫은 날은 쓴 회차).
     await service.toggle(actor, routine.id, { commandRef: 'cmd-4', seenVersion: 2, active: false });
     const on = await service.toggle(actor, routine.id, { commandRef: 'cmd-5', seenVersion: 2, active: true });
-    expect(on.body).toMatchObject({ status: 'active', nextRunAt: '2026-11-03T22:20:00.000Z' });
+    expect(on.body).toMatchObject({ status: 'active', nextRunAt: '2026-11-04T22:20:00.000Z' });
 
     const list = await service.list(actor);
     expect(list).toHaveLength(1);
@@ -91,7 +92,7 @@ describe.skipIf(!url)('ExecutionService against ruple_automation', () => {
   const actor: Actor = { subjectRef: `vitest-${randomUUID()}`, deviceRef: 'vitest-phone', vehicleRef: `vitest-vehicle-${randomUUID()}`, dataMode: 'test' };
   afterAll(() => store.close());
 
-  it('lists today, snoozes, cancels an in-flight run with 202 and pages past runs through real tables', async () => {
+  it('lists today, refuses snooze on guidance, cancels an in-flight run with 202 and pages past runs through real tables', async () => {
     await routines.create(actor, {
       commandRef: 'cmd-1', kind: 'movement', source: 'manual', approvedFrom: 'phone', action: { type: 'navigate' },
       target: { poiId: 'TEST-POI-0002', name: '회사', address: '서울특별시 시험구 시험로 2' },
@@ -101,9 +102,9 @@ describe.skipIf(!url)('ExecutionService against ruple_automation', () => {
     expect(today.map((e) => [e.status, e.dueAt])).toEqual([['planned', '2026-11-03T09:30:00.000Z']]);
     const id = today[0].id;
 
-    const snoozed = await executions.snooze(actor, id, { commandRef: 'cmd-s1' });
-    expect(snoozed.body).toMatchObject({ status: 'snoozed', snoozeCount: 1 });
-    expect(await executions.snooze(actor, id, { commandRef: 'cmd-s1' })).toEqual(snoozed);
+    // 길안내 건은 "다음에"를 받지 않습니다(연기 간격 7일이 매일 도는 길안내를 일주일 멈추게 함). 화면에도 allowed.snooze가 false로 갑니다.
+    expect(today[0].allowed.snooze).toBe(false);
+    await expect(executions.snooze(actor, id, { commandRef: 'cmd-s1' })).rejects.toMatchObject({ code: 'state_conflict' });
     const due = await executions.confirmNow(actor, id, { commandRef: 'cmd-c1' });
     expect(due.body).toMatchObject({ status: 'due' });
 
@@ -114,7 +115,7 @@ describe.skipIf(!url)('ExecutionService against ruple_automation', () => {
     const outbox = await database.pool.query('select event_type from app.outbox where aggregate_id = $1 order by created_at', [id]);
     expect(outbox.rows.map((r) => r.event_type)).toEqual(['VehicleActionRequest', 'ExecutionCancelRequested']);
     const detail = await executions.get(actor, id);
-    expect(detail.timeline?.map((t) => t.status)).toEqual(['planned', 'snoozed', 'due', 'requested']);
+    expect(detail.timeline?.map((t) => t.status)).toEqual(['planned', 'due', 'requested']);
 
     // 어제 건을 끝난 상태로 넣고 지난 실행을 커서로 읽습니다.
     const routineId = detail.routineId;
