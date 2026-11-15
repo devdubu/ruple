@@ -16,4 +16,12 @@ export {
   TriangleAlert as WarningIcon,
   Pause as PausedIcon,
   MapPin as PlaceIcon,
+  // Answers and row actions, so a button reads before its label.
+  Droplet as OilIcon,
+  CircleDot as TireIcon,
+  Wrench as RepairIcon,
+  CircleHelp as UnknownIcon,
+  EyeOff as ExcludeIcon,
+  Eye as IncludeIcon,
+  Trash2 as DeleteIcon,
 } from 'lucide-react';

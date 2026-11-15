@@ -1,6 +1,5 @@
 import { apiErrorDetails } from '@ruple/platform-client';
-import { AsyncContent, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, useDeviceProfile } from '@ruple/presentation';
-import { Art, art } from '@ruple/presentation';
+import { Art, art, AsyncContent, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, useDeviceProfile } from '@ruple/presentation';
 import { useCommuteBriefing, type CarReady, type CommuteBriefing as Briefing, type TransitReady, type Unavailable, type VehicleFact } from './api';
 
 const unavailableText: Record<Unavailable['reason'], string> = {
@@ -9,6 +8,11 @@ const unavailableText: Record<Unavailable['reason'], string> = {
   no_result: '경로를 찾지 못했어요',
   provider_error: '지금은 확인하지 못했어요',
   invalid_response: '지금은 확인하지 못했어요',
+};
+
+// Inside a tile: a short word where the minutes would be. The full sentence appears once under the tiles, not twice.
+const unavailableShort: Record<Unavailable['reason'], string> = {
+  not_configured: '연결 전', quota_exceeded: '오늘 조회 끝', no_result: '경로 없음', provider_error: '확인 실패', invalid_response: '확인 실패',
 };
 
 const wholeMinutes = (seconds: number) => Math.round(seconds / 60);
@@ -26,7 +30,8 @@ function Tile({ label, picture, answer, durationS, detail, faster }: {
     {answer.status === 'ok' && durationS !== null
       ? <><p className="text-4xl leading-none font-bold tabular-nums">{wholeMinutes(durationS)}<span className="ml-1 text-lg font-semibold">분</span></p>
         <p className="text-sm text-muted-foreground">{detail}</p></>
-      : <p className="text-sm text-muted-foreground">{answer.status === 'ok' ? '' : unavailableText[answer.reason]}</p>}
+      : <><p aria-hidden="true" className="text-4xl leading-none font-bold text-muted-foreground">–</p>
+        <p className="text-sm text-muted-foreground">{answer.status === 'ok' ? '' : unavailableShort[answer.reason]}</p></>}
   </div>;
 }
 
@@ -127,6 +132,8 @@ function Body({ briefing }: { briefing: Briefing }) {
         <Tile label="대중교통" picture={art.transit} answer={trip.transit} durationS={trip.transit.status === 'ok' ? trip.transit.durationS : null}
           detail={trip.transit.status === 'ok' ? transitDetail(trip.transit) : ''} faster={trip.comparison?.faster === 'transit'} />
       </div>
+      {[...new Set([trip.car, trip.transit].flatMap((answer) => (answer.status === 'ok' ? [] : [unavailableText[answer.reason]])))]
+        .map((text) => <p key={text} className="text-sm text-muted-foreground">{text}</p>)}
       {versusUsual(trip) && <p className="text-base font-medium">{versusUsual(trip)}</p>}
       <VehicleFacts facts={briefing.vehicle} />
       <p className="text-xs text-muted-foreground">

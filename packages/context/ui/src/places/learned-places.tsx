@@ -1,10 +1,9 @@
 import { apiErrorDetails } from '@ruple/platform-client';
 import {
-  AsyncContent, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription,
-  DialogTitle, DialogTrigger,
+  Art, AsyncContent, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, DeleteIcon, Dialog, DialogContent, DialogDescription,
+  DialogTitle, DialogTrigger, ExcludeIcon, IncludeIcon, placeArt,
 } from '@ruple/presentation';
 import { useState } from 'react';
-import { Art, placeArt } from '@ruple/presentation';
 import { useLearnedPlaces, usePlaceAction, type LearnedPlace, type PlaceHold } from './api';
 
 const holdText: Record<string, string> = {
@@ -29,31 +28,35 @@ function PlaceCard({ place }: { place: LearnedPlace }) {
   const base = `/api/v1/context/places/${place.placeId}`;
   const name = place.name ?? '이름 없는 장소';
   const failure = action.error ? apiErrorDetails(action.error) : null;
+  // The date keeps together ("마지막 11월 7일"), so on a narrow row the line breaks after the dot, not inside the date.
+  const keep = (text: string) => text.replace(/ /g, '\u00a0');
   const facts = place.visitCount
-    ? `방문 ${place.visitCount}회${place.lastVisitAt ? ` · 마지막 ${seoulDay(place.lastVisitAt)}` : ''}`
+    ? `방문 ${place.visitCount}회${place.lastVisitAt ? ` · ${keep(`마지막 ${seoulDay(place.lastVisitAt)}`)}` : ''}`
     : '아직 방문 기록이 없어요';
+  // One row per place: picture, name and visits, then two icon buttons (exclude from learning, delete). The text buttons under
+  // every card doubled the list height; the labels stay as the buttons' accessible names.
+  const notes = place.holds.length > 0 || failure;
   return <Card>
-    <CardHeader>
+    <CardHeader className={notes ? undefined : 'pb-6'}>
       <div className="flex items-center gap-3">
-        <Art src={placeArt(place.category, place.name)} size="sm" />
+        <div className={place.learningExcluded ? 'opacity-50 grayscale' : ''}><Art src={placeArt(place.category, place.name)} size="sm" /></div>
         <div className="grid min-w-0 flex-1 gap-1">
-          <CardTitle>{name}</CardTitle>
+          <CardTitle className="truncate">{name}</CardTitle>
           <CardDescription>{facts}</CardDescription>
+          {place.learningExcluded && <Badge tone="warning" className="justify-self-start">학습 제외</Badge>}
         </div>
-        {place.learningExcluded && <Badge tone="warning">학습 제외</Badge>}
-      </div>
-    </CardHeader>
-    <CardContent className="grid gap-3">
-      {place.holds.map((hold) => <HoldRow key={hold.proposalId} hold={hold} busy={action.isPending}
-        onRelease={() => action.mutate({ path: `/api/v1/context/proposals/${hold.proposalId}/release` })} />)}
-      {failure && <p role="alert" className="text-sm text-destructive">{failure.message}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" pending={action.isPending}
-          onClick={() => action.mutate({ path: `${base}/learning`, body: { excluded: !place.learningExcluded } })}>
-          {place.learningExcluded ? '다시 학습하기' : '학습에서 빼기'}
-        </Button>
-        <Dialog open={confirming} onOpenChange={setConfirming}>
-          <DialogTrigger asChild><Button variant="ghost" size="sm" disabled={action.isPending}>삭제</Button></DialogTrigger>
+        <div className="-mr-2 flex shrink-0 items-center">
+          <Button variant="ghost" size="sm" className="px-3 text-muted-foreground" pending={action.isPending}
+            aria-label={place.learningExcluded ? '다시 학습하기' : '학습에서 빼기'}
+            onClick={() => action.mutate({ path: `${base}/learning`, body: { excluded: !place.learningExcluded } })}>
+            {place.learningExcluded ? <IncludeIcon aria-hidden className="size-5" /> : <ExcludeIcon aria-hidden className="size-5" />}
+          </Button>
+          <Dialog open={confirming} onOpenChange={setConfirming}>
+            <DialogTrigger asChild>
+              <Button variant="ghost" size="sm" aria-label="삭제" className="px-3 text-destructive hover:text-destructive" disabled={action.isPending}>
+                <DeleteIcon aria-hidden className="size-5" />
+              </Button>
+            </DialogTrigger>
           <DialogContent>
             <DialogTitle>{name}을(를) 삭제할까요?</DialogTitle>
             <DialogDescription>이 장소의 방문 기록과 기다리는 추천이 사라지고 되돌릴 수 없어요. 이미 등록한 루틴은 그대로 남아요.</DialogDescription>
@@ -62,9 +65,15 @@ function PlaceCard({ place }: { place: LearnedPlace }) {
               <Button variant="destructive" onClick={() => { setConfirming(false); action.mutate({ path: `${base}/forget` }); }}>삭제</Button>
             </div>
           </DialogContent>
-        </Dialog>
+          </Dialog>
+        </div>
       </div>
-    </CardContent>
+    </CardHeader>
+    {notes && <CardContent className="grid gap-3">
+      {place.holds.map((hold) => <HoldRow key={hold.proposalId} hold={hold} busy={action.isPending}
+        onRelease={() => action.mutate({ path: `/api/v1/context/proposals/${hold.proposalId}/release` })} />)}
+      {failure && <p role="alert" className="text-sm text-destructive">{failure.message}</p>}
+    </CardContent>}
   </Card>;
 }
 

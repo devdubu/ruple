@@ -1,7 +1,8 @@
 import { apiErrorDetails, serviceQueryKey, useApiClient, useMutation, useQuery, useQueryClient } from '@ruple/platform-client';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, useDeviceProfile } from '@ruple/presentation';
-import { useState } from 'react';
-import { Art, art } from '@ruple/presentation';
+import {
+  Art, art, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, OilIcon, RepairIcon, TireIcon, UnknownIcon, useDeviceProfile,
+} from '@ruple/presentation';
+import { useState, type ComponentType } from 'react';
 
 // Follows the draft contract context-place-check 0.1.0.
 
@@ -18,7 +19,10 @@ function decodeChecks(value: unknown): PlaceCheck[] {
 }
 
 const checksKey = serviceQueryKey('context', 'place-checks');
-const items: [Item, string][] = [['engine_oil', '엔진오일 교체'], ['tire', '타이어'], ['other', '그 외 정비'], ['unknown', '잘 모르겠어요']];
+// Each answer carries an icon, so the four choices read at a glance (oil drop, tyre, wrench, question mark).
+const items: [Item, string, ComponentType<{ className?: string; 'aria-hidden'?: boolean }>][] = [
+  ['engine_oil', '엔진오일 교체', OilIcon], ['tire', '타이어', TireIcon], ['other', '그 외 정비', RepairIcon], ['unknown', '잘 모르겠어요', UnknownIcon],
+];
 const seoulDay = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }).format(new Date(iso));
 
 function useAnswer(check: PlaceCheck) {
@@ -53,8 +57,9 @@ function CheckCard({ check }: { check: PlaceCheck }) {
       {failure && <p role="alert" className="text-sm text-destructive">{failure.message}</p>}
       <div className="grid grid-cols-2 gap-2">
         {confirmed
-          ? items.map(([item, label]) => <Button key={item} variant="secondary" disabled={answer.isPending}
-              onClick={() => answer.mutate({ isMaintenance: true, itemDone: item })}>{label}</Button>)
+          // Icon above the words, like a tile: beside them the icon pushed "엔진오일 교체" onto two lines on a 375px phone.
+          ? items.map(([item, label, Icon]) => <Button key={item} variant="secondary" disabled={answer.isPending} className="h-auto flex-col gap-1.5 py-3"
+              onClick={() => answer.mutate({ isMaintenance: true, itemDone: item })}><Icon aria-hidden className="size-6 shrink-0" />{label}</Button>)
           : <>
               <Button size="lg" onClick={() => setConfirmed(true)}>맞아요</Button>
               <Button size="lg" variant="secondary" pending={answer.isPending} onClick={() => answer.mutate({ isMaintenance: false })}>아니에요</Button>
