@@ -6,8 +6,8 @@ import {
 } from '@ruple/presentation';
 import { proposalsKey, routinesKey, useAutomationSources, useCommandRunner, useProposals, useRoutines } from './data';
 import {
-  WEEKDAYS, basisLabel, dayLabels, formatDateTime, formatDays, formatSchedule, formatTarget, isCommuteProposal, isEditable, isPlace,
-  otherProposalTitle, pad2, placeKey, proposalRoutineName, repeatLabel, routineName, scheduleTime, type CommuteProposal, type OtherProposal,
+  WEEKDAYS, basisLabel, dayLabels, formatDateTime, formatDays, formatRoutineSchedule, formatTarget, isCommuteProposal, isEditable, isPlace,
+  nextGuidance, otherProposalTitle, pad2, placeKey, proposalRoutineName, routineName, routineRepeatLabel, scheduleTime, type CommuteProposal, type OtherProposal,
   type Place, type Proposal, type ProposalModification, type ProposalResponseKind, type ProposalResult, type Routine, type RoutineDraft,
 } from './model';
 import { clearNotice, useNotice } from './notice';
@@ -33,8 +33,8 @@ export function Toast() {
   </div>;
 }
 
-// 홈 대표 카드. 켜진 루틴 중 다음 예정이 가장 가까운 것. 경로는 합성 자료(sample-trip)라 "시험 자료"로 표시한다.
-// 🚧 실제 경로·거리·소요 시간은 경로 제공자가 정해진 뒤 조회로 바꾼다.
+// 홈 대표 카드. 켜진 길안내 루틴 중 다음 예정이 가장 가까운 것(nextGuidance). 정비·장주기 알림은 이동이 아니라 올리지 않는다.
+// 경로는 합성 자료(sample-trip)라 "시험 자료"로 표시한다. 🚧 실제 경로·거리·소요 시간은 경로 제공자가 정해진 뒤 조회로 바꾼다.
 function NextTripHero() {
   const { data, isError } = useRoutines();
   if (!data) {
@@ -42,10 +42,11 @@ function NextTripHero() {
       description={isError ? '루틴을 불러오지 못했어요. 루틴 관리에서 다시 시도해 주세요.' : '루틴을 불러오고 있어요.'}
       href="#/routines" actionLabel="루틴 관리 열기" />;
   }
-  const next = data.filter((routine) => routine.status === 'active' && routine.nextRunAt)
-    .sort((a, b) => new Date(a.nextRunAt as string).getTime() - new Date(b.nextRunAt as string).getTime())[0];
+  const next = nextGuidance(data);
   if (!next?.nextRunAt) {
-    return <HomeCard title="다음 이동" status="예정 없음" description="켜진 루틴이 없어요. 추천 루틴을 승인하거나 직접 추가해 보세요."
+    const hasActive = data.some((routine) => routine.status === 'active');
+    return <HomeCard title="다음 이동" status="예정 없음"
+      description={hasActive ? '예정된 길안내가 없어요. 알림 루틴은 루틴 관리에서 볼 수 있어요.' : '켜진 루틴이 없어요. 추천 루틴을 승인하거나 직접 추가해 보세요.'}
       href="#/routines" actionLabel="루틴 관리 열기" />;
   }
   const at = new Date(next.nextRunAt);
@@ -430,7 +431,7 @@ export function RoutineRow({ routine, commands }: { routine: Routine; commands: 
     </div>
     <dl className={`${rowClass} items-center`}>
       <dt className={labelClass}>{routine.kind === 'movement' ? '목적지' : '대상'}</dt><dd>{formatTarget(routine.target)}</dd>
-      <dt className={labelClass}>반복</dt><dd>{repeatLabel(routine.schedule)}</dd>
+      <dt className={labelClass}>반복</dt><dd>{routineRepeatLabel(routine)}</dd>
       {time && <><dt className={labelClass}>{routine.action.type === 'navigate' ? '출발 예정' : '알림 시각'}</dt><dd>{time}</dd></>}
       <dt className={labelClass}>다음 실행</dt>
       {active && routine.nextRunAt
@@ -491,7 +492,7 @@ function CarRoutineRow({ routine, commands }: { routine: Routine; commands: Rout
       <div className="grid min-w-0 flex-1 gap-1">
         <h3 className={`truncate text-2xl font-semibold ${active ? '' : 'text-muted-foreground'}`}>{routine.name}</h3>
         <p className="truncate text-xl text-muted-foreground tabular-nums">
-          {formatSchedule(routine.schedule)} · {active ? (routine.nextRunAt ? `다음 ${formatDateTime(routine.nextRunAt)}` : '예정 없음') : '꺼짐'}
+          {formatRoutineSchedule(routine)} · {active ? (routine.nextRunAt ? `다음 ${formatDateTime(routine.nextRunAt)}` : '예정 없음') : '꺼짐'}
         </p>
       </div>
       {active && routine.nextRunAt && <Button size="lg" variant="secondary" className="shrink-0" onClick={() => commands.skipNext(routine)}>건너뛰기</Button>}

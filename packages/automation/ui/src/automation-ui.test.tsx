@@ -7,9 +7,9 @@ import { DeviceProvider, ThemeProvider, type DeviceProfile } from '@ruple/presen
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockSources } from './data';
 import { AutomationPage, ProposalCard, ProposalPage } from './index';
-import { basisLabel, formatDays, formatSchedule, nextRun, routineName } from './model';
+import { basisLabel, formatDateTime, formatDays, formatSchedule, formatTarget, nextGuidance, nextRun, routineName, routineRepeatLabel, type Routine } from './model';
 import { decodeProposalList } from './decode';
-import { sampleProposals } from './sample-data';
+import { sampleProposals, sampleRoutines } from './sample-data';
 import { accumulationAskExample, accumulationProposeExample, maintenanceProposeExample } from './track-a-examples';
 
 afterEach(() => { cleanup(); mockSources.reset(); });
@@ -28,6 +28,31 @@ describe('routine management on the mock source', () => {
     expect(formatSchedule({ type: 'weekly', days: [6], time: '10:00', tz: 'Asia/Seoul' })).toBe('토 10:00');
     expect(formatSchedule({ type: 'interval', every: { months: 3 }, anchor: '2026-08-01', time: '10:00', tz: 'Asia/Seoul' })).toBe('3개월마다 10:00');
     expect(formatSchedule({ type: 'state', when: {} })).toBe('차량 상태 조건');
+  });
+
+  it('shows routines approved from track A in plain words: target name, year when not this year, and the visit rhythm', () => {
+    // 트랙 A가 승인해 등록한 정비 알림과 장주기 방문 알림의 모양(once·notify·proposal).
+    const oil: Routine = { ...sampleRoutines[0], id: 'oil', kind: 'state', source: 'proposal', target: { subject: 'engine_oil' },
+      schedule: { type: 'once', at: new Date(2027, 5, 13, 10, 20).toISOString() }, action: { type: 'notify' }, nextRunAt: new Date(2027, 5, 13, 10, 20).toISOString() };
+    const mart: Routine = { ...oil, id: 'mart', kind: 'movement', target: sampleRoutines[0].target };
+    expect(formatTarget(oil.target)).toBe('엔진오일');
+    expect(formatTarget({ subject: 'unknown_item' })).toBe('차량 점검 항목');
+    expect(formatDateTime(oil.nextRunAt as string, new Date(2026, 10, 15))).toBe('2027년 6월 13일 (일) 10:20');
+    expect(formatDateTime(new Date(2026, 10, 24, 11, 0).toISOString(), new Date(2026, 10, 15))).toBe('11월 24일 (화) 11:00');
+    expect(routineRepeatLabel(oil)).toBe('정비 주기에 맞춰');
+    expect(routineRepeatLabel(mart)).toBe('방문 주기에 맞춰');
+    expect(routineRepeatLabel({ ...mart, source: 'manual' })).toBe('한 번');
+    expect(routineRepeatLabel(sampleRoutines[0])).toBe('평일');
+  });
+
+  it('puts only guidance routines on the home next-trip card', () => {
+    const soon = new Date(Date.now() + 60_000).toISOString();
+    const later = new Date(Date.now() + 86_400_000).toISOString();
+    const reminder: Routine = { ...sampleRoutines[0], id: 'reminder', action: { type: 'notify' }, nextRunAt: soon };
+    const drive: Routine = { ...sampleRoutines[0], id: 'drive', nextRunAt: later };
+    expect(nextGuidance([reminder, drive])?.id).toBe('drive');
+    expect(nextGuidance([reminder])).toBeUndefined();
+    expect(nextGuidance([{ ...drive, status: 'inactive' }])).toBeUndefined();
   });
 
   it('names routines by place name and falls back to the address', () => {
