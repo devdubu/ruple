@@ -131,10 +131,35 @@ export function formatSchedule(schedule: Schedule): string {
   return time ? `${repeatLabel(schedule)} ${time}` : repeatLabel(schedule);
 }
 
+/**
+ * 루틴 단위의 반복 표시. 추천에서 온 장주기 방문·정비 알림은 일정이 once지만, 트랙 A가 새 방문·정비를 받으면
+ * 다음 날짜로 다시 잡는다(요청 B1·B2). "한 번"으로 보이면 사용자가 고른 주기(예: 4주)가 사라진 것처럼 읽혀서 구분한다.
+ * 🚧 고른 주기 자체(intervalDays)는 루틴 응답에 없다. 보이려면 automation-routines 계약에 조건을 싣는 변경이 필요하다.
+ */
+export function routineRepeatLabel(routine: Pick<Routine, 'schedule' | 'source' | 'kind' | 'action'>): string {
+  if (routine.schedule.type === 'once' && routine.source === 'proposal' && routine.action.type === 'notify') {
+    return routine.kind === 'state' ? '정비 주기에 맞춰' : '방문 주기에 맞춰';
+  }
+  return repeatLabel(routine.schedule);
+}
+
+export function formatRoutineSchedule(routine: Pick<Routine, 'schedule' | 'source' | 'kind' | 'action'>): string {
+  const time = scheduleTime(routine.schedule);
+  return time ? `${routineRepeatLabel(routine)} ${time}` : routineRepeatLabel(routine);
+}
+
+/** 홈 "다음 이동"에 올릴 루틴. 켜진 길안내 루틴 가운데 다음 예정이 가장 가까운 것. 알림 루틴(장주기·정비)은 이동이 아니라 뺀다. */
+export function nextGuidance(routines: readonly Routine[]): Routine | undefined {
+  return routines.filter((routine) => routine.status === 'active' && routine.action.type === 'navigate' && routine.nextRunAt)
+    .sort((a, b) => new Date(a.nextRunAt as string).getTime() - new Date(b.nextRunAt as string).getTime())[0];
+}
+
 export const pad2 = (n: number) => String(n).padStart(2, '0');
-export function formatDateTime(iso: string): string {
+/** 올해가 아니면 연도를 앞에 붙인다. 정비 알림처럼 몇 달 뒤 날짜가 올해 날짜로 읽히지 않게 한다. */
+export function formatDateTime(iso: string, now: Date = new Date()): string {
   const date = new Date(iso);
-  return `${date.getMonth() + 1}월 ${date.getDate()}일 (${dayLabels[isoWeekday(date)]}) ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  const year = date.getFullYear() === now.getFullYear() ? '' : `${date.getFullYear()}년 `;
+  return `${year}${date.getMonth() + 1}월 ${date.getDate()}일 (${dayLabels[isoWeekday(date)]}) ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
 // 🚧 루틴 이름 규칙은 계약 미정. 기본값은 "{장소명}까지 길안내", 내비가 이름 없이 준 장소만 주소를 쓴다. 사용자가 바꿀 수 있다.
@@ -142,9 +167,13 @@ export function routineName(place: Place): string {
   return `${place.name.trim() || place.address}까지 길안내`;
 }
 
-// 집·회사처럼 이름을 붙여 저장한 장소만 이름으로 표시하고, 나머지는 주소로 표시한다. 상태형은 대상 이름 그대로.
+// 상태형 대상 코드의 화면 이름. 서버의 승인 이름표(approvals.ts SUBJECT_LABELS)와 계약 초안에 나오는 코드를 따른다.
+const stateSubjectLabels: Record<string, string> = { engine_oil: '엔진오일', tire: '타이어', washer_fluid_low: '워셔액', brake_pedal: '브레이크' };
+
+// 집·회사처럼 이름을 붙여 저장한 장소만 이름으로 표시하고, 나머지는 주소로 표시한다.
+// 상태형은 대상 코드(engine_oil 등)를 그대로 보이지 않고 이름표로 바꾼다. 모르는 코드는 일반 문구로 둔다.
 export function formatTarget(target: RoutineTarget): string {
-  if (!isPlace(target)) return target.subject;
+  if (!isPlace(target)) return stateSubjectLabels[target.subject] ?? '차량 점검 항목';
   return target.category === 'HOME' || target.category === 'OFFICE' ? target.name : target.address || target.name;
 }
 
