@@ -18,6 +18,8 @@ pnpm dev:isolated:b
 
 웹은 `http://localhost:5173`입니다. 개발 명령을 종료하면 해당 API·웹·모의 서버를 종료하고 DB는 유지합니다. `pnpm db:down a` 또는 `b`로 DB를 중지합니다. 개발 고정 신원을 사용하는 로컬 모드이며 실제 로그인·권한 체계를 대신하지 않습니다. `APP_ENV` 또는 `NODE_ENV=production`이면 도구 실행을 거부합니다.
 
+트랙 B는 차량 작업·알림 조회와 길안내 요청에 기기·차량 신원이 필요합니다. 그래서 `dev:isolated:b`가 `DEV_DEVICE_ID=dev-device`, `DEV_VEHICLE_ID=dev-vehicle`을 기본으로 넘깁니다. 워커와 interaction-api에는 서로의 주소(`INTERACTION_API_URL`, `AUTOMATION_API_URL`)를 넘겨 실행 요청과 차량 보고가 오가게 합니다. 같은 이름의 환경 변수를 직접 지정하면 그 값을 씁니다.
+
 기존 `pnpm dev:a`, `dev:b`, `dev:all`은 실제 골격 프로세스 실행용으로 유지합니다. `dev:isolated:*`는 상대 서비스를 실행하지 않고 모의 서버로 대체합니다. A의 AI도 이 모드에서는 모의 서버이므로 Python·GPU가 필요 없습니다. 실제 Python AI 골격까지 시험할 때는 기존 `dev:a`를 사용합니다.
 
 ## DB 소유권과 마이그레이션

@@ -44,6 +44,22 @@ test('each process receives only its runtime DSN; web receives none', (t) => {
   assert.throws(() => setScenario(state, 'automation', 'success'));
   assert.throws(() => setScenario(state, 'context', 'unknown'));
 });
+test('track B processes get a device and vehicle identity and each other\'s address unless already given', (t) => {
+  const { state } = fixture(t);
+  const saved = { DEV_DEVICE_ID: process.env.DEV_DEVICE_ID, DEV_VEHICLE_ID: process.env.DEV_VEHICLE_ID, INTERACTION_API_URL: process.env.INTERACTION_API_URL, AUTOMATION_API_URL: process.env.AUTOMATION_API_URL };
+  t.after(() => { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
+  for (const key of Object.keys(saved)) delete process.env[key];
+  const worker = childEnvironment(state, 'automation-worker');
+  assert.equal(worker.DEV_DEVICE_ID, 'dev-device');
+  assert.equal(worker.DEV_VEHICLE_ID, 'dev-vehicle');
+  assert.equal(worker.INTERACTION_API_URL, 'http://127.0.0.1:3003');
+  assert.equal(childEnvironment(state, 'interaction-api').AUTOMATION_API_URL, 'http://127.0.0.1:3002');
+  assert.equal(childEnvironment(state, 'web').INTERACTION_API_URL, undefined);
+  process.env.DEV_VEHICLE_ID = 'my-car';
+  assert.equal(childEnvironment(state, 'automation-api').DEV_VEHICLE_ID, 'my-car');
+  const trackA = fixture(t, 'a').state;
+  assert.equal(childEnvironment(trackA, 'context-api').DEV_DEVICE_ID, undefined);
+});
 test('peer HTTP responses use registered contracts and explicit failure fixtures', async (t) => {
   const { state } = fixture(t);
   const routes = loadRoutes();

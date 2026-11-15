@@ -29,6 +29,14 @@ export function childEnvironment(state, project) {
   }
   const service = project === 'automation-worker' ? 'automation' : project.replace(/-api$/, '');
   if (state.services[service]) env[`${service.toUpperCase()}_DATABASE_URL`] = state.services[service].runtimeUrl;
+  if (state.track === 'b') {
+    // 트랙 B의 차량 작업·알림은 기기·차량 신원이 있어야 조회되고, 루틴도 차량이 있어야 길안내를 보냅니다. 직접 지정한 값이 있으면 그대로 둡니다.
+    env.DEV_DEVICE_ID ??= 'dev-device';
+    env.DEV_VEHICLE_ID ??= 'dev-vehicle';
+    // 실행 요청(워커 → interaction)과 차량 보고(interaction → automation)가 오가도록 서로의 주소를 넘깁니다.
+    if (project === 'automation-worker') env.INTERACTION_API_URL ??= `http://127.0.0.1:${apiPorts.interaction}`;
+    if (project === 'interaction-api') env.AUTOMATION_API_URL ??= `http://127.0.0.1:${apiPorts.automation}`;
+  }
   return env;
 }
 async function runIsolated(state) {
