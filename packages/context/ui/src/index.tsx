@@ -1,5 +1,5 @@
 import { apiErrorDetails } from '@ruple/platform-client';
-import { AsyncContent, BackIcon, Button, HomeCard, PageHeading, ProposalIcon, useDeviceProfile, type FeatureEntry } from '@ruple/presentation';
+import { AsyncContent, BackIcon, Button, HomeCard, PageHeading, PlaceIcon, ProposalIcon, RoutineIcon, buttonVariants, useDeviceProfile, type FeatureEntry } from '@ruple/presentation';
 import { useEffect, useRef, useState } from 'react';
 import { CommuteBriefing } from './briefing/commute-briefing';
 import { LearnedPlaces } from './places/learned-places';
@@ -74,10 +74,13 @@ function ContextPage() {
     </section>
     <PlaceChecks />
     <CommuteBriefing />
-    <div className="flex flex-wrap gap-x-6 gap-y-2">
-      {/* Registering a routine belongs to track B; the places it offers come from GET /context/place-options. */}
-      <a href="#/routines" className="text-base font-medium underline underline-offset-4">추천을 기다리지 않고 루틴 직접 만들기</a>
-      <button type="button" className="text-base font-medium underline underline-offset-4" onClick={() => setManaging(true)}>내가 다니는 곳 관리</button>
+    {/* Two icon buttons instead of two underlined sentences. Registering a routine belongs to track B. */}
+    <div className="grid grid-cols-2 gap-3">
+      {/* The visible words are kept inside the accessible names, so voice control can still say what it sees. */}
+      <a href="#/routines" aria-label="추천을 기다리지 않고 루틴 직접 만들기" className={buttonVariants({ variant: 'secondary' })}>
+        <RoutineIcon aria-hidden="true" className="size-5 shrink-0" />직접 만들기</a>
+      <Button variant="secondary" aria-label="내가 다니는 곳 관리" onClick={() => setManaging(true)}>
+        <PlaceIcon aria-hidden="true" className="size-5 shrink-0" />다니는 곳 관리</Button>
     </div>
   </div>;
 }

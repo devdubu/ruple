@@ -240,6 +240,9 @@ function CheckIcon({ className }: { className?: string }) {
   </svg>;
 }
 
+// 목적지 목록·선택 칸의 그림. 루틴 카드와 같은 규칙(장소 종류 먼저, 없으면 이름)이라 고른 곳이 카드에서도 같은 그림으로 보인다.
+const placePicture = (place: Place) => placeArt(place.category, place.name);
+
 function PlaceList({ label, items, selected, onSelect }: {
   label: string; items: Place[]; selected: Place; onSelect: (place: Place) => void;
 }) {
@@ -251,8 +254,9 @@ function PlaceList({ label, items, selected, onSelect }: {
         const active = placeKey(item) === placeKey(selected);
         return <li key={placeKey(item)}>
           <button type="button" aria-pressed={active} onClick={() => onSelect(item)}
-            className="flex min-h-[var(--control-height)] w-full items-center justify-between gap-3 py-2 text-left">
-            <span className="grid gap-0.5">
+            className="flex min-h-[var(--control-height)] w-full items-center gap-3 py-2 text-left">
+            <Art src={placePicture(item)} size="xs" />
+            <span className="grid min-w-0 flex-1 gap-0.5">
               <span className="font-medium">{item.name}</span>
               <span className="text-sm text-muted-foreground">{item.address}</span>
             </span>
@@ -350,8 +354,8 @@ export function RoutineFormDialog({ title, submitLabel, initial, onClose, onSubm
           <span id="routine-form-place-label" className={labelClass}>목적지</span>
           <button type="button" aria-labelledby="routine-form-place-label routine-form-place-value" onClick={() => setPicking(true)}
             className="flex min-h-[var(--control-height)] w-full items-center gap-3 rounded-[var(--control-radius)] border border-input bg-card px-4 py-2 text-left">
-            <SearchIcon className="size-5 shrink-0 text-muted-foreground" />
-            <span id="routine-form-place-value" className="grid gap-0.5">
+            <Art src={placePicture(place)} size="xs" />
+            <span id="routine-form-place-value" className="grid min-w-0 flex-1 gap-0.5">
               <span>{place.name}</span>
               <span className="text-sm text-muted-foreground">{place.address}</span>
             </span>
