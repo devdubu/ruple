@@ -15,7 +15,7 @@
               "category": "office"
             },
             "explanation": {
-              "text": "최근 4주 평일 17일 중 16일, 08:05 전후(±30분)에 출발했습니다.",
+              "text": "최근 4주 평일 17일 중 16일, 08:05 전후(±20분)에 출발했습니다.",
               "source": "template"
             },
             "includesSynthetic": true,
@@ -107,6 +107,62 @@
         "includesSynthetic": true,
         "dataMode": "test",
         "createdAt": "2026-11-01T15:00:00.000Z"
+      }
+    },
+    {
+      "name": "confirm-commute-leaving-home",
+      "value": {
+        "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+        "version": 1,
+        "status": "proposed",
+        "place": {
+          "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+          "name": "합성 회사(42dot 판교)",
+          "registeredCategory": "OFFICE",
+          "category": "office"
+        },
+        "explanation": {
+          "text": "최근 4주 평일 14일 중 14일 집에서 출발했고, 출발 시각은 08:00~09:50 사이에서 날마다 달랐습니다. 시각 대신 07:30~10:20 사이에 집에서 나설 때 챙길 수 있습니다.",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z",
+        "routineKind": "commute",
+        "mode": "confirm",
+        "condition": {
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "departureLocalTime": null,
+          "timeZone": "Asia/Seoul",
+          "leaving": {
+            "between": [
+              "07:30",
+              "10:20"
+            ],
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2"
+          }
+        },
+        "checkItems": [
+          "departure_time"
+        ],
+        "basis": {
+          "registered": true,
+          "observedDays": 14,
+          "matchedDays": 6,
+          "windowStart": "2026-10-04T15:00:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "confidence": null,
+          "evidenceCount": {
+            "primary": 29,
+            "supporting": 0
+          }
+        }
       }
     },
     {
@@ -765,6 +821,62 @@
           "evidenceCount": {
             "primary": 4,
             "supporting": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "leaving-with-departure-time",
+      "value": {
+        "proposalId": "f2275c27-efda-5c8a-a960-d531fadf7a7f",
+        "version": 1,
+        "status": "proposed",
+        "place": {
+          "placeId": "4a04cf72-c86c-5d9c-af7b-9f574659fead",
+          "name": "합성 회사(42dot 판교)",
+          "registeredCategory": "OFFICE",
+          "category": "office"
+        },
+        "explanation": {
+          "text": "최근 4주 평일 14일 중 14일 집에서 출발했고, 출발 시각은 08:00~09:50 사이에서 날마다 달랐습니다. 시각 대신 07:30~10:20 사이에 집에서 나설 때 챙길 수 있습니다.",
+          "source": "template"
+        },
+        "includesSynthetic": true,
+        "dataMode": "test",
+        "createdAt": "2026-11-01T15:00:00.000Z",
+        "routineKind": "commute",
+        "mode": "confirm",
+        "condition": {
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "departureLocalTime": "08:40",
+          "timeZone": "Asia/Seoul",
+          "leaving": {
+            "between": [
+              "07:30",
+              "10:20"
+            ],
+            "placeId": "61141a9c-ec30-5ab7-8b7c-09a8cee404c2"
+          }
+        },
+        "checkItems": [
+          "departure_time"
+        ],
+        "basis": {
+          "registered": true,
+          "observedDays": 14,
+          "matchedDays": 6,
+          "windowStart": "2026-10-04T15:00:00.000Z",
+          "windowEnd": "2026-11-01T15:00:00.000Z",
+          "confidence": null,
+          "evidenceCount": {
+            "primary": 29,
+            "supporting": 0
           }
         }
       }

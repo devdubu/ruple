@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { conditionForB, enqueue, payloadSchemas, placeCopy, scheduleFor } from '../outbox/events';
+import { postponeDays } from '../tuning/derive-tuning';
 import { type Clock, ContextError, type DataMode, type Db, type Principal, requestDigest } from '../runtime-types';
 import { approvedCondition, type Modification, type ProposalCondition } from './conditions';
 
@@ -33,10 +34,6 @@ type ResponseRow = typeof schema.proposalResponse.$inferSelect;
 const isApproval = (response: string) => response === 'approved' || response === 'approved_modified';
 const sameWeekdays = (a: number[], b: number[]) => [...a].sort().join() === [...b].sort().join();
 const DAY = 86_400_000;
-/** M7: "not this time" hides the proposal for 30 days. */
-export const POSTPONE_DAYS = 30;
-/** Design v0.1 D2: "not this time" twice in a row hides the proposal for longer. */
-export const REPEATED_POSTPONE_DAYS = 90;
 /** Interval the user may pick on an ask card (D6 range). */
 const INTERVAL_RANGE = { min: 14, max: 365 } as const;
 
@@ -45,8 +42,8 @@ function checkChange(condition: ProposalCondition, response: ResponseKind, chang
   const invalid = (message: string) => new ContextError('INVALID_REQUEST', message);
   if (condition.kind === 'commute') {
     if (change?.intervalDays !== undefined) throw invalid('commute proposals have no interval');
-    // A confirm proposal has no time yet, so any approval must bring one.
-    if (isApproval(response) && condition.departure === null && !change?.departureLocalTime) {
+    // A confirm proposal has no time yet, so any approval must bring one, unless it offers leaving home instead.
+    if (isApproval(response) && condition.departure === null && !condition.leaving && !change?.departureLocalTime) {
       throw invalid('confirm proposals need a departure time (approved_modified)');
     }
     // After repeated skips there is no better value to suggest: agreeing only makes sense with a change.
@@ -206,7 +203,8 @@ export async function respondToProposal(
         .where(and(eq(schema.proposalResponse.proposalId, proposalId), eq(schema.proposalResponse.subjectRef, subjectRef),
           ne(schema.proposalResponse.id, responseId)))
         .orderBy(desc(schema.proposalResponse.respondedAt)).limit(1);
-      const hiddenDays = earlier?.response === 'postponed' ? REPEATED_POSTPONE_DAYS : POSTPONE_DAYS;
+      // M7 and design v0.1 D2, by the routine's rhythm since 2026-11-12 (tuning/derive-tuning.ts postponeDays).
+      const hiddenDays = postponeDays(latest.estimatedCondition, earlier?.response === 'postponed');
       await tx.update(schema.routineProposal).set({ hiddenUntil: new Date(respondedAt.getTime() + hiddenDays * DAY) })
         .where(and(eq(schema.routineProposal.proposalId, proposalId), eq(schema.routineProposal.version, latest.version)));
     }

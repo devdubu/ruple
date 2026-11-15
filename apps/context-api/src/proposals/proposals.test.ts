@@ -35,7 +35,15 @@ describe('context proposals HTTP API', () => {
     const response = await (await start(proposals)).inject({ method: 'GET', url });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ proposals: [] });
-    expect(proposals.list).toHaveBeenCalledWith('synthetic-user-01', 'proposed');
+    expect(proposals.list).toHaveBeenCalledWith('synthetic-user-01', 'proposed', undefined);
+  });
+
+  it('passes the surface on, and refuses an unknown one', async () => {
+    const proposals = stubService();
+    const app = await start(proposals);
+    expect((await app.inject({ method: 'GET', url: `${url}?surface=car` })).statusCode).toBe(200);
+    expect(proposals.list).toHaveBeenCalledWith('synthetic-user-01', 'proposed', { surface: 'car', vehicleRef: undefined });
+    expect((await app.inject({ method: 'GET', url: `${url}?surface=watch` })).statusCode).toBe(400);
   });
 
   it('rejects business calls without an identity', async () => {

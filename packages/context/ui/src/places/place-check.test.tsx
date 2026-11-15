@@ -57,10 +57,13 @@ describe('place check card', () => {
     expect(screen.queryByText(/다른 곳/)).toBeNull();
   });
 
-  it('does not ask while driving', async () => {
-    const { fetch } = setup([shopCheck], 'car');
-    await new Promise((resolve) => { setTimeout(resolve, 30); });
-    expect(fetch).not.toHaveBeenCalled();
+  it('lets the server decide in the car: nothing while driving, the question once parked', async () => {
+    const driving = setup([], 'car');
+    await waitFor(() => expect(driving.fetch).toHaveBeenCalled());
+    expect(String(driving.fetch.mock.calls[0][0])).toContain('surface=car');
     expect(screen.queryByText(/정비소인가요/)).toBeNull();
+    cleanup();
+    setup([shopCheck], 'car');
+    expect(await screen.findByText(/정비소인가요/)).toBeTruthy();
   });
 });

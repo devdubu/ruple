@@ -155,6 +155,19 @@ function evidenceBase(principal: Principal, dataMode: DataMode, request: IngestR
   };
 }
 
+/**
+ * When the car last saw this value. The collector keeps what it could not send and sends it later, so the time the
+ * server received it can be hours after the car saw it: an old "parked" must not look confirmed just now.
+ * A device clock ahead of the server is not trusted.
+ */
+function confirmedAtOf(request: IngestRequest, receivedAt: Date) {
+  const device = new Date(request.deviceReceivedAt);
+  return device.getTime() < receivedAt.getTime() ? device : receivedAt;
+}
+
+/** A late or repeated delivery never moves the confirmation back. */
+const laterOf = (previous: Date | null, next: Date) => (previous && previous.getTime() > next.getTime() ? previous : next);
+
 /** Place category implied by the bookmark slot. DEFAULT bookmarks say nothing about the kind of place. */
 function bookmarkCategory(category: BookmarkItem['category']) {
   const byBookmark = { HOME: 'home', OFFICE: 'office', EV_CHARGING_STATION: 'fuel_charge' } as const;
@@ -210,7 +223,8 @@ async function storePlaceList(tx: Db, principal: Principal, dataMode: DataMode,
     const same = JSON.stringify(previousItems.map(({ position, category, hasContent: c, placeId }) =>
       ({ position, category, hasContent: c, placeId }))) === JSON.stringify(items);
     if (same) {
-      await tx.update(schema.evidence).set({ lastConfirmedAt: receivedAt }).where(eq(schema.evidence.id, previous.id));
+      await tx.update(schema.evidence).set({ lastConfirmedAt: laterOf(previous.lastConfirmedAt, confirmedAtOf(request, receivedAt)) })
+        .where(eq(schema.evidence.id, previous.id));
       return { evidenceId: previous.id, status, result: 'unchanged' as const };
     }
   }
@@ -218,7 +232,8 @@ async function storePlaceList(tx: Db, principal: Principal, dataMode: DataMode,
   const evidenceId = randomUUID();
   await tx.insert(schema.evidence).values({
     ...evidenceBase(principal, dataMode, request, receivedAt), id: evidenceId, kind: request.kind, source: 'navihelper',
-    basis: bookmarks ? 'registered' : 'intended', status, errorDetail: request.errorDetail ?? null, lastConfirmedAt: receivedAt,
+    basis: bookmarks ? 'registered' : 'intended', status, errorDetail: request.errorDetail ?? null,
+    lastConfirmedAt: confirmedAtOf(request, receivedAt),
   });
   if (items.length) await tx.insert(schema.placeListItem).values(items.map((item) => ({ evidenceId, ...item })));
   return { evidenceId, status, result: 'created' as const };
@@ -280,13 +295,15 @@ async function storeVehicleState(tx: Db, principal: Principal, dataMode: DataMod
     .orderBy(desc(schema.evidence.receivedAt)).limit(1);
   if (previous && status !== 'fetch_failed' && previous.evidence.status === status
     && previous.reading.valueNumber === valueNumber && previous.reading.valueText === valueText) {
-    await tx.update(schema.evidence).set({ lastConfirmedAt: receivedAt }).where(eq(schema.evidence.id, previous.evidence.id));
+    await tx.update(schema.evidence)
+      .set({ lastConfirmedAt: laterOf(previous.evidence.lastConfirmedAt, confirmedAtOf(request, receivedAt)) })
+      .where(eq(schema.evidence.id, previous.evidence.id));
     return { evidenceId: previous.evidence.id, status, result: 'unchanged' as const };
   }
   const evidenceId = randomUUID();
   await tx.insert(schema.evidence).values({
     ...evidenceBase(principal, dataMode, request, receivedAt), id: evidenceId, kind: 'vehicle_state', source: 'vehicle', basis: 'observed',
-    status, errorDetail: request.errorDetail ?? null, lastConfirmedAt: receivedAt,
+    status, errorDetail: request.errorDetail ?? null, lastConfirmedAt: confirmedAtOf(request, receivedAt),
   });
   await tx.insert(schema.vehicleStateReading).values({ evidenceId, metric: request.metric, valueNumber, valueText, unit: request.unit ?? null });
   return { evidenceId, status, result: 'created' as const };

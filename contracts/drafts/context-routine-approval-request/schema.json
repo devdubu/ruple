@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruple:contract:context-routine-approval-request:0.1.0",
+  "$id": "urn:ruple:contract:context-routine-approval-request:0.2.0",
   "title": "DRAFT context-routine-approval-request (A proposal for B's ApproveOrCreateRoutine)",
   "description": "사용자가 루틴 후보를 승인했을 때 트랙 A가 트랙 B(automation)에 보내는 등록 요청 본문. 최종 계약(ApproveOrCreateRoutine)은 트랙 B 소유이며, 이 초안은 트랙 A의 제안이다.",
   "$ref": "#/$defs/approvalRequest",
@@ -48,11 +48,84 @@
           }
         },
         "departureLocalTime": {
-          "description": "승인된 출발 시각. 확인형은 사용자가 정한 값",
-          "$ref": "#/$defs/localTime"
+          "description": "승인된 출발 시각. 확인형은 사용자가 정한 값. 집에서 나설 때로 승인하면 null이고 when을 실음",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/localTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "timeZone": {
           "const": "Asia/Seoul"
+        },
+        "when": {
+          "description": "집에서 나설 때 시작. 트랙 B 일정 state.when에 그대로 옮기도록 제안한 모양(🚧 제안 P1, 트랙 B 수용 전). placeId는 트랙 A 장소 ID이고 구역 나감은 트랙 A가 받음(🚧 제안 P2)",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metric",
+            "placeId",
+            "weekdays",
+            "between"
+          ],
+          "properties": {
+            "metric": {
+              "const": "left_place"
+            },
+            "placeId": {
+              "description": "나서는 장소(등록한 집)의 트랙 A 장소 ID",
+              "$ref": "#/$defs/uuid"
+            },
+            "weekdays": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              }
+            },
+            "between": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/localTime"
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "departureLocalTime": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "departureLocalTime"
+        ]
+      },
+      "then": {
+        "properties": {
+          "when": true
+        },
+        "required": [
+          "when"
+        ]
+      },
+      "else": {
+        "not": {
+          "properties": {
+            "when": true
+          },
+          "required": [
+            "when"
+          ]
         }
       }
     },

@@ -75,10 +75,11 @@ function habitText(habit: NonNullable<Briefing['trip']>['habit']) {
 }
 
 const factLabels: Record<string, (value: number | string) => [string, string]> = {
-  ev_soc_percent: (v) => ['배터리', `${v}%`],
-  fuel_percent: (v) => ['연료', `${v}%`],
+  // The car sends 32-bit floats, so 19.1 arrives as 19.100000381469727.
+  ev_soc_percent: (v) => ['배터리', `${Math.round(Number(v))}%`],
+  fuel_percent: (v) => ['연료', `${Math.round(Number(v))}%`],
   range_remaining_m: (v) => ['주행 가능 거리', `${Math.round(Number(v) / 1000)}km`],
-  cabin_temperature_c: (v) => ['실내 온도', `${v}℃`],
+  cabin_temperature_c: (v) => ['실내 온도', `${Math.round(Number(v) * 10) / 10}℃`],
   door_lock: (v) => ['문', v === 'LOCKED' ? '잠김' : '열림'],
 };
 

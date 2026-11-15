@@ -6,6 +6,7 @@ import * as schema from '../db/schema';
 import { createDatabase } from '../index';
 import type { Clock, Db, Principal } from '../runtime-types';
 import { clearSubjects } from '../testing/clear-subjects';
+import { readMotion } from '../proposal/moment-store';
 import { draftExamples, expectShape } from '../testing/draft-contracts';
 import { runVisitJudgment } from '../visit/visit-store';
 import { geofencesFor } from './geofences';
@@ -65,6 +66,25 @@ describe.skipIf(!url)('car collector inputs on the local database', () => {
     expect(await send(tx, odometer(3, 12346))).toMatchObject({ result: 'created' });
     const rows = await tx.select().from(schema.evidence).where(and(eq(schema.evidence.subjectRef, subject), eq(schema.evidence.kind, 'vehicle_state')));
     expect(rows).toHaveLength(2);
+  }));
+
+  it('confirms a value at the time the car saw it, so a record held in the car and sent later is not fresh', () => inRolledBackTransaction(async (tx) => {
+    const gear = (n: number, at: string): IngestRequest => ({ ...common(n, at), kind: 'vehicle_state', metric: 'gear', outcome: 'received', valueText: 'GEAR_PARK' });
+    const confirmedAt = async (evidenceId: string) =>
+      (await tx.select().from(schema.evidence).where(eq(schema.evidence.id, evidenceId)))[0].lastConfirmedAt?.toISOString();
+    // The server clock reads 01:00; the car saw "parked" an hour earlier and could not send it until now.
+    const first = await send(tx, gear(1, '2026-11-09T00:00:00.000Z'));
+    expect(await confirmedAt(first.evidenceId)).toBe('2026-11-09T00:00:00.000Z');
+    expect(await readMotion(tx, subject, undefined, clock.now())).toBe('unknown');
+    await send(tx, gear(2, '2026-11-09T00:01:00.000Z'));
+    expect(await confirmedAt(first.evidenceId)).toBe('2026-11-09T00:01:00.000Z');
+    // An older record arriving after a newer one does not move the confirmation back.
+    await send(tx, gear(3, '2026-11-09T00:00:30.000Z'));
+    expect(await confirmedAt(first.evidenceId)).toBe('2026-11-09T00:01:00.000Z');
+    // A car clock ahead of the server is not believed; one that is current makes the car parked again.
+    await send(tx, gear(4, '2026-11-09T02:00:00.000Z'));
+    expect(await confirmedAt(first.evidenceId)).toBe('2026-11-09T01:00:00.000Z');
+    expect(await readMotion(tx, subject, undefined, clock.now())).toBe('parked');
   }));
 
   it('records an unsupported metric without inventing a value', () => inRolledBackTransaction(async (tx) => {

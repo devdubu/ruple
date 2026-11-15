@@ -8,8 +8,8 @@ android {
         applicationId = "com.ruple.probe"
         minSdk = 28
         targetSdk = 34
-        versionCode = 9
-        versionName = "0.5.1"
+        versionCode = 14
+        versionName = "0.5.6"
         buildConfigField("String", "NAVI_HELPER_VERSION", "\"3.0.5\"")
         buildConfigField("String", "VEHICLE_SDK_VERSION", "\"2.3.2\"")
         buildConfigField("String", "FUSED_LOCATION_SDK_VERSION", "\"1.1.3\"")

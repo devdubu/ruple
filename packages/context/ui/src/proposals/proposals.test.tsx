@@ -81,6 +81,29 @@ describe('proposal cards', () => {
     expect(posts[0].body).not.toHaveProperty('modification');
   });
 
+  it('follows an approval until the routine is registered, asking with the same key', async () => {
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([timed], [
+      () => Response.json({ response: 'approved', approval: { state: 'pending' } }),
+      () => Response.json({ response: 'approved', approval: { state: 'succeeded' } }),
+    ]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '챙겨 주세요' }));
+    await screen.findByText('승인을 기록했어요. 루틴 반영은 진행 중이에요.');
+    await screen.findByText('루틴에 추가했어요. 루틴 메뉴에서 볼 수 있어요.', {}, { timeout: 4000 });
+    // The second request is the first one again, so the server records nothing new.
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toEqual(posts[0]);
+  });
+
+  it('says so when the routine could not be made', async () => {
+    const user = userEvent.setup();
+    const { renderPage } = setup([timed], [() => Response.json({ response: 'approved', approval: { state: 'failed' } })]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '챙겨 주세요' }));
+    await screen.findByText('승인은 기록했지만 루틴을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+  });
+
   it('sends only what the user changed', async () => {
     const user = userEvent.setup();
     const { posts, renderPage } = setup([timed]);
@@ -112,6 +135,35 @@ describe('proposal cards', () => {
     await user.click(screen.getByRole('button', { name: '이대로 챙겨 주세요' }));
     expect(await screen.findByText('출발 시각을 입력해 주세요.')).toBeVisible();
     expect(posts).toHaveLength(0);
+  });
+
+  it('approves a leaving-home card as it is, without asking for a time', async () => {
+    const leaving = { ...confirm, proposalId: '10000000-0000-4000-8000-000000000009',
+      condition: { ...confirm.condition, leaving: { placeId: 'h', between: ['07:30', '10:20'] } } };
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([leaving]);
+    renderPage();
+    expect(await screen.findByText('집에서 나설 때')).toBeVisible();
+    expect(screen.getByText('07:30~10:20 사이')).toBeVisible();
+    expect(screen.getByText('나가시는 시각이 날마다 달랐어요')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '챙겨 주세요' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ response: 'approved' });
+    expect(posts[0].body).not.toHaveProperty('modification');
+  });
+
+  it('lets a leaving-home card change only the weekdays, or take a time', async () => {
+    const leaving = { ...confirm, proposalId: '10000000-0000-4000-8000-000000000009',
+      condition: { ...confirm.condition, leaving: { placeId: 'h', between: ['07:30', '10:20'] } } };
+    const user = userEvent.setup();
+    const { posts, renderPage } = setup([leaving]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: '시간으로 정하기' }));
+    await user.click(screen.getByRole('button', { name: '금' }));
+    await user.click(screen.getByRole('button', { name: '이대로 챙겨 주세요' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ response: 'approved_modified', modification: { weekdays: [1, 2, 3, 4] } });
+    expect(posts[0].body.modification).not.toHaveProperty('departureLocalTime');
   });
 
   it('lets an ask card answer with one of the offered intervals', async () => {

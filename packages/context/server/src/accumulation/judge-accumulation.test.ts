@@ -54,6 +54,18 @@ describe('long-cycle visits (D6)', () => {
     expect(judgeLongCycle(place(), days.map((d) => visit(d)))?.mode).toBe('propose');
   });
 
+  it('lets one interval stray only a little early or up to about one skipped visit late', () => {
+    // Every 35 days, then one stray before the last visit: 22 days (0.63) and 77 days (2.2) still propose.
+    const after = (gaps: number[]) => gaps.reduce((days, gap) => [...days, new Date(Date.parse(days[days.length - 1]) + gap * 86_400_000)
+      .toISOString().slice(0, 10)], ['2026-01-03']);
+    const mode = (gaps: number[]) => judgeLongCycle(place(), after(gaps).map((d) => visit(d)))?.mode;
+    expect(mode([35, 35, 35, 22])).toBe('propose');
+    expect(mode([35, 35, 35, 77])).toBe('propose');
+    // 5 days (0.14) or 85 days (2.4) is not how this habit strays: ask instead.
+    expect(mode([35, 35, 35, 5])).toBe('ask');
+    expect(mode([35, 35, 35, 85])).toBe('ask');
+  });
+
   it('leaves out home, office, sensitive, excluded and maintenance places, and thresholds outside 14–365 days', () => {
     const visits = s2.map((day) => visit(day));
     for (const extra of [{ category: 'home' }, { registeredSlot: 'OFFICE' as const, registered: true },

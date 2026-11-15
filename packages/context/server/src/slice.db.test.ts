@@ -71,7 +71,8 @@ describe.skipIf(!url)('commute slice on the local database', () => {
     expectShape('context-evidence-ingest', 'ingestResult', result);
     expect(result).toMatchObject({ result: 'unchanged', status: 'present', evidenceId: stableId(`${s.ref}:evidence:bookmark`) });
     const [row] = await tx.select().from(schema.evidence).where(eq(schema.evidence.id, result.evidenceId));
-    expect(row.lastConfirmedAt?.toISOString()).toBe('2026-11-03T00:00:00.000Z');
+    // The time the car read the list, not the second later when the server received it.
+    expect(row.lastConfirmedAt?.toISOString()).toBe('2026-11-02T23:59:59.000Z');
   }));
 
   it('stores a new row after an app start, returns the first result on resend, and rejects a reused key', () =>

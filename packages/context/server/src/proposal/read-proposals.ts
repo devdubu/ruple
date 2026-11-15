@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { commuteRule } from '../commute/judge-commute';
 import { ContextError, type Db } from '../runtime-types';
+import { byPriority } from './frequency-cap';
 import type { AccumulationCondition, AdjustmentNote, CommuteCondition, MaintenanceCondition } from './conditions';
 
 type ProposalStatus = 'proposed' | 'approved' | 'rejected' | 'superseded' | 'withdrawn';
@@ -24,7 +25,9 @@ export interface CommuteView extends ViewCommon {
   routineKind: 'commute';
   mode: 'timed' | 'confirm' | 'adjust';
   adjustment?: AdjustmentNote;
-  condition: { weekdays: number[]; departureLocalTime: string | null; timeZone: 'Asia/Seoul' };
+  /** `leaving` only on a confirm card: approving it as it is starts the routine when the user leaves home. */
+  condition: { weekdays: number[]; departureLocalTime: string | null; timeZone: 'Asia/Seoul';
+    leaving?: { placeId: string; between: [string, string] } };
   checkItems: ('departure_time' | 'weekdays')[];
   basis: { registered: boolean; observedDays: number; matchedDays: number; windowStart: string; windowEnd: string;
     confidence: 'frequent' | 'sometimes' | null; evidenceCount: EvidenceCount };
@@ -134,7 +137,8 @@ async function toView(db: Db, row: ProposalRow): Promise<ProposalView> {
   const windowStart = pattern?.windowStart ?? new Date(row.createdAt.getTime() - commuteRule.windowDays * DAY_MS);
   return {
     ...common, routineKind: 'commute', mode: row.mode as CommuteView['mode'], ...(c.adjustment ? { adjustment: c.adjustment } : {}),
-    condition: { weekdays: c.weekdays, departureLocalTime: c.departure, timeZone: c.timeZone },
+    condition: { weekdays: c.weekdays, departureLocalTime: c.departure, timeZone: c.timeZone,
+      ...(c.departure === null && c.leaving ? { leaving: c.leaving } : {}) },
     checkItems: row.checkItems as CommuteView['checkItems'],
     basis: {
       registered: registrationIds.length > 0,
@@ -168,7 +172,7 @@ export async function listProposals(db: Db, subjectRef: string, status: Proposal
     .filter((r) => r.status === status)
     .filter((r) => !(waiting && busy.has(`${r.proposalId}:${r.version}`)))
     .filter((r) => !(waiting && now && r.hiddenUntil && r.hiddenUntil > now))
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    .sort(byPriority);
   return { proposals: await Promise.all(rows.map((row) => toView(db, row))) };
 }
 

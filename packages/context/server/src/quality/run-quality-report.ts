@@ -26,8 +26,8 @@ async function main() {
     await resource.close();
   }
   for (const r of reports) {
-    const { firmRoutines, hit, softened, missed, overAsserted, falseFirm, falseAsk } = r.score;
-    console.info(JSON.stringify({ persona: r.persona, users: r.users, firmRoutines, hit, softened, missed, overAsserted, falseFirm, falseAsk,
+    const { firmRoutines, hit, softened, missed, overAsserted, falseFirm, falseAsk, weekdayMisses } = r.score;
+    console.info(JSON.stringify({ persona: r.persona, users: r.users, firmRoutines, hit, softened, missed, overAsserted, falseFirm, falseAsk, weekdayMisses,
       passByVisits: r.passByVisits,
       medianDepartureErrorMin: r.medianDepartureErrorMin, medianDueErrorDays: r.medianDueErrorDays }));
   }

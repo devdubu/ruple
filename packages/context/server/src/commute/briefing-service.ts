@@ -11,7 +11,7 @@ export type PlaceSearch = { asOf: string } & StoredAnswer<{ places: PlaceMatch[]
 export interface BriefingService {
   commute(principal: Principal, surface: BriefingSurface): Promise<CommuteBriefing>;
   searchPlaces(keyword: string): Promise<PlaceSearch>;
-  placeChecks(principal: Principal): Promise<PlaceChecks>;
+  placeChecks(principal: Principal, surface?: BriefingSurface): Promise<PlaceChecks>;
   answerPlaceCheck(principal: Principal, placeId: string, answer: PlaceCheckAnswer): Promise<PlaceCheckResult>;
 }
 
@@ -19,7 +19,7 @@ export function createBriefingService(db: Db, routes: StoredRoutes, clock: Clock
   return {
     commute: (principal, surface) => readCommuteBriefing(db, routes, principal, surface, clock.now()),
     searchPlaces: async (keyword) => ({ asOf: clock.now().toISOString(), ...await routes.searchPlaces(keyword) }),
-    placeChecks: (principal) => readPlaceChecks(db, routes, principal, clock.now()),
+    placeChecks: (principal, surface) => readPlaceChecks(db, routes, principal, clock.now(), surface),
     answerPlaceCheck: (principal, placeId, answer) => answerPlaceCheck(db, principal, placeId, answer, clock.now()),
   };
 }

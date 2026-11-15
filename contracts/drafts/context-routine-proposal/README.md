@@ -1,7 +1,7 @@
 # context-routine-proposal 계약 작성 초안
 
 - 상태: 🚧 초안, 공개 계약으로 등록되지 않음
-- 검토 버전: `0.2.0`(2026-11-05, 장주기·정비 후보 추가). 첫 공개 버전은 검토 후 결정
+- 검토 버전: `0.4.0`(2026-11-13, 출근 확인형 조건에 선택 칸 `leaving` 추가: 집에서 나설 때 시작하는 선택지. 서버 설정 `CONTEXT_COMMUTE_LEAVING=on`일 때만 실림). `0.3.0`(2026-11-12, 목록 요청에 선택 칸 `surface` 추가, 응답 모양은 같음). `0.2.1`(2026-11-12, 출근 시각 기준 ±30분 → ±20분 설명·예시 문장 보정, 모양은 같음). `0.2.0`(2026-11-05, 장주기·정비 후보 추가). 첫 공개 버전은 검토 후 결정
 - 생산자·상태 소유 서비스: context-api(트랙 A, M2). 후보 상태는 `ruple_context`의 `routine_proposal`이 정본
 - 소비 서비스·화면: 트랙 A의 제안 화면(웹·차량 공통 웹 화면), 🚧 트랙 B의 제안 전달(M6 `PresentationRequest`)이 이 응답을 그대로 쓸지는 B 검토 필요
 - 작성자 / 검토자 / 계약 책임자 확인 근거: 트랙 A 담당자 작성(2026-11-04, 0.2.0은 2026-11-05) / 🚧 트랙 B 담당자 검토 전 / 🚧 프로젝트 책임자 확인 전
@@ -17,7 +17,7 @@
 
 | `routineKind` | 무엇 | `mode` |
 |---|---|---|
-| `commute` | 평일 출근 출발 시각 | `timed` 추정 시각 포함, `confirm` 사용자가 시각을 정함 |
+| `commute` | 평일 출근 출발 시각 | `timed` 추정 시각 포함, `confirm` 사용자가 시각을 정함. 집에서 나선 기록이 충분하면 `confirm`에 "집에서 나설 때" 선택지(`leaving`)가 붙음 |
 | `accumulation` | 몇 주~몇 달 간격으로 가는 곳(세차장 등) | `ask` 간격을 묻는 카드, `propose` 내 기록 간격으로 챙길지 묻는 제안 |
 | `maintenance` | 정비 시기. 1차는 엔진오일 | `propose` 공식 기준으로 다음 시기를 챙길지 묻는 제안 |
 
@@ -27,8 +27,8 @@ DB의 표·열 이름, 판정 알고리즘, 근거 원본은 이 계약에 고�
 
 | 항목 | 결정 내용 |
 |---|---|
-| 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/proposals`(목록, 기본은 `status=proposed`. 승인 뒤 루틴 등록을 기다리는 후보는 응답할 수 없으므로 이 목록에서 빠짐), `GET /api/v1/context/proposals/{proposalId}`(한 건, 최신 판). 🚧 경로는 검토 후 확정 |
-| 입력·정상 출력 | 목록은 `$defs/proposalList`(예시 `list-with-timed-commute`, `empty-list`, `list-with-accumulation-propose`), 한 건은 `$defs/proposal`(예시 `confirm-commute-registered-only`, `accumulation-ask-registered-place`, `maintenance-approved-engine-oil`). 목록은 "이번엔 아니요"로 30일 숨긴 후보도 뺌 |
+| 호출 또는 이벤트 | 요청·응답. `GET /api/v1/context/proposals`(목록, 기본은 `status=proposed`. 승인 뒤 루틴 등록을 기다리는 후보는 응답할 수 없으므로 이 목록에서 빠짐. 선택 칸 `surface=phone|car`를 주면 지금 보여 줄 만한 후보만 고름: 차량은 마지막 기어가 P가 아니면 비고(오래된 값이어도), 3분 안에 확인된 P면 3시간 안에 다녀온 곳의 후보가 먼저 옴, 기어 기록이 없거나 P가 3분 넘게 확인되지 않으면 그대로. 조회 실패 기록은 세지 않음. 휴대폰은 출근 후보를 그 출근 요일의 출발 시각 전후 60분에 뺌), `GET /api/v1/context/proposals/{proposalId}`(한 건, 최신 판). 🚧 경로는 검토 후 확정 |
+| 입력·정상 출력 | 목록은 `$defs/proposalList`(예시 `list-with-timed-commute`, `empty-list`, `list-with-accumulation-propose`), 한 건은 `$defs/proposal`(예시 `confirm-commute-registered-only`, `confirm-commute-leaving-home`, `accumulation-ask-registered-place`, `maintenance-approved-engine-oil`). 목록은 "이번엔 아니요"로 숨긴 후보도 뺌 |
 | 정상 응답 코드·접수 의미 | `200`. 조회 시점에 저장된 후보 상태를 돌려줌. 제안 화면에 전달·표시되었다는 뜻이 아님 |
 | 인증·인가 | 서버가 검증한 신원(`platform-http` `principal.userId`)의 후보만 돌려줌. 클라이언트가 보낸 사용자 값을 쓰지 않음 |
 | 사용자·기기·차량 맥락 | 사용자만 사용. 기기·차량별 필터는 1차에 없음 |
@@ -43,7 +43,7 @@ DB의 표·열 이름, 판정 알고리즘, 근거 원본은 이 계약에 고�
 | `mode` | 위 표. 종류마다 쓸 수 있는 값이 다름 |
 | `status` | `proposed`, `approved`, `rejected`, `superseded`, `withdrawn`. "나중에" 응답은 상태를 바꾸지 않음 |
 | `place` | 장소 ID, 이름(없을 수 있음), 즐겨찾기 분류(등록 없이 찾았으면 `null`), 장소 분류(`home`·`maintenance` 등, 분류 전이면 `null`) |
-| `condition` | 출근: ISO 요일 배열, 현지 출발 시각 `HH:MM`(`confirm`이면 `null`). 장주기: 기록 간격(일, 없으면 `null`), 간격 출처(`history`), 마지막 방문, 다음 예상 시점, 묻기 카드의 선택지(일). 정비: 항목, 지난 정비 시각·주행거리, 그 뒤 달린 거리, 기준(km·개월)과 출처 문구, 다음 예상 시점, 그 시점을 정한 쪽(`months`·`km`). 모두 시간대 `Asia/Seoul` |
+| `condition` | 출근: ISO 요일 배열, 현지 출발 시각 `HH:MM`(`confirm`이면 `null`), 선택 칸 `leaving`(나서는 장소 ID와 시각 범위 `between`. 출발 시각이 `null`일 때만. 그대로 승인하면 그 장소를 그 범위 안에 나설 때 시작하고, 시각을 넣어 승인하면 쓰지 않음. 범위는 출발 기록의 처음·끝에 30분씩 더해 10분 단위로 넓힌 값이며 05:00~11:00 안. 🚧 트랙 B 수용 전, 제안 P1). 장주기: 기록 간격(일, 없으면 `null`), 간격 출처(`history`), 마지막 방문, 다음 예상 시점, 묻기 카드의 선택지(일). 정비: 항목, 지난 정비 시각·주행거리, 그 뒤 달린 거리, 기준(km·개월)과 출처 문구, 다음 예상 시점, 그 시점을 정한 쪽(`months`·`km`). 모두 시간대 `Asia/Seoul` |
 | `checkItems` | 승인 전에 사용자가 확인하거나 정할 항목. 출근 `departure_time`·`weekdays`, 장주기 `interval_days`, 정비 `threshold` |
 | `basis` | 근거 요약. 출근: 등록 여부, 관측·일치 일수, 신뢰 단계. 장주기: 등록 여부, 방문 수(3일 안 연속 방문은 한 번), 방문 간격 목록. 정비: 사용자가 답한 항목. 모두 분석 구간(UTC)과 주·보조 근거 수 |
 | `explanation` | 설명 문장과 출처(`template` 규칙 문장, `ai` 모델 문장) |
@@ -90,7 +90,7 @@ DB의 표·열 이름, 판정 알고리즘, 근거 원본은 이 계약에 고�
 pnpm contract:check context-routine-proposal
 ```
 
-- 정상 예시 6개와 거부 예시 11개를 합성 자료로 작성. 출근·장주기·정비 정상 예시는 로컬 DB의 합성 시나리오 S1~S4 판정 결과(2026-11-05)에서 옮김
+- 정상 예시 7개와 거부 예시 12개를 합성 자료로 작성. `confirm-commute-leaving-home`은 로컬 DB에서 출발이 들쭉날쭉한 합성 사용자를 판정해 만든 카드(2026-11-13, `commute/leaving.db.test.ts`와 같은 자료), `leaving-with-departure-time`은 시각과 `leaving`이 함께 있어 거부. 출근·장주기·정비 정상 예시는 로컬 DB의 합성 시나리오 S1~S4 판정 결과(2026-11-05)에서 옮김
 - 🚧 생산자 시험: context-api 응답을 같은 예시와 대조(구현 후)
 - 🚧 소비자 검토: 트랙 B 담당자
 - 🚧 프로젝트 책임자 확인 근거

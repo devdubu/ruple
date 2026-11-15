@@ -1,6 +1,8 @@
 import { serviceQueryKey, useApiClient, useMutation, useQuery, useQueryClient } from '@ruple/platform-client';
+import { useDeviceProfile } from '@ruple/presentation';
+import { useCallback } from 'react';
 
-// Follows the draft contracts context-routine-proposal 0.2.0 and context-proposal-response 0.2.0.
+// Follows the draft contracts context-routine-proposal 0.4.0 and context-proposal-response 0.2.2.
 // 🚧 Move these types to @ruple/context-contracts when the contracts are registered.
 
 export interface Adjustment {
@@ -20,7 +22,8 @@ export interface CommuteProposal extends ProposalCommon {
   routineKind: 'commute';
   mode: 'timed' | 'confirm' | 'adjust';
   adjustment?: Adjustment;
-  condition: { weekdays: number[]; departureLocalTime: string | null };
+  /** `leaving`: a confirm card that can start the routine when the user leaves home, approved as it is. */
+  condition: { weekdays: number[]; departureLocalTime: string | null; leaving?: { placeId: string; between: [string, string] } };
   basis: { confidence: 'frequent' | 'sometimes' | null; observedDays: number; matchedDays: number };
 }
 export interface AccumulationProposal extends ProposalCommon {
@@ -62,11 +65,14 @@ function decodeResult(value: unknown): ResponseResult {
 
 const proposalsKey = serviceQueryKey('context', 'proposals');
 
+/** The server fits the list to the moment for this surface; in the car it is read again as the car stops or moves. */
 export function useProposals() {
   const api = useApiClient('context');
+  const surface = useDeviceProfile() === 'car' ? 'car' : 'phone';
   return useQuery({
-    queryKey: proposalsKey,
-    queryFn: ({ signal }) => api.get('/api/v1/context/proposals', decodeProposalList, { signal }),
+    queryKey: [...proposalsKey, surface],
+    queryFn: ({ signal }) => api.get(`/api/v1/context/proposals?surface=${surface}`, decodeProposalList, { signal }),
+    refetchInterval: surface === 'car' ? 30_000 : false,
   });
 }
 
@@ -79,6 +85,36 @@ export function useRespondToProposal() {
     // A conflict means the card is out of date, so every outcome refreshes the list.
     onSettled: () => queries.invalidateQueries({ queryKey: proposalsKey }),
   });
+}
+
+/** The server hands an approval to track B within seconds; past this the answer may still come, but the screen stops asking. */
+const approvalWatch = { everyMs: 2_000, tries: 10 };
+
+const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+  const timer = setTimeout(resolve, ms);
+  signal.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('aborted')); }, { once: true });
+});
+
+/**
+ * Follows an approval until the routine is registered or refused, and returns that state ('pending' if it never settled).
+ * It asks by sending the same answer again: with the same command key the server records nothing and replays the
+ * result with the current approval state. Once registered, the routine and run lists (track B's screens) are told
+ * to read again, so the routine tab does not keep showing "no routines" from before the approval.
+ */
+export function useApprovalOutcome() {
+  const api = useApiClient('context');
+  const queries = useQueryClient();
+  return useCallback(async (proposalId: string, body: ResponseBody, signal: AbortSignal): Promise<string> => {
+    for (let attempt = 0; attempt < approvalWatch.tries; attempt += 1) {
+      await pause(approvalWatch.everyMs, signal);
+      const result = await api.request(`/api/v1/context/proposals/${proposalId}/responses`, decodeResult, { method: 'POST', body, signal });
+      const state = result.approval?.state ?? 'pending';
+      if (state === 'pending') continue;
+      if (state === 'succeeded') await queries.invalidateQueries({ queryKey: serviceQueryKey('automation') });
+      return state;
+    }
+    return 'pending';
+  }, [api, queries]);
 }
 
 /** getRandomValues also works on local HTTP pages where randomUUID is missing. */

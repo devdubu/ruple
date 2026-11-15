@@ -83,8 +83,14 @@ export function scheduleFor(condition: ProposalCondition, at: Date): RoutineSche
 }
 
 /** The approved condition as track B needs it; track A's own judgment details stay in track A. */
+/**
+ * "When the user leaves this place": the shape proposed for track B's `state.when` (proposal P1, 🚧 not yet accepted),
+ * so track B can copy it as it is. `placeId` is track A's; track A sees the exit (collector geofence EXIT).
+ */
+export interface LeavingWhen { metric: 'left_place'; placeId: string; weekdays: number[]; between: [string, string] }
+
 export type ConditionForB =
-  | { kind: 'commute'; weekdays: number[]; departureLocalTime: string | null; timeZone: 'Asia/Seoul' }
+  | { kind: 'commute'; weekdays: number[]; departureLocalTime: string | null; timeZone: 'Asia/Seoul'; when?: LeavingWhen }
   | { kind: 'accumulation'; intervalDays: number | null; thresholdSource: 'history' | 'user' | null; lastVisitAt: string;
     nextDueAt: string | null; timeZone: 'Asia/Seoul' }
   | { kind: 'maintenance'; item: 'engine_oil'; baselineAt: string; baselineOdometerKm: number | null; thresholdKm: number;
@@ -92,7 +98,9 @@ export type ConditionForB =
 
 export function conditionForB(c: ProposalCondition, now: Date): ConditionForB {
   if (c.kind === 'commute') {
-    return { kind: c.kind, weekdays: c.weekdays, departureLocalTime: c.departure, timeZone: c.timeZone };
+    const when: LeavingWhen | null = c.departure === null && c.leaving
+      ? { metric: 'left_place', placeId: c.leaving.placeId, weekdays: c.weekdays, between: c.leaving.between } : null;
+    return { kind: c.kind, weekdays: c.weekdays, departureLocalTime: c.departure, timeZone: c.timeZone, ...(when ? { when } : {}) };
   }
   if (c.kind === 'accumulation') {
     return { kind: c.kind, intervalDays: c.intervalDays, thresholdSource: c.thresholdSource, lastVisitAt: c.lastVisitAt,

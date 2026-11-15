@@ -4,7 +4,9 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
@@ -17,11 +19,15 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
@@ -29,9 +35,11 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -80,7 +88,12 @@ public final class CollectorService extends Service {
     /** The host machine as seen from the Android emulator. */
     private static final String DEFAULT_SERVER = "http://10.0.2.2:3001";
     private static final String ORIGIN = "emulator_live";
-    private static final long RETRY_MS = 3_000;
+    private static final String KEY_STARTED = "started";
+    private static final String KEY_SERVER = "server";
+    /** Waits between tries while the server does not answer; the last one repeats. */
+    private static final long[] BACKOFF_MS = {3_000, 10_000, 30_000, 60_000, 300_000};
+    /** About two weeks of a parked car's once-a-minute readings. Past this the oldest record is given up and counted. */
+    private static final int OUTBOX_LIMIT = 20_000;
     private static final long READ_EVERY_MS = 60_000;
     private static final String CHANNEL = "ruple-collector";
     private static final int NOTIFICATION = 1;
@@ -96,6 +109,12 @@ public final class CollectorService extends Service {
             DoorValue.ROW_2_LEFT, DoorValue.ROW_2_RIGHT);
     private final SeatArea driverSeat = new SeatArea(SeatValue.ROW_1_LEFT);
     private String server;
+    /** Events not yet answered by the server, one file each, named so that sorting gives the order they happened in. */
+    private File outbox;
+    private final ConcurrentSkipListSet<String> pending = new ConcurrentSkipListSet<>();
+    private final Object wake = new Object();
+    private long sequence;
+    private volatile boolean zonesWanted;
     private NaviHelper navi;
     private FusedLocation location;
     private Vehicle vehicle;
@@ -161,8 +180,13 @@ public final class CollectorService extends Service {
         @Override public void onEvBatteryStateOfChargeUpdated(Integer value) { number("ev_soc_percent", value, "%"); }
         @Override public void onFailed(Exception e) { failed("ev_soc_percent", e); }
     };
+    /** When the gear listener last fired (System.nanoTime), so a periodic read that raced it is dropped. */
+    private volatile long gearHeardAt = System.nanoTime();
     private final GearSelectionListener gearListener = new GearSelectionListener() {
-        @Override public void onSelected(VehicleGear value) { text("gear", value == null ? null : value.name()); }
+        @Override public void onSelected(VehicleGear value) {
+            gearHeardAt = System.nanoTime();
+            text("gear", value == null ? null : value.name());
+        }
         @Override public void onFailed(Exception e) { failed("gear", e); }
     };
 
@@ -175,6 +199,13 @@ public final class CollectorService extends Service {
     };
 
     static String status() { return statusLine; }
+
+    static SharedPreferences settings(Context context) {
+        return context.getSharedPreferences("collector", Context.MODE_PRIVATE);
+    }
+
+    /** True once the collector has been started by hand, so a reboot only resumes what someone chose to run. */
+    static boolean wasStarted(Context context) { return settings(context).getBoolean(KEY_STARTED, false); }
 
     static String logText() {
         synchronized (LOG) { return String.join("\n", LOG); }
@@ -195,13 +226,38 @@ public final class CollectorService extends Service {
             log("not_emulator: a real vehicle needs a verified identity, so nothing is sent");
             return START_NOT_STICKY;
         }
+        // Without an address (started after a reboot) it goes on with the one used last.
+        SharedPreferences settings = settings(this);
         String requested = intent == null ? null : intent.getStringExtra("server");
-        server = requested == null ? DEFAULT_SERVER : requested;
+        server = requested != null ? requested : settings.getString(KEY_SERVER, DEFAULT_SERVER);
+        settings.edit().putBoolean(KEY_STARTED, true).putString(KEY_SERVER, server).apply();
         log("server " + server);
+        openOutbox();
+        network.execute(this::drain);
         startNavi();
         startLocation();
         startVehicle();
         return START_NOT_STICKY;
+    }
+
+    /** Picks up what an earlier run could not send. Kept out of backups: it holds places and times. */
+    private void openOutbox() {
+        File directory = new File(getNoBackupFilesDir(), "outbox");
+        if (!directory.isDirectory() && !directory.mkdirs()) {
+            log("outbox_unavailable: nothing can be kept, so nothing is sent");
+            return;
+        }
+        String[] names = directory.list();
+        if (names != null) {
+            for (String name : names) {
+                if (name.endsWith(".json")) pending.add(name);
+                // A write cut short by the app being killed.
+                else if (!new File(directory, name).delete()) log("outbox_leftover " + name);
+            }
+        }
+        outbox = directory;
+        if (!pending.isEmpty()) log("outbox_resumed " + pending.size());
+        report("");
     }
 
     private void startNavi() {
@@ -261,6 +317,17 @@ public final class CollectorService extends Service {
 
     /** Values without a subscription, and those the emulator does not support, which are reported as such. */
     private void readOnce() {
+        // On the emulator the gear listener also delivers the current gear when it is registered (2026-11-12 log), but the SDK
+        // does not document that. Reading it here keeps the gear known at start on any car and refills a missed change within
+        // a minute. It is sent even when unchanged: the server treats a gear not confirmed for three minutes as unknown, so a
+        // stopped collector cannot leave a stale "parked" behind (moment.ts gearFreshMin).
+        // A shift heard after the read was asked makes the read's answer older than what was already sent: dropping it
+        // keeps a "parked" from landing after a "drive" (review 2026-11-12).
+        final long gearAskedAt = System.nanoTime();
+        this.<VehicleGear>read("gear", (ok, fail) -> gear.getCurrentGearSelectionState(ok, fail), v -> {
+            if (gearHeardAt - gearAskedAt > 0) return;
+            confirm("gear", v == null ? null : v.name());
+        });
         this.<Float>read("cabin_temperature_c", (ok, fail) -> hvac.getHvacTemperatureCurrent(driverSeat, ok, fail),
                 v -> number("cabin_temperature_c", v, "C"));
         this.<Boolean>read("door_lock", (ok, fail) -> door.getDoorLockState(allDoors, ok, fail),
@@ -347,6 +414,13 @@ public final class CollectorService extends Service {
         send(base("vehicle_state").putOpt("metric", metric).putOpt("outcome", "received").putOpt("valueText", value).build());
     }
 
+    /** Sends the value even when unchanged, so the server can tell the reading still holds. */
+    private void confirm(String metric, String value) {
+        if (value == null) return;
+        synchronized (lastSent) { lastSent.put(metric, value); }
+        send(base("vehicle_state").putOpt("metric", metric).putOpt("outcome", "received").putOpt("valueText", value).build());
+    }
+
     private void failed(String metric, Exception e) {
         String message = String.valueOf(e.getMessage());
         // The same "not supported" arrives in two shapes depending on the call (2026-11-02 measurement).
@@ -377,46 +451,112 @@ public final class CollectorService extends Service {
         }));
     }
 
-    /** Runs after what was queued before it, so zones include the places just sent. */
+    /** Asks the sender to read the zones once it has sent everything queued before this. */
     private void refreshZones() {
         if (stopped) return;
-        network.execute(() -> {
-            try {
-                JSONObject list = exchange("GET", "/api/v1/context/geofences?dataOrigin=" + ORIGIN, null);
-                JSONArray zones = list.getJSONArray("geofences");
-                main.post(() -> {
-                    for (int i = 0; i < zones.length(); i++) {
-                        JSONObject zone = zones.optJSONObject(i);
-                        watch(zone.optString("geofenceId"), zone.optDouble("latitude"), zone.optDouble("longitude"), (float) zone.optDouble("radiusM"));
-                    }
-                    log("zones " + watchedZones.size());
-                });
-            } catch (Exception e) { main.post(() -> log("zones_failed " + e.getMessage())); }
-        });
+        synchronized (wake) {
+            zonesWanted = true;
+            wake.notifyAll();
+        }
+    }
+
+    /** On the network thread. */
+    private void fetchZones() {
+        try {
+            JSONObject list = exchange("GET", "/api/v1/context/geofences?dataOrigin=" + ORIGIN, null);
+            JSONArray zones = list.getJSONArray("geofences");
+            main.post(() -> {
+                for (int i = 0; i < zones.length(); i++) {
+                    JSONObject zone = zones.optJSONObject(i);
+                    watch(zone.optString("geofenceId"), zone.optDouble("latitude"), zone.optDouble("longitude"), (float) zone.optDouble("radiusM"));
+                }
+                log("zones " + watchedZones.size());
+            });
+        } catch (Exception e) { main.post(() -> log("zones_failed " + e.getMessage())); }
     }
 
     // ── Sending ─────────────────────────────────────────────────────────
 
-    /** One at a time and in order. No answer means the same event, with the same key, is sent again. */
+    /**
+     * Writes the event to the car's storage first, then lets the sender take it. What the car saw must survive a lost
+     * connection and a killed app: the file stays until the server answers, and is sent again with the same key.
+     */
     private void send(JSONObject body) {
-        if (stopped) return;
-        network.execute(() -> {
-            while (!stopped) {
-                try {
-                    exchange("POST", "/api/v1/context/evidence", body);
-                    main.post(() -> { sentCount++; report(body.optString("kind")); });
-                    return;
-                } catch (Rejected e) {
-                    main.post(() -> { droppedCount++; log("dropped " + body.optString("kind") + " " + e.getMessage()); report(""); });
-                    return;
-                } catch (Exception e) {
-                    main.post(() -> log("retrying " + e));
-                    try { Thread.sleep(RETRY_MS); } catch (InterruptedException stop) { return; }
-                }
+        if (stopped || outbox == null) return;
+        try {
+            String name;
+            synchronized (wake) { name = String.format(Locale.ROOT, "%013d-%06d.json", System.currentTimeMillis(), sequence++ % 1_000_000); }
+            File partial = new File(outbox, name + ".tmp");
+            try (FileOutputStream out = new FileOutputStream(partial)) {
+                out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                out.getFD().sync();
             }
-        });
+            // A half-written file never carries the final name, so the sender cannot pick it up.
+            if (!partial.renameTo(new File(outbox, name))) throw new IOException("rename failed");
+            pending.add(name);
+            while (pending.size() > OUTBOX_LIMIT) {
+                String oldest = pending.pollFirst();
+                if (oldest != null && new File(outbox, oldest).delete()) main.post(() -> { droppedCount++; log("outbox_full dropped " + oldest); });
+            }
+        } catch (IOException e) {
+            main.post(() -> { droppedCount++; log("not_saved " + body.optString("kind") + " " + e.getMessage()); report(""); });
+            return;
+        }
+        synchronized (wake) { wake.notifyAll(); }
     }
 
+    /** One at a time and in order, oldest first. Runs for the life of the service on the network thread. */
+    private void drain() {
+        int failures = 0;
+        while (!stopped) {
+            String name;
+            synchronized (wake) {
+                while (pending.isEmpty() && !zonesWanted) {
+                    try { wake.wait(); } catch (InterruptedException stop) { return; }
+                }
+                name = pending.isEmpty() ? null : pending.first();
+            }
+            if (name == null) {
+                // Zones are read only once everything before them was sent, so they include the places just sent.
+                zonesWanted = false;
+                fetchZones();
+                continue;
+            }
+            File file = new File(outbox, name);
+            JSONObject body;
+            try {
+                body = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            } catch (IOException | JSONException e) {
+                // A file that cannot be read back will not get better; holding on to it would block everything after it.
+                done(name, file);
+                main.post(() -> { droppedCount++; log("unreadable " + name + " " + e.getMessage()); report(""); });
+                continue;
+            }
+            String kind = body.optString("kind");
+            try {
+                exchange("POST", "/api/v1/context/evidence", body);
+                done(name, file);
+                failures = 0;
+                main.post(() -> { sentCount++; report(kind); });
+            } catch (Rejected e) {
+                done(name, file);
+                main.post(() -> { droppedCount++; log("dropped " + kind + " " + e.getMessage()); report(""); });
+            } catch (Exception e) {
+                // The server is away: wait longer each time, so a long outage is not a busy loop. The file stays.
+                long wait = BACKOFF_MS[Math.min(failures, BACKOFF_MS.length - 1)];
+                failures++;
+                main.post(() -> { log("waiting " + wait / 1000 + "s " + e); report(""); });
+                try { Thread.sleep(wait); } catch (InterruptedException stop) { return; }
+            }
+        }
+    }
+
+    private void done(String name, File file) {
+        if (!file.delete()) main.post(() -> log("outbox_delete_failed " + name));
+        pending.remove(name);
+    }
+
+    /** The server will never take this request as it is; sending it again changes nothing. */
     private static final class Rejected extends Exception {
         Rejected(String message) { super(message); }
     }
@@ -434,9 +574,10 @@ public final class CollectorService extends Service {
                 try (OutputStream out = connection.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
             }
             int code = connection.getResponseCode();
-            if (code >= 500) throw new IllegalStateException("server " + code);
-            // A 4xx answer will not change on a resend, so it is logged and dropped as a collector error.
-            if (code >= 400) throw new Rejected("http " + code);
+            // Only "this content is wrong" is final. A missing sign-in, a wrong address or a busy server can be put right
+            // without touching the record, so those wait and try again instead of throwing the record away.
+            if (code == 400 || code == 409 || code == 413 || code == 422) throw new Rejected("http " + code);
+            if (code >= 400) throw new IllegalStateException("server " + code);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (InputStream in = connection.getInputStream()) {
                 byte[] buffer = new byte[4096];
@@ -455,7 +596,7 @@ public final class CollectorService extends Service {
     }
 
     private void report(String kind) {
-        statusLine = "보냄 " + sentCount + " · 거절됨 " + droppedCount + " · 감시 구역 " + watchedZones.size();
+        statusLine = "보냄 " + sentCount + " · 보낼 것 " + pending.size() + " · 버림 " + droppedCount + " · 감시 구역 " + watchedZones.size();
         if (!kind.isEmpty()) log("sent " + kind);
     }
 

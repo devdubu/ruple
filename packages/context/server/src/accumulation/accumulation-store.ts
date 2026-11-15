@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as schema from '../db/schema';
 import { stableId } from '../ids';
-import type { Modification } from '../proposal/conditions';
+import { conditionChanged, type Modification, type ProposalCondition } from '../proposal/conditions';
 import type { DataMode, Db } from '../runtime-types';
 import { proposalSlot, recomputeTuning } from '../tuning/tuning-store';
 import {
@@ -167,7 +167,9 @@ export async function saveAccumulationDecision(db: Db, subjectRef: string, dataM
   return db.transaction(async (tx) => {
     // Two judgments of the same subject at once take turns here, so the second sees the first proposal (review #8).
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`accumulation-proposal:${proposalId}`}, 0))`);
-    const slot = await proposalSlot(tx, proposalId, now, { from: 'ask', to: decision.mode });
+    const candidate = condition(decision, null) as ProposalCondition;
+    const slot = await proposalSlot(tx, proposalId, now, { from: 'ask', to: decision.mode },
+      (rejected) => conditionChanged(rejected, candidate));
     if (!slot.write) return { proposalId, proposalCreated: false };
     const { version } = slot;
 
@@ -210,7 +212,7 @@ export async function saveAccumulationDecision(db: Db, subjectRef: string, dataM
       proposalId, version, subjectRef, dataMode,
       proposalType: maintenance ? 'state' : 'movement', routineKind: decision.routineKind, mode: decision.mode,
       placeId: decision.placeId, stateTarget: maintenance ? 'engine_oil' : null, patternId,
-      estimatedCondition: condition(decision, slot.userValue), checkItems: maintenance ? ['threshold'] : ['interval_days'],
+      estimatedCondition: condition(decision, slot.early ? null : slot.userValue), checkItems: maintenance ? ['threshold'] : ['interval_days'],
       explanation: explain(decision, now), explanationSource: 'template', status: 'proposed',
       includesSynthetic: decision.includesSynthetic, createdAt: now,
     });

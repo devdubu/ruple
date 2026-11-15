@@ -143,7 +143,7 @@ describe.skipIf(!url)('adjusting approved routines', () => {
     await recomputeTuning(tx, subject, later(5.5));
     await skip(tx, routineRef, later(6));
     await recomputeTuning(tx, subject, later(6));
-    const [tuning] = await tx.select().from(schema.routineTuning).where(eq(schema.routineTuning.proposalId, card.adjustment?.baseProposalId as string));
+    const [tuning] = await tx.select().from(schema.routineTuning).where(eq(schema.routineTuning.proposalId, ('adjustment' in card ? card.adjustment?.baseProposalId : undefined) as string));
     expect(tuning.skipStreak).toBe(1);
   }));
 
@@ -187,11 +187,14 @@ describe.skipIf(!url)('adjusting approved routines', () => {
       expect(first.status).toBe('superseded');
     }));
 
-    it('stays put while the user has put it off', () => withConfirmCard(async (tx, proposalId) => {
-      await respondToProposal(tx, user, proposalId, { commandId: randomUUID(), version: 1, response: 'postponed' }, clock(early));
+    it('stays put while the user has put it off, and moves on once the week is over', () => withConfirmCard(async (tx, proposalId) => {
+      // A commute "not this time" hides the card for 7 days (tuning/derive-tuning.ts postponeDays).
+      await respondToProposal(tx, user, proposalId, { commandId: randomUUID(), version: 1, response: 'postponed' }, clock(later(-3)));
       await runCommuteJudgment(tx, subject, 'test', judgedAt);
-      const rows = await tx.select().from(schema.routineProposal).where(eq(schema.routineProposal.proposalId, proposalId));
-      expect(rows).toHaveLength(1);
+      const rows = () => tx.select().from(schema.routineProposal).where(eq(schema.routineProposal.proposalId, proposalId));
+      expect(await rows()).toHaveLength(1);
+      await runCommuteJudgment(tx, subject, 'test', later(4));
+      expect(await rows()).toHaveLength(2);
     }));
   });
 

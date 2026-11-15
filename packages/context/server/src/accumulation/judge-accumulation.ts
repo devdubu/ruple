@@ -6,7 +6,8 @@
 // - Unregistered place: 1–2 visits → nothing. 3 visits whose two intervals are within ±25% of each other → ask,
 //   prefilled with the recorded interval.
 // - 4 or more visits with every interval within ±25% of the median (one in four may be off when there are 4 or more
-//   intervals) → propose with the user's record as the threshold (A1). Half or more within ±25% → ask, prefilled.
+//   intervals, but only one between 0.6 and 2.25 times the median) → propose with the user's record as the threshold (A1).
+//   Half or more within ±25% → ask, prefilled.
 // - Many unregistered places repeating with few steady ones (sales, delivery) → none of them is proposed.
 // - Visits within 3 days count as one (overnight stays). Thresholds outside 14–365 days are not proposed.
 // - Home, office, sensitive, learning-excluded and maintenance places are left out (maintenance has its own rule).
@@ -29,6 +30,13 @@ export const accumulationRule = {
   crowdedPlaces: 8,
   minSteadyShare: 0.25,
   historyAtVisits: 4,
+  // Measured on the realistic history (2026-11-12): any one stray interval let a visit 5 days after the last one, or
+  // 67 days into a 29-day habit, pass as steady. A habit strays a little early, or late up to one skipped visit (about
+  // twice the interval, design T14). Chosen on seeds 1–30, checked on 31–90: confident proposals for irregular places
+  // 20 → 11 of 90 users, regular users' confident proposals 143 → 139 (the 4 became questions, none missed). The
+  // synthetic history has no skipped visits, so the 2.25 upper bound is our own judgment, not measured.
+  maxStrayRatio: 2.25,
+  minStrayRatio: 0.6,
   /** Choices on the ask card (D6): 2 weeks, 1 month, 3 months, or the user's own value. */
   askChoicesDays: [14, 30, 90],
 } as const;
@@ -159,8 +167,10 @@ export function bundleVisits(visits: VisitInput[]): VisitInput[][] {
 const offCount = (intervals: number[], center: number) => intervals.filter((i) => Math.abs(i - center) > accumulationRule.tolerance * center).length;
 
 function isSteady(intervals: number[], center: number) {
-  const off = offCount(intervals, center);
-  return off === 0 || (intervals.length >= 4 && off <= Math.floor(intervals.length / 4));
+  const strays = intervals.filter((i) => Math.abs(i - center) > accumulationRule.tolerance * center);
+  if (!strays.length) return true;
+  const late = strays.every((i) => i >= center * accumulationRule.minStrayRatio && i <= center * accumulationRule.maxStrayRatio);
+  return late && intervals.length >= 4 && strays.length <= Math.floor(intervals.length / 4);
 }
 
 /** Most intervals agree but too many stray to be sure: worth a question, not a proposal. */

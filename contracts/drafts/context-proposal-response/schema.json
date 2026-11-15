@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:ruple:contract:context-proposal-response:0.2.0",
+  "$id": "urn:ruple:contract:context-proposal-response:0.2.1",
   "title": "DRAFT context-proposal-response",
   "description": "루틴 후보에 대한 사용자 응답(승인, 고쳐서 승인, 거절, 나중에)의 요청과 결과. 후보 ID는 경로로 받는다. 오류 응답은 platform-http@1.0.0의 error 형식을 따른다.",
   "oneOf": [
@@ -27,7 +27,7 @@
       "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
     },
     "responseKind": {
-      "description": "approved: 후보 그대로 승인. approved_modified: 고쳐서 승인. rejected: 다시 보지 않기(거절). postponed: 이번엔 아니요(후보 상태는 그대로, 30일 동안 목록에서 숨김)",
+      "description": "approved: 후보 그대로 승인. approved_modified: 고쳐서 승인. rejected: 다시 보지 않기(거절). postponed: 이번엔 아니요(후보 상태는 그대로, 루틴 주기에 맞춘 기간 동안 목록에서 숨김)",
       "enum": [
         "approved",
         "approved_modified",

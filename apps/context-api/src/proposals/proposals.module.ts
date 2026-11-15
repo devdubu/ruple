@@ -23,7 +23,9 @@ class ProposalsController {
 
   @Get()
   list(@Req() request: Request, @Query() query: ListProposalsQuery) {
-    return answer(this.proposals.list(principalOf(request).userId, query.status ?? 'proposed'));
+    const principal = principalOf(request);
+    const where = query.surface ? { surface: query.surface, vehicleRef: principal.vehicleId } : undefined;
+    return answer(this.proposals.list(principal.userId, query.status ?? 'proposed', where));
   }
 
   @Get(':proposalId')

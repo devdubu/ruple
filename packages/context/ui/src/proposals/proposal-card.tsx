@@ -1,8 +1,8 @@
 import { ApiError, apiErrorDetails } from '@ruple/platform-client';
-import { Badge, Button, Card, CardContent, CardTitle, InputField, vehicleImage } from '@ruple/presentation';
+import { Badge, Button, Card, CardContent, CardTitle, InputField, useDeviceProfile, vehicleImage } from '@ruple/presentation';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Art, art, CycleRing, placeArt, WeekdayDots } from '../visuals';
-import { newCommandId, useRespondToProposal, type Modification, type Proposal, type ResponseKind, type ResponseResult } from './api';
+import { newCommandId, useRespondToProposal, type Modification, type Proposal, type ResponseBody, type ResponseKind, type ResponseResult } from './api';
 
 const weekdayNames = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -26,6 +26,7 @@ function reasonLine(proposal: Proposal) {
     return reason === 'repeated_skips' ? `최근 ${observed}번 건너뛰셨어요` : `최근 ${observed}번 미루셨어요`;
   }
   if (proposal.routineKind === 'commute') {
+    if (proposal.mode === 'confirm' && proposal.condition.leaving) return '나가시는 시각이 날마다 달랐어요';
     if (proposal.mode === 'confirm') return '몇 시에 나가시는지 알려 주세요';
     return `${proposal.basis.observedDays}일 중 ${proposal.basis.matchedDays}일 이 시간에 나가셨어요`;
   }
@@ -36,6 +37,7 @@ function reasonLine(proposal: Proposal) {
 function basisBadge(proposal: Proposal) {
   if (proposal.mode === 'adjust') return '조정 추천';
   if (proposal.routineKind === 'commute') {
+    if (proposal.condition.leaving) return '내 출발 기록';
     return proposal.basis.confidence === 'frequent' ? '자주 있는 일' : proposal.basis.confidence === 'sometimes' ? '가끔 있는 일' : '확인 필요';
   }
   if (proposal.routineKind === 'accumulation') return proposal.mode === 'ask' ? '확인 필요' : `내 기록 ${proposal.basis.visitCount}회`;
@@ -50,6 +52,9 @@ function certaintyNote(proposal: Proposal) {
     return `확인: 최근 ${observed}번의 반응이에요. 바꾸기 전까지 지금 루틴은 그대로예요.`;
   }
   if (proposal.routineKind === 'commute') {
+    if (proposal.mode === 'confirm' && proposal.condition.leaving) {
+      return '추정: 집에서 나선 기록에서 읽었어요. 미확인: 출발 시각이 일정하지 않아 시각은 정하지 않았어요.';
+    }
     if (proposal.mode === 'confirm') return '미확인: 기록만으로는 출발 시각을 정하지 못했어요.';
     return `추정: 이동한 ${proposal.basis.observedDays}일 중 ${proposal.basis.matchedDays}일의 출발 시각에서 읽었어요.`;
   }
@@ -61,16 +66,25 @@ function certaintyNote(proposal: Proposal) {
   return `확인: 교체 사실은 직접 답한 내용이에요. 추정: 다음 시기는 공식 주기로 계산했어요.${distance}`;
 }
 
-/** The first answer needs input when the proposal has no value to approve yet. */
+/** The first answer needs input when the proposal has no value to approve yet. Leaving home is a value. */
 const needsInput = (proposal: Proposal) => (proposal.routineKind === 'commute'
-  ? proposal.condition.departureLocalTime === null || (proposal.adjustment !== undefined && proposal.adjustment.reason !== 'drift')
+  ? (proposal.condition.departureLocalTime === null && !proposal.condition.leaving) || (proposal.adjustment !== undefined && proposal.adjustment.reason !== 'drift')
   : proposal.routineKind === 'accumulation' && proposal.condition.intervalDays === null);
 
 /** The big picture of the card: a time, a cycle, or the car. */
 function Hero({ proposal }: { proposal: Proposal }) {
   if (proposal.routineKind === 'commute') {
-    const { departureLocalTime, weekdays } = proposal.condition;
+    const { departureLocalTime, weekdays, leaving } = proposal.condition;
     const before = proposal.adjustment?.reason === 'drift' ? proposal.adjustment.from.departure : null;
+    if (departureLocalTime === null && leaving) {
+      return <div className="grid gap-3">
+        <div className="grid gap-1">
+          <p className="text-3xl leading-tight font-bold">집에서 나설 때</p>
+          <p className="text-base text-muted-foreground tabular-nums">{leaving.between.join('~')} 사이</p>
+        </div>
+        <WeekdayDots days={weekdays} />
+      </div>;
+    }
     return <div className="grid gap-3">
       <p className="flex items-baseline gap-3 tabular-nums">
         {before && <span className="text-2xl text-muted-foreground line-through">{before}</span>}
@@ -113,10 +127,11 @@ function CommuteEditor({ proposal, pending, onSubmit }: {
   const toggle = (day: number) => setDays((now) => (now.includes(day) ? now.filter((d) => d !== day) : [...now, day]));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!time) { setError('출발 시각을 입력해 주세요.'); return; }
+    // On a leaving-home card the time is optional: without one only the weekdays change.
+    if (!time && !proposal.condition.leaving) { setError('출발 시각을 입력해 주세요.'); return; }
     if (!days.length) { setError('요일을 하나 이상 골라 주세요.'); return; }
     const change: Modification = {};
-    if (time !== proposal.condition.departureLocalTime) change.departureLocalTime = time;
+    if (time && time !== proposal.condition.departureLocalTime) change.departureLocalTime = time;
     if ([...days].sort().join() !== [...proposal.condition.weekdays].sort().join()) change.weekdays = [...days].sort();
     if (!Object.keys(change).length) { setError('바뀐 내용이 없어요.'); return; }
     setError(undefined);
@@ -176,9 +191,10 @@ function Quiet({ children, ...props }: { children: ReactNode; disabled?: boolean
 }
 
 export function ProposalCard({ proposal, onAnswered }: {
-  proposal: Proposal; onAnswered: (result: ResponseResult) => void;
+  proposal: Proposal; onAnswered: (result: ResponseResult, request: { proposalId: string; body: ResponseBody }) => void;
 }) {
   const respond = useRespondToProposal();
+  const car = useDeviceProfile() === 'car';
   const mustEdit = needsInput(proposal);
   const editable = proposal.routineKind !== 'maintenance';
   const [editing, setEditing] = useState(mustEdit);
@@ -188,45 +204,53 @@ export function ProposalCard({ proposal, onAnswered }: {
   function send(response: ResponseKind, modification?: Modification) {
     const answer = JSON.stringify({ response, modification });
     if (sent.current?.answer !== answer) sent.current = { answer, commandId: newCommandId() };
-    respond.mutate({ proposalId: proposal.proposalId, body: {
+    const request = { proposalId: proposal.proposalId, body: {
       commandId: sent.current.commandId, version: proposal.version, response, ...(modification ? { modification } : {}),
-    } }, {
-      onSuccess: (result) => { sent.current = null; onAnswered(result); },
+    } };
+    respond.mutate(request, {
+      onSuccess: (result) => { sent.current = null; onAnswered(result, request); },
       onError: (error) => { if (error instanceof ApiError && error.kind === 'http') sent.current = null; },
     });
   }
   const failure = respond.error ? apiErrorDetails(respond.error) : null;
   const picture = proposal.routineKind === 'maintenance' ? art.maintenance
     : placeArt(proposal.place.category, proposal.place.name, proposal.routineKind === 'commute' ? art.office : art.calendar);
-  const editLabel = proposal.routineKind === 'commute' ? '시간 바꾸기' : '주기 바꾸기';
+  const editLabel = proposal.routineKind === 'commute'
+    ? (proposal.condition.leaving ? '시간으로 정하기' : '시간 바꾸기') : '주기 바꾸기';
 
+  // A wide window (the car's landscape screen) puts the decision beside the content, so the button never falls below the fold.
   return <Card>
-    <CardContent className="grid gap-5 pt-6">
-      {/* Picture and title share one top line; the test-data mark sits above so the title keeps the full width. */}
-      <div className="flex items-start gap-3">
-        <Art src={picture} size="sm" />
-        <div className="grid min-w-0 flex-1 gap-1">
-          {proposal.includesSynthetic && <Badge tone="warning" className="px-2 py-0.5 text-xs">시험 자료</Badge>}
-          <CardTitle className="text-xl leading-snug">{proposalTitle(proposal)}</CardTitle>
-          <p className="text-base text-muted-foreground">{reasonLine(proposal)}</p>
+    <CardContent className="grid gap-5 pt-6 @xl:grid-cols-2 @xl:gap-x-8">
+      <div className="grid content-start gap-5">
+        {/* Picture and title share one top line; the test-data mark sits above so the title keeps the full width. */}
+        <div className="flex items-start gap-3">
+          <Art src={picture} size="sm" />
+          <div className="grid min-w-0 flex-1 gap-1">
+            {proposal.includesSynthetic && <Badge tone="warning" className="px-2 py-0.5 text-xs">시험 자료</Badge>}
+            <CardTitle className="text-xl leading-snug">{proposalTitle(proposal)}</CardTitle>
+            <p className="text-base text-muted-foreground">{reasonLine(proposal)}</p>
+          </div>
+        </div>
+        <Hero proposal={proposal} />
+      </div>
+      <div className="grid content-start gap-3 @xl:content-center">
+        {editing && proposal.routineKind === 'commute'
+          && <CommuteEditor proposal={proposal} pending={respond.isPending} onSubmit={(change) => send('approved_modified', change)} />}
+        {editing && proposal.routineKind === 'accumulation'
+          && <IntervalEditor proposal={proposal} pending={respond.isPending} onSubmit={(change) => send('approved_modified', change)} />}
+        {failure && <div role="alert" className="grid gap-1 text-sm text-destructive">
+          <p>{failure.message}</p>
+          {failure.requestId && <p className="break-all text-muted-foreground">문의 번호: {failure.requestId}</p>}
+        </div>}
+        {/* The car's large button is 100px tall; the default one keeps the choices under it on a short screen. */}
+        {!editing && <Button size={car ? 'default' : 'lg'} className="w-full" pending={respond.isPending} onClick={() => send('approved')}>챙겨 주세요</Button>}
+        <div className="flex flex-wrap items-center justify-center gap-x-2">
+          {editable && !mustEdit && <Quiet disabled={respond.isPending} onClick={() => setEditing((open) => !open)}>{editing ? '바꾸지 않기' : editLabel}</Quiet>}
+          <Quiet disabled={respond.isPending} onClick={() => send('postponed')}>나중에</Quiet>
+          <Quiet disabled={respond.isPending} onClick={() => send('rejected')}>{proposal.mode === 'adjust' ? '그대로 둘게요' : '필요 없어요'}</Quiet>
         </div>
       </div>
-      <Hero proposal={proposal} />
-      {editing && proposal.routineKind === 'commute'
-        && <CommuteEditor proposal={proposal} pending={respond.isPending} onSubmit={(change) => send('approved_modified', change)} />}
-      {editing && proposal.routineKind === 'accumulation'
-        && <IntervalEditor proposal={proposal} pending={respond.isPending} onSubmit={(change) => send('approved_modified', change)} />}
-      {failure && <div role="alert" className="grid gap-1 text-sm text-destructive">
-        <p>{failure.message}</p>
-        {failure.requestId && <p className="break-all text-muted-foreground">문의 번호: {failure.requestId}</p>}
-      </div>}
-      {!editing && <Button size="lg" className="w-full" pending={respond.isPending} onClick={() => send('approved')}>챙겨 주세요</Button>}
-      <div className="flex flex-wrap items-center justify-center gap-x-2">
-        {editable && !mustEdit && <Quiet disabled={respond.isPending} onClick={() => setEditing((open) => !open)}>{editing ? '바꾸지 않기' : editLabel}</Quiet>}
-        <Quiet disabled={respond.isPending} onClick={() => send('postponed')}>나중에</Quiet>
-        <Quiet disabled={respond.isPending} onClick={() => send('rejected')}>{proposal.mode === 'adjust' ? '그대로 둘게요' : '필요 없어요'}</Quiet>
-      </div>
-      <details className="rounded-lg border px-4 py-3 text-sm">
+      <details className="rounded-lg border px-4 py-3 text-sm @xl:col-span-2">
         <summary className="cursor-pointer font-medium">왜 추천했나요?</summary>
         <div className="mt-3 grid gap-2">
           <p><Badge>{basisBadge(proposal)}</Badge></p>
