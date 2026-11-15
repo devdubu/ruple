@@ -59,8 +59,10 @@ export class VehicleActionsController {
   /** M4의 ExecutionCancelRequested. 차량이 아직 가져가지 않았으면 200 취소, 가져갔으면 202 접수. */
   @Post('cancel-requests')
   cancel(@Req() request: Request, @Res({ passthrough: true }) reply: Reply, @Body() body: CancelRequestDto) {
-    if (!requestContext(request).principal) throw new BadRequestException();
-    return respond(reply, this.service.cancelRequest(body));
+    const principal = requestContext(request).principal;
+    if (!principal) throw new BadRequestException();
+    // 개발 신원은 M4의 서버 사이 호출 대역으로 믿고(requireServerCall과 같은 규칙), 그 밖에는 작업 주인만 취소를 요청할 수 있습니다.
+    return respond(reply, this.service.cancelRequest(body, { subjectRef: principal.userId, serverCall: principal.source === 'development' }));
   }
 
   /** 차량 화면이 자기 차량의 열린 작업을 가져갑니다. 처음 가져가면 전달됨(sent). */

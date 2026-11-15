@@ -17,6 +17,13 @@ export interface Actor {
   dataMode: 'test' | 'real';
 }
 
+/**
+ * 취소 요청을 보낸 쪽. serverCall은 M4가 보낸 서버 사이 호출로 믿는 경우입니다(지금은 개발 신원만).
+ * 그 밖의 호출은 작업 주인만 보낼 수 있습니다. 같은 컨트롤러의 requireServerCall과 같은 규칙입니다.
+ * 🚧 서버 사이 신원이 정해지면 serverCall은 그 신원으로만 참이 됩니다.
+ */
+export interface CancelRequester { subjectRef: string; serverCall: boolean }
+
 export interface Result { status: number; body: unknown }
 
 export interface VehicleActionView {
@@ -129,7 +136,8 @@ export class InteractionService {
     return this.store.transaction(async (uow) => {
       const action = await uow.findVehicleAction(id);
       if (!action || action.subjectRef !== actor.subjectRef) throw new InteractionError('not_found');
-      if (actor.vehicleRef && action.vehicleRef !== actor.vehicleRef) throw new InteractionError('not_found');
+      // 보고는 그 작업을 받은 차량만 합니다. 차량 신원이 없는 호출(폰 등)은 대조할 수 없으므로 막습니다(계약 README: 신원의 차량 = 작업의 차량).
+      if (!actor.vehicleRef || action.vehicleRef !== actor.vehicleRef) throw new InteractionError('not_found');
       if (await uow.findVehicleReport(reportId)) return { status: 200, body: toActionView(action) };
       const next = nextActionStatus(action.status, input.status);
       if (!next) throw new InteractionError('state_conflict', `cannot report ${input.status} from ${action.status}`);
@@ -155,7 +163,7 @@ export class InteractionService {
    * 이미 차량이 가져간 작업은 접수(202)하고 취소 요청 시각만 적습니다. 차량 화면이 다음 조회에서 그 시각을 보고 cancelled를 보고해야 취소가 확정됩니다.
    * 차량이 끝내 응답하지 않으면 M4가 만료시킵니다. 🚧 실제 차량 앱(Pleos SDK)이 안내를 멈추는 길은 M5 차량 계약에서.
    */
-  async cancelRequest(body: unknown): Promise<Result> {
+  async cancelRequest(body: unknown, requester: CancelRequester): Promise<Result> {
     const v = rec(body, 'event');
     if (v.eventType !== 'ExecutionCancelRequested') invalid('eventType');
     const eventId = uuid(v.eventId, 'eventId');
@@ -164,6 +172,8 @@ export class InteractionService {
     return this.store.transaction(async (uow) => {
       const action = actionRef ? await uow.findVehicleAction(actionRef) : await uow.findLatestVehicleActionByExecution(executionRef);
       if (!action || action.executionRef !== executionRef) throw new InteractionError('not_found');
+      // 다른 사용자의 작업은 없는 것과 같습니다. 이 검사가 없으면 실행 건 ID만 알아도 남의 길안내를 취소시킬 수 있습니다.
+      if (!requester.serverCall && action.subjectRef !== requester.subjectRef) throw new InteractionError('not_found');
       if (!OPEN_ACTION_STATUSES.includes(action.status)) return { status: 200, body: { outcome: 'already_final', vehicleActionId: action.id, status: action.status } };
       const now = this.clock.now();
       if (action.status !== 'received') {
