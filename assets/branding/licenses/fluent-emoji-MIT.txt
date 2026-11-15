@@ -1,4 +1,4 @@
-Fluent Emoji 3D images in packages/context/ui/src/assets/*.png
+Fluent Emoji 3D images in packages/presentation/src/assets/art/*.png
 Source: https://github.com/microsoft/fluentui-emoji (assets/<name>/3D, fetched 2026-11-11)
 
 MIT License

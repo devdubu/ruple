@@ -1,7 +1,7 @@
 import { apiErrorDetails, serviceQueryKey, useApiClient, useMutation, useQuery, useQueryClient } from '@ruple/platform-client';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, useDeviceProfile } from '@ruple/presentation';
 import { useState } from 'react';
-import { Art, art } from '../visuals';
+import { Art, art } from '@ruple/presentation';
 
 // Follows the draft contract context-place-check 0.1.0.
 

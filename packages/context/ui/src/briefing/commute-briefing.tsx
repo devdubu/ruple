@@ -1,6 +1,6 @@
 import { apiErrorDetails } from '@ruple/platform-client';
 import { AsyncContent, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, useDeviceProfile } from '@ruple/presentation';
-import { Art, art } from '../visuals';
+import { Art, art } from '@ruple/presentation';
 import { useCommuteBriefing, type CarReady, type CommuteBriefing as Briefing, type TransitReady, type Unavailable, type VehicleFact } from './api';
 
 const unavailableText: Record<Unavailable['reason'], string> = {

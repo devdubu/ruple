@@ -7,7 +7,7 @@ import { DeviceProvider, ThemeProvider, type DeviceProfile } from '@ruple/presen
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockSources } from './data';
 import { AutomationPage, ProposalCard, ProposalPage } from './index';
-import { basisLabel, formatDateTime, formatDays, formatSchedule, formatTarget, nextGuidance, nextRun, routineName, routineRepeatLabel, type Routine } from './model';
+import { basisLabel, formatDateTime, formatDays, formatRelativeDay, formatSchedule, formatTarget, nextGuidance, nextRun, routineName, routineRepeatLabel, type Routine } from './model';
 import { decodeProposalList } from './decode';
 import { sampleProposals, sampleRoutines } from './sample-data';
 import { accumulationAskExample, accumulationProposeExample, maintenanceProposeExample } from './track-a-examples';
@@ -39,6 +39,11 @@ describe('routine management on the mock source', () => {
     expect(formatTarget({ subject: 'unknown_item' })).toBe('차량 점검 항목');
     expect(formatDateTime(oil.nextRunAt as string, new Date(2026, 10, 15))).toBe('2027년 6월 13일 (일) 10:20');
     expect(formatDateTime(new Date(2026, 10, 24, 11, 0).toISOString(), new Date(2026, 10, 15))).toBe('11월 24일 (화) 11:00');
+    const now = new Date(2026, 10, 15, 9, 0);
+    expect(formatRelativeDay(new Date(2026, 10, 15, 23, 30).toISOString(), now)).toBe('오늘');
+    expect(formatRelativeDay(new Date(2026, 10, 16, 0, 10).toISOString(), now)).toBe('내일');
+    expect(formatRelativeDay(new Date(2026, 10, 24, 11, 0).toISOString(), now)).toBe('11월 24일 (화)');
+    expect(formatRelativeDay(oil.nextRunAt as string, now)).toBe('2027년 6월 13일 (일)');
     expect(routineRepeatLabel(oil)).toBe('정비 주기에 맞춰');
     expect(routineRepeatLabel(mart)).toBe('방문 주기에 맞춰');
     expect(routineRepeatLabel({ ...mart, source: 'manual' })).toBe('한 번');
@@ -141,7 +146,7 @@ describe('routine management on the mock source', () => {
     expect(await screen.findByText('회사까지 길안내 루틴을 추가했어요.')).toBeInTheDocument();
     await waitFor(() => expect(cards()).toHaveLength(3));
     expect(cards()[0]).toHaveTextContent('회사까지 길안내');
-    expect(cards()[0]).toHaveTextContent('월·화·수·목·금·토');
+    expect(within(cards()[0]).getByRole('img', { name: '반복 요일 월 화 수 목 금 토' })).toBeInTheDocument();
   });
 
   it('clears the weekday error as soon as a day is picked again', async () => {
@@ -177,7 +182,7 @@ describe('routine management on the mock source', () => {
     expect(await screen.findByText('루틴을 수정했어요.')).toBeInTheDocument();
     await waitFor(() => expect(cards()[0]).toHaveTextContent('퇴근'));
     expect(cards()[0]).toHaveTextContent('서울특별시 시험구 시험로 3');
-    expect(cards()[0]).toHaveTextContent('월·화·수·목');
+    expect(within(cards()[0]).getByRole('img', { name: '반복 요일 월 화 수 목' })).toBeInTheDocument();
     expect(cards()[0]).toHaveTextContent('19:00');
     expect(mockSources.snapshot().routines[0].version).toBe(2);
   });

@@ -5,7 +5,7 @@ import { CommuteBriefing } from './briefing/commute-briefing';
 import { LearnedPlaces } from './places/learned-places';
 import { PlaceChecks } from './places/place-check';
 import { useApprovalOutcome, useProposals, type ResponseBody, type ResponseResult } from './proposals/api';
-import { ProposalCard, proposalTitle } from './proposals/proposal-card';
+import { ProposalCard, proposalArt, proposalTitle } from './proposals/proposal-card';
 
 /** Says what happened: recording an approval is not the same as the routine being registered. */
 function noticeFor(result: ResponseResult) {
@@ -25,7 +25,7 @@ function approvalNotice(state: string) {
 function PlacesView({ onBack }: { onBack: () => void }) {
   return <div className="grid gap-6 break-keep">
     <Button variant="ghost" className="justify-self-start" onClick={onBack}><BackIcon aria-hidden="true" className="size-5" />추천으로 돌아가기</Button>
-    <PageHeading title="내가 다니는 곳" description="추천에 쓰지 않을 곳은 빼거나 지울 수 있어요." />
+    <PageHeading title="내가 다니는 곳" />
     <LearnedPlaces />
   </div>;
 }
@@ -56,9 +56,9 @@ function ContextPage() {
   if (managing) return <PlacesView onBack={() => setManaging(false)} />;
   const count = proposals.data?.length ?? 0;
   // Korean wraps between words, not inside one: "엔진오일 교체", never "엔진오일 교 / 체".
-  // The car's screen is short: the description and wide gaps would push the decision off it (the home does the same).
+  // No description line under the title on any screen: fewer words, so the cards' pictures read first. The car also keeps tight gaps.
   return <div className={car ? 'grid gap-4 break-keep' : 'grid gap-8 break-keep'}>
-    <PageHeading title="추천 루틴" description={car ? undefined : '내 이동 기록에서 찾았어요.'} />
+    <PageHeading title="추천 루틴" />
     <p role="status" className={notice ? 'rounded-lg bg-primary/10 px-4 py-3 text-base font-medium' : 'sr-only'}>{notice}</p>
     <section className="grid gap-4" aria-labelledby="decide-title">
       <h2 id="decide-title" className="text-lg font-semibold">{count ? `골라 주세요 · ${count}건` : '골라 주세요'}</h2>
@@ -88,7 +88,8 @@ function PendingProposalCard() {
   const status = items ? (items.length ? `${items.length}건` : '없음') : proposals.isError ? '확인 실패' : '확인 중';
   const description = items?.length ? proposalTitle(items[0])
     : proposals.isError && !items ? '추천 루틴을 확인하지 못했어요.' : '내 기록에서 찾은 추천 루틴이 여기에 표시돼요.';
-  return <HomeCard title="새 추천 루틴" status={status} description={description} href="#/context" actionLabel="추천 루틴 보기" />;
+  return <HomeCard title="새 추천 루틴" status={status} description={description} href="#/context" actionLabel="추천 루틴 보기"
+    art={items?.length ? proposalArt(items[0]) : undefined} />;
 }
 
 export const contextFeature: FeatureEntry = {

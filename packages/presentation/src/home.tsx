@@ -12,9 +12,14 @@ import { HomeIcon } from './icons';
 import { defineFeatures, type FeatureEntry, type HomeCardEntry } from './registry';
 import { RouteMap, type RouteCoordinate } from './route-map';
 import { createSettingsFeature } from './settings';
+import { Art, WeekdayDots } from './visuals';
 
-export function HomeCard({ title, status, description, href, actionLabel }: {
-  title: string; status: string; description: string; href: string; actionLabel: string;
+/**
+ * art = a picture (from `art`/`placeArt`) shown before the title on the phone, so the card reads before its words.
+ * The car keeps its home cards as one-line links: the hero's vehicle is the only picture there and the home must fit without scrolling.
+ */
+export function HomeCard({ title, status, description, href, actionLabel, art }: {
+  title: string; status: string; description: string; href: string; actionLabel: string; art?: string;
 }) {
   const device = useDeviceProfile();
   if (device === 'car') {
@@ -24,14 +29,15 @@ export function HomeCard({ title, status, description, href, actionLabel }: {
   }
   return <Card className="flex flex-col justify-between">
     <CardHeader>
-      <div className="flex flex-wrap items-center justify-between gap-2"><CardTitle>{title}</CardTitle><Badge>{status}</Badge></div>
+      <div className="flex items-center gap-3">
+        {art && <Art src={art} size="sm" />}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2"><CardTitle>{title}</CardTitle><Badge>{status}</Badge></div>
+      </div>
       <CardDescription>{description}</CardDescription>
     </CardHeader>
     <CardContent><a href={href} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>{actionLabel}</a></CardContent>
   </Card>;
 }
-
-const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
 // Places the map and the panel directly in the home grid, so the feature fills in data and the home owns the layout.
 export function HomeHero({ title, status, time, detail, days, route, routeLabel, href, actionLabel }: {
@@ -39,6 +45,7 @@ export function HomeHero({ title, status, time, detail, days, route, routeLabel,
   route: readonly RouteCoordinate[]; routeLabel: string; href: string; actionLabel: string;
 }) {
   const device = useDeviceProfile();
+  const chosenDays = days.flatMap((on, index) => (on ? [index + 1] : []));
   return <>
     {/* In the narrow layout the title covers the top of the map and the panel overlaps its bottom. */}
     <RouteMap route={route} label={routeLabel} view={device === 'car' ? 'overview' : 'arrival'}
@@ -48,13 +55,16 @@ export function HomeHero({ title, status, time, detail, days, route, routeLabel,
         <div className="flex flex-wrap items-center justify-between gap-2"><CardTitle>{title}</CardTitle><Badge>{status}</Badge></div>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col pt-3">
+        {/* Day chips carry their names, so the pattern reads without a legend. The car puts small chips beside the time:
+            its landscape home has no height to spare for another row. */}
         <div>
-          <p className="text-[length:calc(var(--font-size-base)*2.5)] leading-tight font-bold tabular-nums">{time}</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p className="text-[length:calc(var(--font-size-base)*2.5)] leading-tight font-bold tabular-nums">{time}</p>
+            {device === 'car' && <WeekdayDots days={chosenDays} size="sm" />}
+          </div>
           <p className="text-base">{detail}</p>
         </div>
-        <div role="img" aria-label={`반복 요일 ${weekdays.filter((_, index) => days[index]).join(' ')}`} className="grid grid-cols-7 gap-1.5">
-          {weekdays.map((day, index) => <span key={day} className={days[index] ? 'h-1.5 rounded-full bg-ring' : 'h-1.5 rounded-full bg-muted'} />)}
-        </div>
+        {device !== 'car' && <div className="mt-3"><WeekdayDots days={chosenDays} /></div>}
         {device === 'car' && <div className="relative flex min-h-0 flex-1 items-center justify-center">
           <span aria-hidden="true" className="absolute bottom-[12%] h-[12%] w-4/5 rounded-[50%] bg-foreground/15 blur-xl" />
           <img src={vehicleImage} alt="" className="relative max-h-full w-full object-contain" />
@@ -70,7 +80,6 @@ function CardList({ cards }: { cards: HomeCardEntry[] }) {
 }
 
 function HomePage({ cards }: { cards: HomeCardEntry[] }) {
-  const device = useDeviceProfile();
   const hero = cards.find((card) => card.hero);
   if (hero) {
     return <div className="grid grid-cols-[minmax(0,1fr)] gap-4 [grid-template-areas:'map'_'panel'_'cards'] @2xl:min-h-[calc(100dvh-3rem)] @2xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] @2xl:grid-rows-[auto_minmax(0,1fr)_auto] @2xl:[grid-template-areas:'title_map'_'panel_map'_'panel_cards']">
@@ -80,7 +89,7 @@ function HomePage({ cards }: { cards: HomeCardEntry[] }) {
     </div>;
   }
   return <div className="grid gap-6">
-    <PageHeading title="오늘의 이동" description={device === 'car' ? undefined : '다음 이동과 확인할 일을 한곳에서 살펴보세요.'} />
+    <PageHeading title="오늘의 이동" />
     {cards.length
       ? <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4"><CardList cards={cards} /></div>
       : <EmptyState title="표시할 카드가 없어요" />}

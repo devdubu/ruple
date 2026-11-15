@@ -7,7 +7,7 @@ import { DeviceProvider, ThemeProvider, type DeviceProfile } from '@ruple/presen
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockExecutions } from './data';
 import { CarTodayView, InteractionPage, LongCycleAlertCard, TodayExecutions, type ExecutionCommands } from './index';
-import { isOpenAlert, reportedAt, statusText, type Execution } from './model';
+import { isOpenAlert, reportedAt, statusText, statusTone, withRo, type Execution } from './model';
 import { sampleExecutions } from './sample-data';
 
 afterEach(() => { cleanup(); mockExecutions.reset(); });
@@ -38,6 +38,27 @@ describe('executions on the mock source', () => {
     expect(statusText({ ...commute, status: 'planned' })).toBe('예정');
     expect(statusText({ ...commute, status: 'due' })).toBe('요청 준비 중');
     expect(statusText({ ...sampleExecutions[2], status: 'due' })).toBe('알림 준비 중');
+  });
+
+  it('groups statuses into one picture each and keeps a cancel request apart', () => {
+    expect(statusTone({ ...commute, status: 'planned' })).toBe('waiting');
+    expect(statusTone({ ...commute, status: 'in_progress' })).toBe('moving');
+    expect(statusTone({ ...commute, status: 'succeeded' })).toBe('done');
+    expect(statusTone({ ...commute, status: 'unconfirmed' })).toBe('problem');
+    expect(statusTone({ ...commute, status: 'snoozed' })).toBe('paused');
+    expect(statusTone({ ...commute, status: 'expired' })).toBe('stopped');
+    expect(statusTone({ ...commute, status: 'accepted', cancelRequestedAt: '2026-11-15T00:00:00.000Z' })).toBe('stopped');
+  });
+
+  it('picks the 로/으로 particle from the last syllable of the place name', () => {
+    expect(withRo('회사')).toBe('회사로');
+    expect(withRo('헬스장')).toBe('헬스장으로');
+    expect(withRo('서울역 2번 출구')).toBe('서울역 2번 출구로');
+    expect(withRo('시청 앞 주차장')).toBe('시청 앞 주차장으로');
+    expect(withRo('스타필드 하남')).toBe('스타필드 하남으로');
+    expect(withRo('이마트 성수점')).toBe('이마트 성수점으로');
+    expect(withRo('서울')).toBe('서울로');
+    expect(withRo('GS25')).toBe('GS25(으)로');
   });
 
   it('shows an empty state when nothing is planned today', () => {
@@ -173,13 +194,13 @@ describe('executions on the mock source', () => {
   it('hides the visit button on both screens when the source has no visit confirmation', () => {
     const alert = sampleExecutions[2];
     const { unmount } = render(<LongCycleAlertCard execution={alert} commands={noop} />);
+    // 눌리지 않는 버튼도, 그 자리를 설명하는 문구도 두지 않는다. "다음에" 하나만 남는다.
     expect(screen.queryByRole('button', { name: '다녀왔어요' })).not.toBeInTheDocument();
-    expect(screen.getByText('방문 확인은 준비 중이에요.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '다음에' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['다음에']);
     unmount();
     render(<CarTodayView executions={[]} alerts={[alert]} commands={noop} />);
     expect(screen.queryByRole('button', { name: '다녀왔어요' })).not.toBeInTheDocument();
-    expect(screen.getByText('방문 확인은 준비 중이에요.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다음에' })).toBeInTheDocument();
   });
 
   it('resolves an alert from the phone through the mock-only visit confirmation', async () => {

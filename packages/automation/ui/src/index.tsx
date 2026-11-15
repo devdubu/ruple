@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiErrorDetails } from '@ruple/platform-client';
 import {
-  AsyncContent, Button, Card, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState,
-  HomeCard, HomeHero, Input, PageHeading, ProposalIcon, RoutineIcon, useDeviceProfile, type FeatureEntry,
+  Art, AsyncContent, Button, Card, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState,
+  HomeCard, HomeHero, Input, PageHeading, PlaceIcon, ProposalIcon, RoutineIcon, WeekdayDots, art, placeArt, useDeviceProfile, type FeatureEntry,
 } from '@ruple/presentation';
 import { proposalsKey, routinesKey, useAutomationSources, useCommandRunner, useProposals, useRoutines } from './data';
 import {
-  WEEKDAYS, basisLabel, dayLabels, formatDateTime, formatDays, formatRoutineSchedule, formatTarget, isCommuteProposal, isEditable, isPlace,
+  WEEKDAYS, basisLabel, dayLabels, formatDateTime, formatDays, formatRelativeDay, formatTarget, isCommuteProposal, isEditable, isPlace,
   nextGuidance, otherProposalTitle, pad2, placeKey, proposalRoutineName, routineName, routineRepeatLabel, scheduleTime, type CommuteProposal, type OtherProposal,
   type Place, type Proposal, type ProposalModification, type ProposalResponseKind, type ProposalResult, type Routine, type RoutineDraft,
 } from './model';
@@ -52,7 +52,7 @@ function NextTripHero() {
   const at = new Date(next.nextRunAt);
   const days = WEEKDAYS.map((day) => next.schedule.type === 'weekly' && next.schedule.days.includes(day));
   return <HomeHero title="다음 이동" status="시험 자료" time={`${pad2(at.getHours())}:${pad2(at.getMinutes())}`}
-    detail={`${formatDateTime(next.nextRunAt)} · ${next.name}`} days={days}
+    detail={`${formatRelativeDay(next.nextRunAt)} · ${next.name}`} days={days}
     route={sampleTrip.route} routeLabel="시험 자료 경로 지도" href="#/routines" actionLabel="루틴 관리 열기" />;
 }
 
@@ -405,21 +405,67 @@ function useRoutineCommands(): RoutineCommands {
 const draftOf = (routine: Routine): RoutineDraft | undefined => (isEditable(routine) && isPlace(routine.target) && routine.schedule.type === 'weekly'
   ? { name: routine.name, place: routine.target, days: routine.schedule.days, time: routine.schedule.time } : undefined);
 
+// 카드 앞의 그림. 장소 종류(집·회사)를 먼저 보고, 종류가 없으면 장소 이름과 루틴 이름(세차·마트 등)에서 고른다.
+// 상태형은 차량 정비, 이름으로 못 고른 알림은 달력, 길안내는 일반 장소 그림이다.
+function routineArt(routine: Routine): string {
+  if (!isPlace(routine.target)) return art.maintenance;
+  return placeArt(routine.target.category, `${routine.target.name} ${routine.name}`, routine.action.type === 'notify' ? art.calendar : art.place);
+}
+
+// 다음 실행 알약. 오늘·내일·날짜 가운데 하나만 보이고, 꺼짐·예정 없음은 흐리게 둔다. 읽어 주는 이름에는 날짜와 시각을 다 싣는다.
+function NextRunPill({ routine, large }: { routine: Routine; large?: boolean }) {
+  const size = large ? 'gap-2 px-4 py-1.5 text-xl' : 'gap-1.5 px-2.5 py-1 text-sm';
+  const icon = large ? 'size-5' : 'size-4';
+  if (routine.status !== 'active' || !routine.nextRunAt) {
+    return <span className={`inline-flex shrink-0 items-center rounded-full bg-muted font-medium text-muted-foreground ${size}`}>
+      {routine.status === 'active' ? '예정 없음' : '꺼짐'}
+    </span>;
+  }
+  const day = formatRelativeDay(routine.nextRunAt);
+  const soon = day === '오늘' || day === '내일';
+  return <span className={`inline-flex shrink-0 items-center rounded-full font-semibold ${size} ${soon ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}>
+    <ClockIcon className={icon} /><span className="sr-only">다음 실행 {formatDateTime(routine.nextRunAt)}</span><span aria-hidden="true">{day}</span>
+  </span>;
+}
+
+// 이름에 목적지가 이미 들어 있으면(기본 이름 "헬스장까지 길안내") 다시 쓰지 않는다. 이름을 바꾼 루틴("퇴근")만 목적지를 작게 붙인다.
+function targetHint(routine: Routine): string | null {
+  const label = formatTarget(routine.target);
+  const words = isPlace(routine.target) ? [routine.target.name, label] : [label];
+  return words.some((word) => word.trim() && routine.name.includes(word.trim())) ? null : label;
+}
+
+// 반복은 요일 칩으로 보인다. 주간 반복이 아닌 정비·방문 주기는 짧은 말로 둔다.
+function RepeatMark({ routine, size }: { routine: Routine; size?: 'sm' | 'md' }) {
+  if (routine.schedule.type === 'weekly') return <WeekdayDots days={routine.schedule.days} size={size} />;
+  return <span className={`text-muted-foreground ${size === 'sm' ? 'text-sm' : 'text-lg'}`}>{routineRepeatLabel(routine)}</span>;
+}
+
 export function RoutineRow({ routine, commands }: { routine: Routine; commands: RoutineCommands }) {
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   const active = routine.status === 'active';
   const draft = draftOf(routine);
   const time = scheduleTime(routine.schedule);
+  const hint = targetHint(routine);
   const iconButton = '-my-2 shrink-0 px-3';
-  // 카드 열도 minmax(0,1fr)로 묶는다. 자동 열이면 "다음 실행" 줄의 한 줄 폭만큼 카드 안쪽이 늘어나 320px 폰에서 아이콘·버튼이 카드 밖으로 나간다.
-  return <li data-testid="routine-card" data-status={routine.status}><Card className="grid grid-cols-[minmax(0,1fr)] gap-4 border-0 p-6">
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-3">
-        <Switch checked={active} label={`${routine.name} 켜기`} onChange={() => commands.toggle(routine)} />
-        <h3 className={`truncate text-xl font-semibold ${active ? '' : 'text-muted-foreground'}`}>{routine.name}</h3>
+  // 알람 앱처럼 그림·큰 시각·이름을 먼저 읽히게 하고, 라벨 행(목적지·반복·다음 실행)은 두지 않는다. 목적지 주소는 수정 화면에서 본다.
+  // 카드 열을 minmax(0,1fr)로 묶어 320px 폰에서도 아랫줄 버튼이 카드 밖으로 나가지 않고 다음 줄로 내려가게 한다.
+  return <li data-testid="routine-card" data-status={routine.status}><Card className="grid grid-cols-[minmax(0,1fr)] gap-3 border-0 p-5">
+    <div className="flex items-center gap-4">
+      <div className={active ? '' : 'opacity-50 grayscale'}><Art src={routineArt(routine)} size="sm" /></div>
+      <div className="grid min-w-0 flex-1">
+        <p className={`text-3xl leading-tight font-bold tracking-tight tabular-nums ${active ? '' : 'text-muted-foreground'}`}>{time ?? routineRepeatLabel(routine)}</p>
+        <h3 className={`truncate text-base font-medium ${active ? '' : 'text-muted-foreground'}`}>{routine.name}</h3>
+        {hint && <p className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground"><PlaceIcon aria-hidden="true" className="size-3.5 shrink-0" /><span className="truncate">{hint}</span></p>}
       </div>
-      <div className="flex shrink-0 items-center">
+      <Switch checked={active} label={`${routine.name} 켜기`} onChange={() => commands.toggle(routine)} />
+    </div>
+    {time && <RepeatMark routine={routine} size="sm" />}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-border/60 pt-3">
+      <NextRunPill routine={routine} />
+      <div className="ml-auto flex shrink-0 items-center">
+        {active && routine.nextRunAt && <Button variant="ghost" size="sm" className="-my-2 shrink-0 px-3 text-sm font-medium text-muted-foreground" onClick={() => commands.skipNext(routine)}>건너뛰기</Button>}
         {/* 🚧 상태형·주기형 루틴의 수정 화면은 범위 밖. 주간 반복 이동형만 고칠 수 있다. */}
         {draft && <Button variant="ghost" size="sm" aria-label="수정" className={`${iconButton} text-muted-foreground`} onClick={() => setEditing(true)}>
           <PencilIcon className="size-5" />
@@ -429,19 +475,6 @@ export function RoutineRow({ routine, commands }: { routine: Routine; commands: 
         </Button>
       </div>
     </div>
-    <dl className={`${rowClass} items-center`}>
-      <dt className={labelClass}>{routine.kind === 'movement' ? '목적지' : '대상'}</dt><dd>{formatTarget(routine.target)}</dd>
-      <dt className={labelClass}>반복</dt><dd>{routineRepeatLabel(routine)}</dd>
-      {time && <><dt className={labelClass}>{routine.action.type === 'navigate' ? '출발 예정' : '알림 시각'}</dt><dd>{time}</dd></>}
-      <dt className={labelClass}>다음 실행</dt>
-      {active && routine.nextRunAt
-        // 좁은 폰(375px 이하)에서 날짜와 "건너뛰기"가 한 줄에 다 들어가지 않으면 버튼을 다음 줄 오른쪽으로 내린다. 한 줄로 묶으면 카드가 화면 밖으로 넘친다.
-        ? <dd className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <span>{formatDateTime(routine.nextRunAt)}</span>
-          <Button variant="ghost" size="sm" className="-my-2 -mr-2 ml-auto min-h-0 shrink-0 px-2 py-1 text-xs font-medium text-muted-foreground" onClick={() => commands.skipNext(routine)}>건너뛰기</Button>
-        </dd>
-        : <dd className="text-muted-foreground">{active ? '예정 없음' : '꺼짐'}</dd>}
-    </dl>
     {editing && draft && <RoutineFormDialog title="루틴 수정" submitLabel="저장" initial={draft}
       onClose={() => setEditing(false)} onSubmit={(next) => { commands.edit(routine, next); setEditing(false); }} />}
     {confirming && <Dialog open onOpenChange={setConfirming}>
@@ -486,16 +519,21 @@ function CarProposalCard({ proposal, onRespond }: { proposal: CommuteProposal; o
 // 차량에서는 켜기·끄기와 건너뛰기만. 이름·목적지·시간 수정과 추가·삭제는 폰에서.
 function CarRoutineRow({ routine, commands }: { routine: Routine; commands: RoutineCommands }) {
   const active = routine.status === 'active';
+  const time = scheduleTime(routine.schedule);
+  // 운전 중 한눈에: 스위치·그림·큰 시각·다음 실행 알약만. 반복 요일과 주소는 폰 화면에서 본다.
+  // 절반 폭 창(분할 1:1)에서는 "건너뛰기"를 아랫줄 전체 폭으로 내린다. 한 줄에 두면 버튼이 날짜 알약을 덮고 이름이 두 글자로 잘린다.
   return <li data-testid="routine-card" data-status={routine.status}>
-    <Card className="flex items-center gap-8 border-0 p-8">
+    <Card className="flex flex-wrap items-center gap-x-6 gap-y-4 border-0 p-6">
       <Switch large checked={active} label={`${routine.name} 켜기`} onChange={() => commands.toggle(routine)} />
-      <div className="grid min-w-0 flex-1 gap-1">
-        <h3 className={`truncate text-2xl font-semibold ${active ? '' : 'text-muted-foreground'}`}>{routine.name}</h3>
-        <p className="truncate text-xl text-muted-foreground tabular-nums">
-          {formatRoutineSchedule(routine)} · {active ? (routine.nextRunAt ? `다음 ${formatDateTime(routine.nextRunAt)}` : '예정 없음') : '꺼짐'}
-        </p>
+      <div className={active ? '' : 'opacity-50 grayscale'}><Art src={routineArt(routine)} /></div>
+      <div className="grid min-w-0 flex-1 basis-48 gap-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className={`text-4xl leading-tight font-bold tracking-tight tabular-nums ${active ? '' : 'text-muted-foreground'}`}>{time ?? routineRepeatLabel(routine)}</span>
+          <NextRunPill routine={routine} large />
+        </div>
+        <h3 className={`truncate text-2xl font-medium ${active ? '' : 'text-muted-foreground'}`}>{routine.name}</h3>
       </div>
-      {active && routine.nextRunAt && <Button size="lg" variant="secondary" className="shrink-0" onClick={() => commands.skipNext(routine)}>건너뛰기</Button>}
+      {active && routine.nextRunAt && <Button size="lg" variant="secondary" className="w-full shrink-0 sm:w-auto" onClick={() => commands.skipNext(routine)}>건너뛰기</Button>}
     </Card>
   </li>;
 }
@@ -551,7 +589,7 @@ export function ProposalPage() {
   if (device === 'car') return <div className="grid gap-8 break-keep"><Toast />{list}</div>;
   // 제목·설명·간격은 트랙 A의 "추천 루틴" 화면과 같게 둔다. 트랙 A 화면이 붙으면 이 탭은 빠진다.
   return <div className="grid gap-8 break-keep">
-    <PageHeading title="추천 루틴" description="내 이동 기록에서 찾았어요." />
+    <PageHeading title="추천 루틴" />
     <Toast />
     {list}
   </div>;
@@ -573,12 +611,11 @@ export function AutomationPage() {
       {list((routines) => <ul className="grid gap-4">
         {routines.map((routine) => <CarRoutineRow key={routine.id} routine={routine} commands={commands} />)}
       </ul>, '휴대폰에서 추천 루틴을 승인하거나 직접 추가할 수 있어요.')}
-      <p className="text-lg text-muted-foreground">수정·추가·삭제는 휴대폰에서 할 수 있어요.</p>
     </div>;
   }
-  // 제목 아래 설명 한 줄, 소제목 크기, 간격은 트랙 A 화면(추천 루틴)과 같게 둔다.
+  // 제목·소제목 크기와 간격은 트랙 A 화면(추천 루틴)과 같게 둔다. 제목 아래 설명 줄은 두지 않는다(글을 줄여 그림이 먼저 읽히게).
   return <div className="grid gap-8 break-keep">
-    <PageHeading title="루틴 관리" description="내가 승인한 루틴과 이동 계획을 한곳에서 관리하세요." />
+    <PageHeading title="루틴 관리" />
     <Toast />
     <section aria-labelledby="routines-heading" className="grid gap-4">
       <div className="flex items-center justify-between gap-4">
