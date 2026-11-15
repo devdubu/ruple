@@ -71,6 +71,29 @@ describe('evaluation cycle', () => {
     expect(states.find((e) => e.status === 'planned')?.dueAt).toBe('2026-11-04T22:30:00.000Z');
   });
 
+  it('does not let an open reminder on the same vehicle hold a guidance', async () => {
+    // 장주기 알림(세차 등)은 폰에 뜨는 것이라 차량을 붙잡지 않습니다. 알림이 열려 있어도(전달 대기·전달됨) 길안내는 나갑니다.
+    await service.create(actor, commute('cmd-1', {
+      action: { type: 'notify' }, target: { ...office, poiId: 'TEST-POI-0009', name: '세차장' },
+      schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:25', tz: KST },
+    }));
+    await service.create(actor, commute('cmd-2'));
+    nowIso = '2026-11-03T22:30:00.000Z';
+    expect(await cycle()).toMatchObject({ due: 2, requested: 2, held: 0 });
+    expect(outboxTypes().filter((t) => t === 'PresentationRequest' || t === 'VehicleActionRequest').sort()).toEqual(['PresentationRequest', 'VehicleActionRequest']);
+    // 알림이 폰에 전달된 뒤(accepted)에도 같다. 다음 날 길안내도 막히지 않는다.
+    await store.transaction(async (uow) => {
+      const reminder = (await uow.listOpenExecutions(store.snapshot().routines.map((r) => r.id))).find((e) => e.presentationRef);
+      if (!reminder) throw new Error('reminder run missing');
+      await uow.updateExecution({ ...reminder, status: 'accepted', statusChangedAt: new Date(nowIso) }, {
+        executionId: reminder.id, fromStatus: 'requested', toStatus: 'accepted', source: 'delivery_receipt', commandRef: null, reportRef: 'd1',
+        at: new Date(nowIso), receivedAt: new Date(nowIso), payload: null,
+      });
+    });
+    const active = await store.schedulerTransaction((uow) => uow.listActiveExecutionsForVehicle('dev-vehicle'));
+    expect(active.map((e) => e.vehicleActionRef === null)).toEqual([false]);
+  });
+
   it('does not plan the same day again when the run ended before its time', async () => {
     const r = (await service.create(actor, commute('cmd-1'))).body as { id: string };
     nowIso = '2026-11-03T22:20:00.000Z'; // 수요일 07:20 KST, 예정 07:30

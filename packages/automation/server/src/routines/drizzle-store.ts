@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { DatabaseResource } from '@ruple/platform-server';
 import * as schema from '../db/schema';
 import type { ExecutionEvent, ExecutionState } from '../domain/execution';
@@ -153,7 +153,8 @@ function unitOfWork(tx: Tx): SchedulerUnitOfWork {
     },
     async listActiveExecutionsForVehicle(vehicleRef) {
       const rows = await tx.select().from(schema.execution)
-        .where(and(eq(schema.execution.vehicleRef, vehicleRef), inArray(schema.execution.status, ['requested', 'accepted', 'in_progress'])));
+        .where(and(eq(schema.execution.vehicleRef, vehicleRef), inArray(schema.execution.status, ['requested', 'accepted', 'in_progress']),
+          isNotNull(schema.execution.vehicleActionRef)));
       return rows.map(toExecution);
     },
     async findPolicy(subjectRef, routineId) {

@@ -74,6 +74,25 @@ describe.skipIf(!url)('DrizzleRoutineStore against ruple_automation', () => {
     expect(byExecution.rows).toHaveLength(1);
   });
 
+  it('sends a guidance while a reminder for the same vehicle is still open', async () => {
+    // 알림(장주기·정비)은 폰에 뜨는 것이라 차량을 붙잡지 않습니다. listActiveExecutionsForVehicle은 차량에 보낸 건(vehicle_action_ref)만 셉니다.
+    // 판정 루프는 루틴을 만든 순서로 돌므로 알림 루틴을 1초 먼저 만들어, 알림이 먼저 열린 뒤 길안내를 판정하게 합니다.
+    const subject: Actor = { ...actor, subjectRef: `vitest-${randomUUID()}`, vehicleRef: `vitest-vehicle-${randomUUID()}` };
+    const reminder = (await service.create(subject, {
+      ...commute('cmd-1'), action: { type: 'notify' }, schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:25', tz: 'Asia/Seoul' },
+    })).body as { id: string };
+    const later = new RoutineService(store, { now: () => new Date('2026-11-03T09:00:01.000Z') });
+    const guidance = (await later.create(subject, commute('cmd-2'))).body as { id: string };
+    await store.schedulerTransaction((uow) => uow.saveTestClock({ subjectRef: subject.subjectRef, mode: 'fixed', fixedAt: new Date('2026-11-03T22:30:00.000Z'), offsetS: null, updatedAt: new Date() }));
+    await runEvaluationCycle(store, { now: () => new Date('2026-11-03T09:00:00.000Z') });
+    const rows = await database.pool.query('select routine_id, status, vehicle_action_ref, presentation_ref from app.execution where subject_ref = $1', [subject.subjectRef]);
+    const byRoutine = Object.fromEntries(rows.rows.map((row) => [row.routine_id, row]));
+    expect(byRoutine[reminder.id]).toMatchObject({ status: 'requested', vehicle_action_ref: null });
+    expect(byRoutine[reminder.id].presentation_ref).toMatch(/^[0-9a-f-]{36}$/);
+    expect(byRoutine[guidance.id].status).toBe('requested');
+    expect(byRoutine[guidance.id].vehicle_action_ref).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it('rolls the whole command back when a later step fails', async () => {
     const other: Actor = { ...actor, subjectRef: `vitest-${randomUUID()}` };
     await service.create(other, { ...commute('cmd-1'), source: 'proposal', proposalRef: 'proposal-x', proposalVersion: 1 });
