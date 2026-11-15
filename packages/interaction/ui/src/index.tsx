@@ -16,7 +16,7 @@ export { ExecutionSourceProvider, alertsKey, mockExecutions, todayKey, useAlerts
 export * from './model';
 export type { ExecutionSource } from './sources';
 
-// 공통 모듈에 토스트가 없어 임시로 둔다. automation-ui의 것과 같은 모양. 🚧 공통으로 올릴지 진민과 상의.
+// 공통 모듈에 토스트가 없어 임시로 둔다. automation-ui의 것과 같은 모양·위치. 🚧 공통 모듈로 올리는 것은 두 트랙 검토 후.
 function Toast() {
   const notice = useNotice();
   useEffect(() => {
@@ -51,8 +51,9 @@ function useExecutionCommands(): ExecutionCommands {
   const run = useCommandRunner();
   const { vehicle, resolve } = source;
   return {
-    snooze: (execution) => { void run(() => source.command(execution.id, 'snooze'), (next) => (next.snoozedUntil ? `${formatDateTime(next.snoozedUntil)}에 다시 알려드려요.` : '다음에 다시 알려드려요.')); },
-    confirmNow: (execution) => { void run(() => source.command(execution.id, 'confirm-now'), () => (execution.action.type === 'navigate' ? '차량에 길안내 요청을 보냈어요.' : '지금 알림으로 보냈어요.')); },
+    snooze: (execution) => { void run(() => source.command(execution.id, 'snooze'), (next) => (next.snoozedUntil ? `${formatDateTime(next.snoozedUntil)}에 다시 알려 드려요.` : '다음에 다시 알려 드려요.')); },
+    // 서버는 이 명령으로 건을 due로 돌리고, 실제 요청은 다음 판정 주기에 나간다. 보냈다고 단정하지 않는다.
+    confirmNow: (execution) => { void run(() => source.command(execution.id, 'confirm-now'), () => (execution.action.type === 'navigate' ? '곧 차량에 길안내를 요청해요.' : '곧 알림을 보내요.')); },
     cancel: (execution) => { void run(() => source.command(execution.id, 'cancel'), (next) => (next.status === 'cancelled' ? '취소했어요.' : '취소 요청을 보냈어요. 차량이 확인하면 취소돼요.')); },
     retry: (execution) => { void run(() => source.command(execution.id, 'retry'), () => '다시 차량에 요청했어요.'); },
     start: vehicle ? async (execution) => (await run(() => vehicle.start(execution.id), () => '길안내를 시작했어요.')) !== undefined : undefined,
@@ -191,7 +192,7 @@ export function PastExecutions({ source }: { source: ExecutionSource }) {
   const failure = apiErrorDetails(past.error);
   return <section aria-labelledby="past-heading" className="grid gap-4">
     <div className="flex items-center justify-between gap-4">
-      <h2 id="past-heading" className="text-sm font-medium text-muted-foreground">지난 실행</h2>
+      <h2 id="past-heading" className="text-lg font-semibold">지난 실행</h2>
       <Button variant="ghost" size="sm" aria-expanded={open} aria-controls="past-list" aria-label={open ? '지난 실행 접기' : '지난 실행 펼치기'}
         className="-my-2 -mr-3 px-3 text-muted-foreground" onClick={toggle}>
         <ChevronIcon className={open ? 'size-5 rotate-180' : 'size-5'} />
@@ -341,14 +342,15 @@ export function InteractionPage() {
       })}
     </div>;
   }
-  return <div className="grid gap-10 break-keep">
-    <PageHeading title="실행과 알림" />
+  // 제목 아래 설명 한 줄, 소제목 크기, 간격은 트랙 A 화면(추천 루틴)과 같게 둔다.
+  return <div className="grid gap-8 break-keep">
+    <PageHeading title="실행과 알림" description="이동에 필요한 안내와 진행 상황을 확인하세요." />
     <Toast />
     {/* 🚧 우상단 알림 아이콘은 셸(기초팀) 변경이라 진민에게 요청. 알림이 없으면 자리를 비워 둔다. */}
     {alertError}
     {alerts.map((alert) => <LongCycleAlertCard key={alert.id} execution={alert} commands={commands} />)}
     {content((today) => <section aria-labelledby="today-heading" className="grid gap-4">
-      <h2 id="today-heading" className="text-sm font-medium text-muted-foreground">오늘</h2>
+      <h2 id="today-heading" className="text-lg font-semibold">오늘</h2>
       <TodayExecutions executions={today.filter((execution) => !isOpenAlert(execution))} commands={commands} />
     </section>)}
     <PastExecutions source={source} />

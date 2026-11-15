@@ -18,7 +18,8 @@ export { AutomationSourcesProvider, mockSources, useAutomationSources, type Data
 export * from './model';
 export type { AutomationSources, ProposalSource, RoutineSource } from './sources';
 
-// 공통 모듈에 토스트가 없어 임시로 둔다. 🚧 공통으로 올릴지 진민과 상의.
+// 공통 모듈에 토스트가 없어 임시로 둔다. 위치는 interaction-ui의 토스트와 같게 창 위쪽(가로 창은 오른쪽 위)에 띄운다.
+// 탭마다 위아래가 달라지지 않게 하고, 절반 폭 차량 창에서 바닥의 행동 버튼을 덮지 않게 한다. 🚧 공통 모듈로 올리는 것은 두 트랙 검토 후.
 export function Toast() {
   const notice = useNotice();
   useEffect(() => {
@@ -27,7 +28,7 @@ export function Toast() {
     return () => window.clearTimeout(timer);
   }, [notice]);
   if (!notice) return null;
-  return <div className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--nav-item-height)+2rem)] z-30 flex justify-center landscape:bottom-6 landscape:left-[calc(var(--rail-width)+1rem)]">
+  return <div className="pointer-events-none fixed inset-x-4 top-[calc(var(--top-bar-height)+1rem)] z-30 flex justify-center landscape:top-4 landscape:right-4 landscape:left-auto landscape:justify-end">
     <p role="status" className="rounded-[var(--control-radius)] bg-primary px-4 py-3 text-sm text-primary-foreground shadow-lg">{notice.text}</p>
   </div>;
 }
@@ -38,13 +39,13 @@ function NextTripHero() {
   const { data, isError } = useRoutines();
   if (!data) {
     return <HomeCard title="다음 이동" status={isError ? '연결 안 됨' : '확인 중'}
-      description={isError ? '루틴을 불러오지 못했어요. 루틴 관리에서 다시 시도해주세요.' : '루틴을 불러오고 있어요.'}
+      description={isError ? '루틴을 불러오지 못했어요. 루틴 관리에서 다시 시도해 주세요.' : '루틴을 불러오고 있어요.'}
       href="#/routines" actionLabel="루틴 관리 열기" />;
   }
   const next = data.filter((routine) => routine.status === 'active' && routine.nextRunAt)
     .sort((a, b) => new Date(a.nextRunAt as string).getTime() - new Date(b.nextRunAt as string).getTime())[0];
   if (!next?.nextRunAt) {
-    return <HomeCard title="다음 이동" status="예정 없음" description="켜진 루틴이 없어요. 제안을 승인하거나 직접 추가해보세요."
+    return <HomeCard title="다음 이동" status="예정 없음" description="켜진 루틴이 없어요. 추천 루틴을 승인하거나 직접 추가해 보세요."
       href="#/routines" actionLabel="루틴 관리 열기" />;
   }
   const at = new Date(next.nextRunAt);
@@ -195,7 +196,7 @@ export function ProposalCard({ proposal, onRespond }: { proposal: CommuteProposa
     </div>
     <form className="grid gap-6" noValidate onSubmit={(event) => {
       event.preventDefault();
-      if (!timeValid(time)) { setError('시간을 다시 확인해주세요.'); return; }
+      if (!timeValid(time)) { setError('시간을 다시 확인해 주세요.'); return; }
       setError(undefined);
       if (changed || needsTime) onRespond(proposal, 'approved_modified', { departureLocalTime: time });
       else onRespond(proposal, 'approved');
@@ -210,7 +211,7 @@ export function ProposalCard({ proposal, onRespond }: { proposal: CommuteProposa
             onChange={(value) => { setTime(value); setError(undefined); }} />
         </dd>
         {error && <p id={`${inputId}-error`} role="alert" className="col-start-2 text-sm">{error}</p>}
-        {!error && needsTime && <p id={`${inputId}-hint`} className="col-start-2 text-sm opacity-70">출발 시각을 정해주세요.</p>}
+        {!error && needsTime && <p id={`${inputId}-hint`} className="col-start-2 text-sm opacity-70">출발 시각을 정해 주세요.</p>}
         {!error && changed && <p id={`${inputId}-hint`} className="col-start-2 text-sm opacity-70">{proposed}에서 바꿨어요.</p>}
         <dt className="text-sm opacity-70">근거</dt>
         <dd>{basisLabel(proposal.basis)}</dd>
@@ -327,14 +328,17 @@ export function RoutineFormDialog({ title, submitLabel, initial, onClose, onSubm
   const [time, setTime] = useState(initial?.time ?? defaultDraft().time);
   const [error, setError] = useState<string>();
   const [picking, setPicking] = useState(false);
-  const toggleDay = (day: number) => setDays((current) => (current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort((a, b) => a - b)));
+  const toggleDay = (day: number) => {
+    setDays((current) => (current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort((a, b) => a - b)));
+    setError(undefined);
+  };
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent className="border-0 break-keep data-[theme=dark]:bg-background">
       <DialogTitle>{title}</DialogTitle>
       <form className="grid gap-6" noValidate onSubmit={(event) => {
         event.preventDefault();
-        if (days.length === 0) { setError('요일을 하나 이상 골라주세요.'); return; }
-        if (!timeValid(time)) { setError('시간을 다시 확인해주세요.'); return; }
+        if (days.length === 0) { setError('요일을 하나 이상 골라 주세요.'); return; }
+        if (!timeValid(time)) { setError('시간을 다시 확인해 주세요.'); return; }
         onSubmit({ name: name.trim() || routineName(place), place, days, time });
       }}>
         <div className="grid gap-2">
@@ -407,7 +411,8 @@ export function RoutineRow({ routine, commands }: { routine: Routine; commands: 
   const draft = draftOf(routine);
   const time = scheduleTime(routine.schedule);
   const iconButton = '-my-2 shrink-0 px-3';
-  return <li data-testid="routine-card" data-status={routine.status}><Card className="grid gap-4 border-0 p-6">
+  // 카드 열도 minmax(0,1fr)로 묶는다. 자동 열이면 "다음 실행" 줄의 한 줄 폭만큼 카드 안쪽이 늘어나 320px 폰에서 아이콘·버튼이 카드 밖으로 나간다.
+  return <li data-testid="routine-card" data-status={routine.status}><Card className="grid grid-cols-[minmax(0,1fr)] gap-4 border-0 p-6">
     <div className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-3">
         <Switch checked={active} label={`${routine.name} 켜기`} onChange={() => commands.toggle(routine)} />
@@ -429,9 +434,10 @@ export function RoutineRow({ routine, commands }: { routine: Routine; commands: 
       {time && <><dt className={labelClass}>{routine.action.type === 'navigate' ? '출발 예정' : '알림 시각'}</dt><dd>{time}</dd></>}
       <dt className={labelClass}>다음 실행</dt>
       {active && routine.nextRunAt
-        ? <dd className="flex items-center justify-between gap-2">
-          <span className="whitespace-nowrap">{formatDateTime(routine.nextRunAt)}</span>
-          <Button variant="ghost" size="sm" className="-my-2 -mr-2 min-h-0 shrink-0 px-2 py-1 text-xs font-medium text-muted-foreground" onClick={() => commands.skipNext(routine)}>건너뛰기</Button>
+        // 좁은 폰(375px 이하)에서 날짜와 "건너뛰기"가 한 줄에 다 들어가지 않으면 버튼을 다음 줄 오른쪽으로 내린다. 한 줄로 묶으면 카드가 화면 밖으로 넘친다.
+        ? <dd className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span>{formatDateTime(routine.nextRunAt)}</span>
+          <Button variant="ghost" size="sm" className="-my-2 -mr-2 ml-auto min-h-0 shrink-0 px-2 py-1 text-xs font-medium text-muted-foreground" onClick={() => commands.skipNext(routine)}>건너뛰기</Button>
         </dd>
         : <dd className="text-muted-foreground">{active ? '예정 없음' : '꺼짐'}</dd>}
     </dl>
@@ -471,7 +477,7 @@ function CarProposalCard({ proposal, onRespond }: { proposal: CommuteProposal; o
           ? <Button size="lg" variant="secondary" onClick={() => onRespond(proposal, 'approved')}>승인</Button>
           : <Button size="lg" variant="secondary" className={danger} onClick={() => onRespond(proposal, 'postponed')}>나중에</Button>}
       </div>
-      <p className="text-lg opacity-70">{time ? '시간을 바꾸려면 휴대폰에서 승인해주세요.' : '출발 시각은 휴대폰에서 정해주세요.'}</p>
+      <p className="text-lg opacity-70">{time ? '시간을 바꾸려면 휴대폰에서 승인해 주세요.' : '출발 시각은 휴대폰에서 정해 주세요.'}</p>
     </div>
   </Card>;
 }
@@ -500,20 +506,20 @@ function OtherProposalCard({ proposal }: { proposal: OtherProposal }) {
     className={car ? 'grid gap-4 border-0 p-10' : 'grid gap-3 p-6'}>
     <h3 id={`${proposal.proposalId}-title`} className={car ? 'text-3xl font-semibold tracking-tight' : 'text-xl font-semibold tracking-tight'}>{otherProposalTitle(proposal)}</h3>
     <p className={car ? 'text-xl text-muted-foreground' : 'text-sm leading-relaxed text-muted-foreground'}>{proposal.explanation.text}</p>
-    <p className={car ? 'text-lg text-muted-foreground' : 'text-sm text-muted-foreground'}>이 종류의 제안은 아직 여기서 응답할 수 없어요.</p>
+    <p className={car ? 'text-lg text-muted-foreground' : 'text-sm text-muted-foreground'}>이 종류의 추천은 아직 여기서 응답할 수 없어요.</p>
   </Card>;
 }
 
 function approvalNotice(proposal: Proposal, result: ProposalResult): string {
-  if (result.response === 'rejected') return '제안을 거절했어요.';
-  if (result.response === 'postponed') return '다음에 다시 보여드릴게요.';
+  if (result.response === 'rejected') return '추천을 거절했어요.';
+  if (result.response === 'postponed') return '다음에 다시 보여 드릴게요.';
   if (!isCommuteProposal(proposal)) return '승인했어요.';
   const name = proposalRoutineName(proposal);
   const time = result.modification?.departureLocalTime ?? proposal.condition.departureLocalTime ?? '';
   switch (result.approval?.state) {
     case 'succeeded': return `${name} 루틴을 ${time} 출발로 저장했어요.`;
     case 'pending': return `승인했어요. ${name} 루틴 등록을 기다리고 있어요.`;
-    default: return '승인은 저장됐지만 루틴 등록을 확인하지 못했어요. 루틴 관리에서 확인해주세요.';
+    default: return '승인은 저장됐지만 루틴 등록을 확인하지 못했어요. 루틴 관리에서 확인해 주세요.';
   }
 }
 
@@ -533,7 +539,7 @@ export function ProposalPage() {
   const failure = apiErrorDetails(query.error);
   const list = <AsyncContent data={visible} isPending={query.isPending} isError={query.isError} fetchStatus={query.fetchStatus}
     isEmpty={(items) => items.length === 0} errorMessage={failure.message} requestId={failure.requestId} onRetry={() => void query.refetch()}
-    emptyTitle="새 제안이 없어요" emptyDescription="이동 기록이 쌓이면 여기서 제안해요.">
+    emptyTitle="지금은 추천할 루틴이 없어요" emptyDescription="이동 기록이 쌓이면 나에게 맞는 루틴을 추천해 드릴게요.">
     {(items) => items.map((proposal) => {
       if (!isCommuteProposal(proposal)) return <OtherProposalCard key={proposal.proposalId} proposal={proposal} />;
       return device === 'car'
@@ -542,8 +548,9 @@ export function ProposalPage() {
     })}
   </AsyncContent>;
   if (device === 'car') return <div className="grid gap-8 break-keep"><Toast />{list}</div>;
-  return <div className="grid gap-10 break-keep">
-    <PageHeading title="제안" />
+  // 제목·설명·간격은 트랙 A의 "추천 루틴" 화면과 같게 둔다. 트랙 A 화면이 붙으면 이 탭은 빠진다.
+  return <div className="grid gap-8 break-keep">
+    <PageHeading title="추천 루틴" description="내 이동 기록에서 찾았어요." />
     <Toast />
     {list}
   </div>;
@@ -564,23 +571,25 @@ export function AutomationPage() {
       <Toast />
       {list((routines) => <ul className="grid gap-4">
         {routines.map((routine) => <CarRoutineRow key={routine.id} routine={routine} commands={commands} />)}
-      </ul>, '휴대폰에서 제안을 승인하거나 직접 추가할 수 있어요.')}
+      </ul>, '휴대폰에서 추천 루틴을 승인하거나 직접 추가할 수 있어요.')}
       <p className="text-lg text-muted-foreground">수정·추가·삭제는 휴대폰에서 할 수 있어요.</p>
     </div>;
   }
-  return <div className="grid gap-10 break-keep">
-    <PageHeading title="루틴 관리" />
+  // 제목 아래 설명 한 줄, 소제목 크기, 간격은 트랙 A 화면(추천 루틴)과 같게 둔다.
+  return <div className="grid gap-8 break-keep">
+    <PageHeading title="루틴 관리" description="내가 승인한 루틴과 이동 계획을 한곳에서 관리하세요." />
     <Toast />
     <section aria-labelledby="routines-heading" className="grid gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h2 id="routines-heading" className="text-sm font-medium text-muted-foreground">내 루틴</h2>
+        <h2 id="routines-heading" className="text-lg font-semibold">내 루틴</h2>
         <Button variant="ghost" size="sm" aria-label="루틴 추가" className="-my-2 -mr-3 px-3 text-muted-foreground" onClick={() => setAdding(true)}>
           <PlusIcon className="size-5" />
         </Button>
       </div>
-      {list((routines) => <ul className="grid gap-4">
+      {/* 열을 minmax(0,1fr)로 묶어 카드 한 장의 내용 폭이 목록 전체를 화면 밖으로 밀지 않게 한다. */}
+      {list((routines) => <ul className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {routines.map((routine) => <RoutineRow key={routine.id} routine={routine} commands={commands} />)}
-      </ul>, '제안을 승인하거나 직접 추가해보세요.')}
+      </ul>, '추천 루틴을 승인하거나 직접 추가해 보세요.')}
     </section>
     {adding && <RoutineFormDialog title="루틴 추가" submitLabel="추가" onClose={() => setAdding(false)}
       onSubmit={(draft) => { commands.create(draft); setAdding(false); }} />}
@@ -591,7 +600,7 @@ export function AutomationPage() {
 export const proposalFeature: FeatureEntry = {
   id: 'proposals',
   path: '/proposals',
-  label: '제안',
+  label: '추천',
   icon: ProposalIcon,
   Component: ProposalPage,
 };

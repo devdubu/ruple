@@ -69,7 +69,8 @@ export interface Presentation {
 }
 
 export const statusLabel: Record<ExecutionStatus, string> = {
-  planned: '예정', due: '예정', snoozed: '미룸', requested: '차량 전달 대기', accepted: '차량 접수', in_progress: '길안내 중',
+  // due는 판정이 끝나 다음 판정 주기(최대 1분)에 차량으로 보낼 건이다. 같은 차량의 다른 길안내가 끝날 때까지 기다릴 수도 있어 "예정"과 구분한다.
+  planned: '예정', due: '요청 준비 중', snoozed: '미룸', requested: '차량 전달 대기', accepted: '차량 접수', in_progress: '길안내 중',
   succeeded: '길안내 종료', failed: '실패', unconfirmed: '확인 안 됨', cancelled: '취소', expired: '지남',
 };
 
@@ -81,6 +82,7 @@ export function statusText(execution: Pick<Execution, 'status' | 'action' | 'can
   if (execution.cancelRequestedAt && activeStatuses.includes(execution.status)) return '취소 요청 중';
   if (execution.action.type !== 'notify') return statusLabel[execution.status];
   switch (execution.status) {
+    case 'due': return '알림 준비 중';
     case 'requested': return '알림 전달 대기';
     case 'accepted': return '알림 전달됨';
     case 'succeeded': return '확인됨';

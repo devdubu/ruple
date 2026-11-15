@@ -61,7 +61,7 @@ describe('routine management on the mock source', () => {
     await user.click(screen.getByRole('button', { name: '승인' }));
     expect((await screen.findAllByText(/07:20 출발로 저장했어요/)).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByTestId('proposal-card')).not.toBeInTheDocument());
-    expect(screen.getByText('새 제안이 없어요')).toBeInTheDocument();
+    expect(screen.getByText('지금은 추천할 루틴이 없어요')).toBeInTheDocument();
     await waitFor(() => expect(cards()).toHaveLength(3));
     expect(cards()[0]).toHaveTextContent('07:20');
   });
@@ -71,7 +71,7 @@ describe('routine management on the mock source', () => {
     renderWith('phone', <ProposalPage key="proposals" />);
     await screen.findByTestId('proposal-card');
     await user.click(screen.getByRole('button', { name: '나중에 다시 볼게요' }));
-    expect(await screen.findByText('다음에 다시 보여드릴게요.')).toBeInTheDocument();
+    expect(await screen.findByText('다음에 다시 보여 드릴게요.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('proposal-card')).not.toBeInTheDocument());
     expect(mockSources.snapshot().proposals).toHaveLength(1);
   });
@@ -84,7 +84,7 @@ describe('routine management on the mock source', () => {
     expect(screen.getByRole('heading', { name: '합성 단골 마트 방문 알림' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '엔진오일 정비 알림' })).toBeInTheDocument();
     expect(screen.getByText(/5주쯤마다 오셨어요/)).toBeInTheDocument();
-    expect(screen.getAllByText('이 종류의 제안은 아직 여기서 응답할 수 없어요.')).toHaveLength(3);
+    expect(screen.getAllByText('이 종류의 추천은 아직 여기서 응답할 수 없어요.')).toHaveLength(3);
     expect(screen.getAllByRole('button', { name: '승인' })).toHaveLength(1);
   });
 
@@ -94,7 +94,7 @@ describe('routine management on the mock source', () => {
     const confirm = { ...proposal, mode: 'confirm' as const, condition: { ...proposal.condition, departureLocalTime: null } };
     const respond = vi.fn();
     render(<ThemeProvider><ProposalCard proposal={confirm} onRespond={respond} /></ThemeProvider>);
-    expect(screen.getByText('출발 시각을 정해주세요.')).toBeInTheDocument();
+    expect(screen.getByText('출발 시각을 정해 주세요.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '승인' }));
     expect(respond).toHaveBeenCalledWith(confirm, 'approved_modified', { departureLocalTime: '08:00' });
     cleanup();
@@ -117,6 +117,17 @@ describe('routine management on the mock source', () => {
     await waitFor(() => expect(cards()).toHaveLength(3));
     expect(cards()[0]).toHaveTextContent('회사까지 길안내');
     expect(cards()[0]).toHaveTextContent('월·화·수·목·금·토');
+  });
+
+  it('clears the weekday error as soon as a day is picked again', async () => {
+    const user = userEvent.setup();
+    await renderRoutines();
+    await user.click(screen.getByRole('button', { name: '루틴 추가' }));
+    for (const day of ['월', '화', '수', '목', '금']) await user.click(dialog().getByRole('button', { name: day }));
+    await user.click(dialog().getByRole('button', { name: '추가' }));
+    expect(dialog().getByRole('alert')).toHaveTextContent('요일을 하나 이상 골라 주세요.');
+    await user.click(dialog().getByRole('button', { name: '토' }));
+    expect(dialog().queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('edits name, place, days and time together as a new version', async () => {
@@ -194,7 +205,7 @@ describe('routine management on the mock source', () => {
     expect((await screen.findAllByText(/07:30 출발로 저장했어요/)).length).toBeGreaterThan(0);
     await waitFor(() => expect(cards()).toHaveLength(3));
     expect(cards()[0]).toHaveTextContent('07:30');
-    expect(screen.getByText('새 제안이 없어요')).toBeInTheDocument();
+    expect(screen.getByText('지금은 추천할 루틴이 없어요')).toBeInTheDocument();
   });
 
   it('removes a routine only after confirming in the dialog', async () => {
@@ -217,6 +228,7 @@ describe('routine management on the mock source', () => {
     const [first] = mockSources.snapshot().routines;
     await mockSources.routines.update(first.id, first.version, { name: '먼저 바뀐 이름', place: first.target as never, days: [1], time: '09:00' });
     await user.click(screen.getAllByRole('switch')[0]);
+    // 이 문구는 공통 모듈(platform-client)의 충돌 오류 문구다.
     expect(await screen.findByText('정보가 변경됐어요. 최신 내용을 확인해주세요.')).toBeInTheDocument();
     await waitFor(() => expect(cards()[0]).toHaveTextContent('먼저 바뀐 이름'));
     expect(cards()[0]).toHaveAttribute('data-status', 'active');

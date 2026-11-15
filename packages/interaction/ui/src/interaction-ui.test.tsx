@@ -7,7 +7,7 @@ import { DeviceProvider, ThemeProvider, type DeviceProfile } from '@ruple/presen
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockExecutions } from './data';
 import { CarTodayView, InteractionPage, LongCycleAlertCard, TodayExecutions, type ExecutionCommands } from './index';
-import { isOpenAlert, reportedAt, type Execution } from './model';
+import { isOpenAlert, reportedAt, statusText, type Execution } from './model';
 import { sampleExecutions } from './sample-data';
 
 afterEach(() => { cleanup(); mockExecutions.reset(); });
@@ -32,6 +32,12 @@ describe('executions on the mock source', () => {
     expect(isOpenAlert({ ...alert, status: 'snoozed' })).toBe(false);
     expect(isOpenAlert({ ...alert, status: 'succeeded' })).toBe(false);
     expect(isOpenAlert(commute)).toBe(false);
+  });
+
+  it('tells a run waiting for the next dispatch apart from a planned one', () => {
+    expect(statusText({ ...commute, status: 'planned' })).toBe('예정');
+    expect(statusText({ ...commute, status: 'due' })).toBe('요청 준비 중');
+    expect(statusText({ ...sampleExecutions[2], status: 'due' })).toBe('알림 준비 중');
   });
 
   it('shows an empty state when nothing is planned today', () => {
@@ -160,7 +166,7 @@ describe('executions on the mock source', () => {
     await user.click(screen.getByRole('button', { name: '오늘은 안 할게요' }));
     expect(await screen.findByTestId('alert-card')).toHaveTextContent('세차한 지 3개월이 지났어요');
     await user.click(screen.getByRole('button', { name: '다음에' }));
-    expect(await screen.findByText(/에 다시 알려드려요\./)).toBeInTheDocument();
+    expect(await screen.findByText(/에 다시 알려 드려요\./)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('alert-card')).not.toBeInTheDocument());
   });
 
