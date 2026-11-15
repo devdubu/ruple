@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { apiErrorDetails } from '@ruple/platform-client';
 import {
-  ActivityIcon, AsyncContent, Button, Card, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState,
-  ErrorState, HomeCard, LoadingState, PageHeading, useDeviceProfile, type FeatureEntry,
+  ActivityIcon, Art, AsyncContent, Button, CancelledIcon, Card, ClockIcon, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle,
+  DoneIcon, EmptyState, ErrorState, GuidanceIcon, HomeCard, LoadingState, PageHeading, PausedIcon, PlaceIcon, ReminderIcon, WarningIcon, art, placeArt,
+  useDeviceProfile, type FeatureEntry,
 } from '@ruple/presentation';
 import { useAlerts, useCommandRunner, useExecutionSource, useTodayExecutions, useVehicleCancelSync } from './data';
 import {
-  alertTitle, executionSteps, formatDateTime, formatShortDate, formatTime, isActive, isGuidancePrompt, isOpenAlert, placeAddress, placeName,
-  reportedAt, statusText, type Execution, type ExecutionStatus,
+  alertTitle, executionSteps, formatDateTime, formatShortDate, formatTime, isActive, isGuidancePrompt, isOpenAlert, isPlace, placeAddress, placeName,
+  reportedAt, statusText, statusTone, withRo, type Execution, type ExecutionStatus, type StatusTone,
 } from './model';
 import { clearNotice, useNotice } from './notice';
 import type { ExecutionSource } from './sources';
@@ -62,8 +63,37 @@ function useExecutionCommands(): ExecutionCommands {
   };
 }
 
-const rowClass = 'grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-2';
-const labelClass = 'text-sm text-muted-foreground';
+// 카드 앞의 그림. 장소 종류(집·회사)를 먼저 보고, 없으면 장소·루틴 이름(세차·마트 등)에서 고른다. 루틴 화면과 같은 규칙이다.
+function executionArt(execution: Execution): string {
+  if (!isPlace(execution.target)) return art.maintenance;
+  return placeArt(execution.target.category, `${execution.target.name} ${execution.routineName}`, execution.action.type === 'notify' ? art.calendar : art.place);
+}
+
+const toneClass: Record<StatusTone, string> = {
+  waiting: 'bg-primary/10 text-primary',
+  moving: 'bg-primary text-primary-foreground',
+  done: 'bg-success/10 text-success',
+  stopped: 'bg-muted text-muted-foreground',
+  problem: 'bg-danger-surface text-destructive',
+  paused: 'bg-warning-surface text-warning',
+};
+
+// 상태 알약. 아이콘과 색이 먼저 읽히고 말은 짧게 붙는다. 길안내는 내비 화살표, 알림은 종으로 "보낸 뒤"를 나눈다.
+function StatusPill({ execution, large }: { execution: Execution; large?: boolean }) {
+  const tone = statusTone(execution);
+  const Icon = tone === 'moving' ? (execution.action.type === 'notify' ? ReminderIcon : GuidanceIcon)
+    : tone === 'done' ? DoneIcon : tone === 'stopped' ? CancelledIcon : tone === 'problem' ? WarningIcon : tone === 'paused' ? PausedIcon : ClockIcon;
+  return <span data-tone={tone} className={`inline-flex shrink-0 items-center rounded-full font-semibold ${large ? 'gap-2 px-4 py-1.5 text-xl' : 'gap-1.5 px-2.5 py-1 text-sm'} ${toneClass[tone]}`}>
+    <Icon aria-hidden="true" className={large ? 'size-5' : 'size-4'} /><span>{statusText(execution)}</span>
+  </span>;
+}
+
+// 장소 한 줄. 이름에 이미 들어 있는 장소(기본 이름 "회사까지 길안내")는 다시 쓰지 않는다.
+function placeHint(execution: Execution, title: string): string | null {
+  if (!isPlace(execution.target)) return null;
+  const name = placeName(execution);
+  return name && !title.includes(name) ? name : null;
+}
 
 // 카드 윗줄(시각 | 이름 | 상태)과 같은 열에 맞춘다. 단계 시각은 왼쪽 시각 칸에, 점은 이름이 시작하는 자리에, 단계 이름은 그 옆에.
 export function ExecutionTimeline({ execution }: { execution: Execution }) {
@@ -135,11 +165,14 @@ function CancelDialog({ execution, onConfirm, onClose }: { execution: Execution;
 // 오늘 실행 건 하나에 카드 하나: 시각, 루틴, 상태. 진행 중이면 아래에 타임라인. 누를 수 있는 명령은 서버의 allowed를 따른다.
 function TodayCard({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
   const [confirming, setConfirming] = useState(false);
-  return <li data-testid="execution-row" data-status={execution.status}><Card className="grid gap-4 border-0 p-6">
-    <div className="flex items-baseline gap-4">
-      <span className="w-12 shrink-0 text-sm text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
-      <span className="min-w-0 flex-1 truncate font-medium">{execution.routineName}</span>
-      <span className="shrink-0 text-sm text-muted-foreground">{statusText(execution)}</span>
+  return <li data-testid="execution-row" data-status={execution.status}><Card className="grid gap-4 border-0 p-5">
+    <div className="flex items-center gap-3">
+      <Art src={executionArt(execution)} size="xs" />
+      <div className="grid min-w-0 flex-1">
+        <span className="text-xl leading-tight font-bold tabular-nums">{formatTime(execution.dueAt)}</span>
+        <span className="truncate text-sm font-medium text-muted-foreground">{execution.routineName}</span>
+      </div>
+      <StatusPill execution={execution} />
     </div>
     {isActive(execution) && <ExecutionTimeline execution={execution} />}
     {execution.status === 'snoozed' && execution.snoozedUntil && <p className="text-sm text-muted-foreground">{formatDateTime(execution.snoozedUntil)}에 다시 알려요.</p>}
@@ -157,13 +190,13 @@ export function TodayExecutions({ executions, commands }: { executions: Executio
 
 // 지난 실행 한 건은 두 줄: 날짜·시각 / 루틴(말줄임)과 결과. 한 카드 안에서 구분선으로 나눈다.
 function PastRow({ execution }: { execution: Execution }) {
-  const failed = execution.status === 'failed';
-  return <li data-testid="past-row" className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
-    <div className="grid min-w-0 gap-1">
-      <span className="text-sm text-muted-foreground tabular-nums">{formatShortDate(execution.dueAt)} {formatTime(execution.dueAt)}</span>
+  return <li data-testid="past-row" className="flex items-center gap-3 py-4 first:pt-0 last:pb-0">
+    <Art src={executionArt(execution)} size="xs" />
+    <div className="grid min-w-0 flex-1 gap-0.5">
       <span className="truncate font-medium">{execution.routineName}</span>
+      <span className="text-sm text-muted-foreground tabular-nums">{formatShortDate(execution.dueAt)} {formatTime(execution.dueAt)}</span>
     </div>
-    <span className={`shrink-0 text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{statusText(execution)}</span>
+    <StatusPill execution={execution} />
   </li>;
 }
 
@@ -214,19 +247,26 @@ export function PastExecutions({ source }: { source: ExecutionSource }) {
 }
 
 // 장주기 알림. 알림형 루틴의 끝나지 않은 실행 건이다. 차량 동작은 하지 않는다.
-// 🚧 "다녀왔어요"의 해소 계약은 트랙 A 방문 판정과 맞춘 뒤. 지금은 목업에서만 되고, API 모드에서는 버튼 대신 준비 중 안내만 둔다(눌리지 않는 버튼을 보이지 않는다).
+// 🚧 "다녀왔어요"의 해소 계약은 트랙 A 방문 판정과 맞춘 뒤. 지금은 목업에서만 되고, API 모드에서는 버튼을 두지 않는다(눌리지 않는 버튼을 보이지 않는다).
+// 그림과 제목이 먼저, 장소·시각은 아이콘 한 줄. 라벨 행(장소·알림 시각)은 두지 않는다.
 export function LongCycleAlertCard({ execution, commands }: { execution: Execution; commands: ExecutionCommands }) {
-  return <Card data-testid="alert-card" className="grid gap-6 border-0 p-6">
-    <h3 className="text-xl font-semibold">{alertTitle(execution)}</h3>
-    <dl className={rowClass}>
-      <dt className={labelClass}>장소</dt><dd>{placeName(execution)}</dd>
-      <dt className={labelClass}>알림 시각</dt><dd>{formatDateTime(execution.dueAt)}</dd>
-    </dl>
+  const title = alertTitle(execution);
+  const hint = placeHint(execution, title);
+  return <Card data-testid="alert-card" className="grid gap-5 border-0 p-5">
+    <div className="flex items-center gap-4">
+      <Art src={executionArt(execution)} />
+      <div className="grid min-w-0 flex-1 gap-1">
+        <h3 className="text-xl leading-snug font-semibold">{title}</h3>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          {hint && <span className="inline-flex min-w-0 items-center gap-1"><PlaceIcon aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{hint}</span></span>}
+          <span className="inline-flex items-center gap-1 tabular-nums"><ClockIcon aria-hidden="true" className="size-4 shrink-0" />{formatDateTime(execution.dueAt)}</span>
+        </p>
+      </div>
+    </div>
     <div className={`grid gap-3 ${commands.resolve ? 'grid-cols-2' : 'grid-cols-1'}`}>
       <Button variant="secondary" disabled={!execution.allowed.snooze} onClick={() => commands.snooze(execution)}>다음에</Button>
       {commands.resolve && <Button onClick={() => commands.resolve?.(execution)}>다녀왔어요</Button>}
     </div>
-    {!commands.resolve && <p className="text-sm text-muted-foreground">방문 확인은 준비 중이에요.</p>}
   </Card>;
 }
 
@@ -235,29 +275,33 @@ export function CarTodayView({ executions, alerts, commands }: { executions: Exe
   // 열을 minmax(0,1fr)로 묶는다. 자동 열이면 카드가 제목 한 줄 폭(max-content)으로 늘어나 절반 폭 창을 넘친다.
   return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 break-keep" data-testid="car-today">
     {alerts.map((alert) => <Card key={alert.id} data-testid="alert-card" className="grid gap-6 border-0 p-6 sm:p-8">
-      <div className="grid gap-2">
-        <h2 className="text-2xl font-semibold sm:text-3xl">{alertTitle(alert)}</h2>
-        <p className="text-xl text-muted-foreground">{placeName(alert)}</p>
+      <div className="flex items-center gap-6">
+        <Art src={executionArt(alert)} size="lg" />
+        <div className="grid min-w-0 gap-2">
+          <h2 className="text-2xl font-semibold sm:text-3xl">{alertTitle(alert)}</h2>
+          {placeHint(alert, alertTitle(alert)) && <p className="flex items-center gap-2 text-xl text-muted-foreground"><PlaceIcon aria-hidden="true" className="size-6 shrink-0" /><span className="truncate">{placeName(alert)}</span></p>}
+        </div>
       </div>
       {/* 차량 창이 절반 폭(분할 1:1, 세로)이면 버튼을 세로로 쌓는다. 자동 열 계산은 좁은 창에서도 2열을 잡아 카드가 넘쳤다. */}
       <div className={`grid max-w-2xl grid-cols-1 gap-4 sm:gap-6 ${commands.resolve ? 'sm:grid-cols-2' : ''}`}>
         <Button size="lg" variant="secondary" className="order-last sm:order-none" disabled={!alert.allowed.snooze} onClick={() => commands.snooze(alert)}>다음에</Button>
         {commands.resolve && <Button size="lg" onClick={() => commands.resolve?.(alert)}>다녀왔어요</Button>}
       </div>
-      {!commands.resolve && <p className="text-lg text-muted-foreground">방문 확인은 준비 중이에요.</p>}
     </Card>)}
     <h2 className="text-xl font-medium text-muted-foreground">오늘 길안내</h2>
     {executions.length
       ? <ul className="grid gap-4">
         {executions.map((execution) => {
-          const failed = execution.status === 'failed';
           return <li key={execution.id} data-testid="execution-row" data-status={execution.status}>
-            {/* 좁은 창: 첫 줄 시각·상태, 둘째 줄 이름. 한 줄에 다 두면 이름이 두세 글자로 잘린다. 넓은 창: 한 줄. */}
-            <Card className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-0 p-6 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-x-8 sm:p-8">
-              <span className="text-2xl text-muted-foreground tabular-nums">{formatTime(execution.dueAt)}</span>
-              <span className="col-span-2 min-w-0 truncate text-2xl font-semibold sm:col-span-1">{execution.routineName}</span>
-              <span className={`col-start-2 row-start-1 justify-self-end text-xl sm:col-start-3 sm:justify-self-auto ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>{statusText(execution)}</span>
-              {execution.allowed.retry && <Button size="lg" variant="secondary" className="col-span-2 sm:col-span-1" onClick={() => commands.retry(execution)}>다시 시도</Button>}
+            {/* 그림 | 시각과 이름 | 상태. 좁은 창에서는 상태 알약이 이름 아래로 내려간다. 다시 시도는 넓은 창에서 같은 줄 끝, 좁은 창에서 아래 줄. */}
+            <Card className="flex flex-wrap items-center gap-x-6 gap-y-4 border-0 p-6 sm:p-8">
+              <Art src={executionArt(execution)} size="sm" />
+              <div className="grid min-w-0 flex-1 basis-40 gap-1">
+                <span className="text-3xl leading-tight font-bold tabular-nums">{formatTime(execution.dueAt)}</span>
+                <span className="truncate text-2xl font-medium">{execution.routineName}</span>
+              </div>
+              <StatusPill execution={execution} large />
+              {execution.allowed.retry && <Button size="lg" variant="secondary" className="w-full sm:w-auto" onClick={() => commands.retry(execution)}>다시 시도</Button>}
             </Card>
           </li>;
         })}
@@ -277,17 +321,20 @@ function CarExecutionView({ execution, commands, started: startedHere, onStarted
   const canStart = (execution.status === 'requested' || execution.status === 'accepted') && commands.start;
   // 길안내 확인이 먼저. 장주기 알림은 이 건을 처리한 뒤 오늘 목록에서 보여준다. 🚧 차량 팝업 여부·시점은 M4 알림 정책 미정.
   return <div className="grid gap-8 break-keep sm:gap-12" data-testid="car-execution">
-    <div className="grid gap-6">
-      <h1 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
-        {started ? `${place}로 안내 중` : `${place}로 길안내를 시작할까요?`}
-      </h1>
-      <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-6 gap-y-3 text-xl">
-        <dt className="text-muted-foreground">목적지</dt><dd>{placeAddress(execution) || place}</dd>
-        <dt className="text-muted-foreground">출발 예정</dt><dd>{formatTime(execution.dueAt)}</dd>
-      </dl>
-      {started && <p className="text-xl text-muted-foreground">내비 화면으로 넘어가면 이 화면은 닫혀요.</p>}
-      {!started && !canStart && !allowed.confirmNow && <p className="text-xl text-muted-foreground">차량 앱이 안내를 시작하면 여기에 표시돼요.</p>}
+    {/* 큰 그림과 질문 한 줄, 주소·시각은 아이콘 한 줄씩. 라벨 행(목적지·출발 예정)은 두지 않는다. */}
+    <div className="flex items-center gap-6 sm:gap-8">
+      <Art src={executionArt(execution)} size="lg" />
+      <div className="grid min-w-0 gap-3">
+        <h1 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
+          {started ? `${withRo(place)} 안내 중` : `${withRo(place)} 길안내를 시작할까요?`}
+        </h1>
+        <div className="grid gap-2 text-xl text-muted-foreground">
+          {placeAddress(execution) && <p className="flex items-center gap-2"><PlaceIcon aria-hidden="true" className="size-6 shrink-0" /><span className="min-w-0">{placeAddress(execution)}</span></p>}
+          <p className="flex items-center gap-2 tabular-nums"><ClockIcon aria-hidden="true" className="size-6 shrink-0" />{formatTime(execution.dueAt)}</p>
+        </div>
+      </div>
     </div>
+    {!started && !canStart && !allowed.confirmNow && <p className="text-xl text-muted-foreground">차량 앱이 안내를 시작하면 여기에 표시돼요.</p>}
     {/* 버튼은 운전석(왼쪽)에서 손이 닿는 폭 안에 둔다. 본문은 화면 폭을 따라 넓어진다. */}
     {/* 절반 폭 창에서는 세로로 쌓고 주 버튼을 위에 둔다. 두 열이면 '오늘은 안 할게요'가 두 줄로 꺾이고, 쌓으면 아래 버튼이 창 밖으로 밀린다. */}
     {started
@@ -342,9 +389,9 @@ export function InteractionPage() {
       })}
     </div>;
   }
-  // 제목 아래 설명 한 줄, 소제목 크기, 간격은 트랙 A 화면(추천 루틴)과 같게 둔다.
+  // 제목·소제목 크기와 간격은 트랙 A 화면(추천 루틴)과 같게 둔다. 제목 아래 설명 줄은 두지 않는다(글을 줄여 그림이 먼저 읽히게).
   return <div className="grid gap-8 break-keep">
-    <PageHeading title="실행과 알림" description="이동에 필요한 안내와 진행 상황을 확인하세요." />
+    <PageHeading title="실행과 알림" />
     <Toast />
     {/* 🚧 우상단 알림 아이콘은 셸(기초팀) 변경이라 진민에게 요청. 알림이 없으면 자리를 비워 둔다. */}
     {alertError}
@@ -363,8 +410,10 @@ function RecentRunCard() {
   const latest = data ? [...data].sort((a, b) => Date.parse(b.statusChangedAt) - Date.parse(a.statusChangedAt))[0] : undefined;
   const status = !data ? (isError ? '연결 안 됨' : '확인 중') : latest ? statusText(latest) : '기록 없음';
   const description = !data ? (isError ? '실행 상태를 불러오지 못했어요.' : '실행 상태를 불러오고 있어요.')
-    : latest ? `${formatShortDate(latest.dueAt)} ${formatTime(latest.dueAt)} ${latest.routineName} · ${statusText(latest)}` : '오늘 예정된 실행이 없어요.';
-  return <HomeCard title="최근 실행 상태" status={status} description={description} href="#/activity" actionLabel="실행과 알림 열기" />;
+    : latest ? `${formatTime(latest.dueAt)} · ${latest.routineName}` : '오늘 예정된 실행이 없어요.';
+  // 상태는 배지에 이미 있어 설명에 다시 쓰지 않는다. 그림은 가장 최근 건의 장소, 없으면 차.
+  return <HomeCard title="최근 실행 상태" status={status} description={description} href="#/activity" actionLabel="실행과 알림 열기"
+    art={latest ? executionArt(latest) : art.car} />;
 }
 
 export const interactionFeature: FeatureEntry = {

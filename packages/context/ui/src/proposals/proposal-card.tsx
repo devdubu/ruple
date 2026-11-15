@@ -1,7 +1,6 @@
 import { ApiError, apiErrorDetails } from '@ruple/platform-client';
-import { Badge, Button, Card, CardContent, CardTitle, InputField, useDeviceProfile, vehicleImage } from '@ruple/presentation';
+import { Art, art, Badge, Button, Card, CardContent, CardTitle, CycleRing, InputField, placeArt, useDeviceProfile, vehicleImage, WeekdayDots } from '@ruple/presentation';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Art, art, CycleRing, placeArt, WeekdayDots } from '../visuals';
 import { newCommandId, useRespondToProposal, type Modification, type Proposal, type ResponseBody, type ResponseKind, type ResponseResult } from './api';
 
 const weekdayNames = ['월', '화', '수', '목', '금', '토', '일'];
@@ -190,6 +189,12 @@ function Quiet({ children, ...props }: { children: ReactNode; disabled?: boolean
     className="min-h-11 px-3 text-base text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50">{children}</button>;
 }
 
+/** The picture for a proposal; the home card uses the same one so both screens show the same place. */
+export function proposalArt(proposal: Proposal) {
+  return proposal.routineKind === 'maintenance' ? art.maintenance
+    : placeArt(proposal.place.category, proposal.place.name, proposal.routineKind === 'commute' ? art.office : art.calendar);
+}
+
 export function ProposalCard({ proposal, onAnswered }: {
   proposal: Proposal; onAnswered: (result: ResponseResult, request: { proposalId: string; body: ResponseBody }) => void;
 }) {
@@ -213,8 +218,7 @@ export function ProposalCard({ proposal, onAnswered }: {
     });
   }
   const failure = respond.error ? apiErrorDetails(respond.error) : null;
-  const picture = proposal.routineKind === 'maintenance' ? art.maintenance
-    : placeArt(proposal.place.category, proposal.place.name, proposal.routineKind === 'commute' ? art.office : art.calendar);
+  const picture = proposalArt(proposal);
   const editLabel = proposal.routineKind === 'commute'
     ? (proposal.condition.leaving ? '시간으로 정하기' : '시간 바꾸기') : '주기 바꾸기';
 

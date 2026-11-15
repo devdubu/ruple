@@ -5,6 +5,7 @@ export * from './route-map';
 export { default as vehicleImage } from './assets/vehicle.webp';
 export * from './settings';
 export * from './icons';
+export * from './visuals';
 export * from './device';
 export * from './theme';
 export * from './components/ui/button';

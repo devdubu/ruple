@@ -4,7 +4,7 @@ import {
   DialogTitle, DialogTrigger,
 } from '@ruple/presentation';
 import { useState } from 'react';
-import { Art, placeArt } from '../visuals';
+import { Art, placeArt } from '@ruple/presentation';
 import { useLearnedPlaces, usePlaceAction, type LearnedPlace, type PlaceHold } from './api';
 
 const holdText: Record<string, string> = {

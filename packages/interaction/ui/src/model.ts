@@ -91,6 +91,33 @@ export function statusText(execution: Pick<Execution, 'status' | 'action' | 'can
   }
 }
 
+/**
+ * 상태를 그림으로 먼저 읽히게 하는 묶음. 화면은 묶음마다 아이콘과 색을 하나씩 쓴다.
+ * waiting 기다림(시계) · moving 차량·기기에 간 뒤(길안내·알림) · done 끝남 · stopped 취소·지남 · problem 실패·확인 안 됨 · paused 미룸.
+ * 취소 요청 중인 건은 아직 상태가 그대로여도 멈춘 쪽으로 보인다(statusText와 같은 규칙).
+ */
+export type StatusTone = 'waiting' | 'moving' | 'done' | 'stopped' | 'problem' | 'paused';
+export function statusTone(execution: Pick<Execution, 'status' | 'cancelRequestedAt'>): StatusTone {
+  if (execution.cancelRequestedAt && activeStatuses.includes(execution.status)) return 'stopped';
+  switch (execution.status) {
+    case 'planned': case 'due': return 'waiting';
+    case 'requested': case 'accepted': case 'in_progress': return 'moving';
+    case 'succeeded': return 'done';
+    case 'snoozed': return 'paused';
+    case 'failed': case 'unconfirmed': return 'problem';
+    case 'cancelled': case 'expired': return 'stopped';
+  }
+}
+
+/** "~로/~으로". 받침이 없거나 ㄹ 받침이면 "로", 그 밖의 받침은 "으로". 한글로 끝나지 않으면(영문·숫자) 둘 다 적는다. */
+export function withRo(word: string): string {
+  const last = word.trim().at(-1);
+  const code = last ? last.charCodeAt(0) - 0xac00 : -1;
+  if (code < 0 || code > 11171) return `${word}(으)로`;
+  const final = code % 28;
+  return final === 0 || final === 8 ? `${word}로` : `${word}으로`;
+}
+
 /** 차량에 요청한 뒤 끝나기 전. 차량 보고가 오면 상태가 넘어간다. */
 export const activeStatuses: readonly ExecutionStatus[] = ['requested', 'accepted', 'in_progress'];
 export const terminalStatuses: readonly ExecutionStatus[] = ['succeeded', 'failed', 'unconfirmed', 'cancelled', 'expired'];

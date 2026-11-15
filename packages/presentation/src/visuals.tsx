@@ -1,25 +1,27 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- every package that reaches this source must see the asset types
 /// <reference path="./assets.d.ts" />
 // Pictures and small charts that let a card be read at a glance. Images: Fluent Emoji 3D (MIT, assets/branding/licenses).
-import calendar from './assets/calendar.png';
-import car from './assets/car.png';
-import carwash from './assets/carwash.png';
-import family from './assets/family.png';
-import fuelCharge from './assets/fuel_charge.png';
-import home from './assets/home.png';
-import maintenance from './assets/maintenance.png';
-import mart from './assets/mart.png';
-import medical from './assets/medical.png';
-import office from './assets/office.png';
-import place from './assets/place.png';
-import religious from './assets/religious.png';
-import school from './assets/school.png';
-import transit from './assets/transit.png';
+// Shared by every feature so that a place looks the same on the recommendation, routine and run screens.
+import calendar from './assets/art/calendar.png';
+import car from './assets/art/car.png';
+import carwash from './assets/art/carwash.png';
+import family from './assets/art/family.png';
+import fuelCharge from './assets/art/fuel_charge.png';
+import home from './assets/art/home.png';
+import maintenance from './assets/art/maintenance.png';
+import mart from './assets/art/mart.png';
+import medical from './assets/art/medical.png';
+import office from './assets/art/office.png';
+import place from './assets/art/place.png';
+import religious from './assets/art/religious.png';
+import school from './assets/art/school.png';
+import transit from './assets/art/transit.png';
 
 export const art = { calendar, car, carwash, family, fuelCharge, home, maintenance, mart, medical, office, place, religious, school, transit };
 
+// Track A sends lower-case place categories; navigation favourites (track B) use HOME, OFFICE and EV_CHARGING_STATION.
 const byCategory: Record<string, string> = {
-  home, office, maintenance, fuel_charge: fuelCharge, mart, school, family, medical, religious,
+  home, office, maintenance, fuel_charge: fuelCharge, ev_charging_station: fuelCharge, mart, school, family, medical, religious,
 };
 // A place often has no category yet; its name is the next best hint.
 const byName: [RegExp, string][] = [
@@ -28,22 +30,24 @@ const byName: [RegExp, string][] = [
 ];
 
 export function placeArt(category: string | null | undefined, name: string | null | undefined, fallback = place) {
-  if (category && byCategory[category]) return byCategory[category];
+  const key = category?.toLowerCase();
+  if (key && byCategory[key]) return byCategory[key];
   return byName.find(([pattern]) => name && pattern.test(name))?.[1] ?? fallback;
 }
 
-export function Art({ src, size = 'md' }: { src: string; size?: 'sm' | 'md' | 'lg' }) {
-  const box = size === 'lg' ? 'size-24' : size === 'sm' ? 'size-12' : 'size-16';
+export function Art({ src, size = 'md' }: { src: string; size?: 'xs' | 'sm' | 'md' | 'lg' }) {
+  const box = size === 'lg' ? 'size-24' : size === 'sm' ? 'size-12' : size === 'xs' ? 'size-10' : 'size-16';
   return <img src={src} alt="" aria-hidden="true" draggable={false} className={`${box} shrink-0 object-contain drop-shadow-sm select-none`} />;
 }
 
 const weekdayNames = ['월', '화', '수', '목', '금', '토', '일'];
 
 /** Seven day chips; the chosen days stand out, so the pattern reads without words. */
-export function WeekdayDots({ days }: { days: number[] }) {
+export function WeekdayDots({ days, size = 'md' }: { days: readonly number[]; size?: 'sm' | 'md' }) {
+  const chip = size === 'sm' ? 'size-6 text-[11px]' : 'size-8 text-xs';
   return <div role="img" aria-label={`반복 요일 ${weekdayNames.filter((_, index) => days.includes(index + 1)).join(' ')}`} className="flex gap-1.5">
     {weekdayNames.map((name, index) => <span key={name} aria-hidden="true"
-      className={`grid size-8 place-items-center rounded-full text-xs font-semibold ${days.includes(index + 1) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{name}</span>)}
+      className={`grid ${chip} place-items-center rounded-full font-semibold ${days.includes(index + 1) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{name}</span>)}
   </div>;
 }
 

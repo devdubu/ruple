@@ -162,6 +162,17 @@ export function formatDateTime(iso: string, now: Date = new Date()): string {
   return `${year}${date.getMonth() + 1}월 ${date.getDate()}일 (${dayLabels[isoWeekday(date)]}) ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
+/** 다음 실행 날짜만 짧게. 오늘·내일은 말로, 그 밖은 날짜로 쓴다. 시각은 카드가 루틴 시각으로 크게 따로 보인다. */
+export function formatRelativeDay(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  const dayStart = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const days = Math.round((dayStart(date) - dayStart(now)) / 86_400_000);
+  if (days === 0) return '오늘';
+  if (days === 1) return '내일';
+  const year = date.getFullYear() === now.getFullYear() ? '' : `${date.getFullYear()}년 `;
+  return `${year}${date.getMonth() + 1}월 ${date.getDate()}일 (${dayLabels[isoWeekday(date)]})`;
+}
+
 // 🚧 루틴 이름 규칙은 계약 미정. 기본값은 "{장소명}까지 길안내", 내비가 이름 없이 준 장소만 주소를 쓴다. 사용자가 바꿀 수 있다.
 export function routineName(place: Place): string {
   return `${place.name.trim() || place.address}까지 길안내`;
