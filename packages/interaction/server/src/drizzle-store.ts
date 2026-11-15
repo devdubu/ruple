@@ -103,7 +103,8 @@ function toAction(row: typeof schema.vehicleAction.$inferSelect): VehicleActionR
     id: row.id, subjectRef: row.subjectRef, vehicleRef: row.vehicleRef, deviceRef: row.deviceRef, dataMode: row.dataMode as VehicleActionRecord['dataMode'],
     executionRef: row.executionRef, routineRef: row.routineRef, routineVersion: row.routineVersion, action: row.action as VehicleActionRecord['action'],
     attempt: row.attempt, userConfirmationRef: row.userConfirmationRef, status: row.status as VehicleActionRecord['status'],
-    requestedAt: row.requestedAt, sentAt: row.sentAt, expiresAt: row.expiresAt, lastReportAt: row.lastReportAt, createdAt: row.createdAt, updatedAt: row.updatedAt,
+    requestedAt: row.requestedAt, sentAt: row.sentAt, expiresAt: row.expiresAt, lastReportAt: row.lastReportAt, cancelRequestedAt: row.cancelRequestedAt,
+    createdAt: row.createdAt, updatedAt: row.updatedAt,
   };
 }
 function toReport(row: typeof schema.vehicleActionReport.$inferSelect): VehicleReportRecord {

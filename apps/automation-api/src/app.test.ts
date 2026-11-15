@@ -130,7 +130,7 @@ describe('automation-api executions', () => {
   let app: NestFastifyApplication | undefined;
   afterEach(async () => { await app?.close(); });
 
-  it('lists today, snoozes, cancels and pages past runs with the same error mapping as routines', async () => {
+  it('lists today, refuses snooze on guidance runs, cancels and pages past runs with the same error mapping as routines', async () => {
     const store = new MemoryRoutineStore();
     let nowIso = '2026-11-03T09:00:00.000Z';
     app = await createApp({ env: development, store, clock: { now: () => new Date(nowIso) } });
@@ -146,15 +146,12 @@ describe('automation-api executions', () => {
     const tomorrow = await app.inject({ method: 'GET', url: '/api/v1/executions' });
     expect(tomorrow.json().items).toHaveLength(1);
     const execution = tomorrow.json().items[0];
-    expect(execution).toMatchObject({ status: 'planned', routineName: '회사까지 길안내', allowed: { snooze: true, cancel: true, retry: false, confirmNow: true } });
+    expect(execution).toMatchObject({ status: 'planned', routineName: '회사까지 길안내', allowed: { snooze: false, cancel: true, retry: false, confirmNow: true } });
 
+    // 길안내 건은 연기하지 않습니다. 화면이 버튼을 숨겨도 서버가 다시 거부합니다.
     const snoozed = await app.inject({ method: 'POST', url: `/api/v1/executions/${execution.id}/snooze`, payload: { commandRef: 'cmd-s1' } });
-    expect(snoozed.statusCode).toBe(200);
-    expect(snoozed.json()).toMatchObject({ status: 'snoozed', snoozeCount: 1 });
-    const replay = await app.inject({ method: 'POST', url: `/api/v1/executions/${execution.id}/snooze`, payload: { commandRef: 'cmd-s1' } });
-    expect(replay.json()).toEqual(snoozed.json());
-    const again = await app.inject({ method: 'POST', url: `/api/v1/executions/${execution.id}/snooze`, payload: { commandRef: 'cmd-s2' } });
-    expect(again.statusCode).toBe(409);
+    expect(snoozed.statusCode).toBe(409);
+    expect((await app.inject({ method: 'GET', url: `/api/v1/executions/${execution.id}` })).json().status).toBe('planned');
 
     const cancelled = await app.inject({ method: 'POST', url: `/api/v1/executions/${execution.id}/cancel`, payload: { commandRef: 'cmd-k1' } });
     expect(cancelled.statusCode).toBe(200);
@@ -174,6 +171,11 @@ describe('automation-api executions', () => {
     expect(accepted.statusCode).toBe(200);
     expect(accepted.json()).toMatchObject({ status: 'accepted', timeline: expect.arrayContaining([{ status: 'accepted', at: '2026-11-03T22:25:02.000Z', source: 'vehicle_report' }]) });
     expect((await report({ reportRef: 'report-1', status: 'accepted' })).json().status).toBe('accepted');
+    // 차량이 가져간 뒤의 취소는 202. 상태는 그대로이고 취소 요청 시각만 남으며, 취소 버튼은 꺼집니다.
+    const cancelRequested = await app.inject({ method: 'POST', url: `/api/v1/executions/${requested.id}/cancel`, payload: { commandRef: 'cmd-k2' } });
+    expect(cancelRequested.statusCode).toBe(202);
+    expect(cancelRequested.json()).toMatchObject({ status: 'accepted', cancelRequestedAt: nowIso, allowed: { cancel: false } });
+    expect((await app.inject({ method: 'POST', url: `/api/v1/executions/${requested.id}/cancel`, payload: { commandRef: 'cmd-k3' } })).statusCode).toBe(409);
     expect((await report({ reportRef: 'report-2', status: 'succeeded' })).statusCode).toBe(409);
     expect((await report({ reportRef: 'report-3', status: 'delivered' })).statusCode).toBe(400);
     expect((await report({ reportRef: 'report-4', kind: 'delivery_receipt', status: 'delivered' })).statusCode).toBe(409);

@@ -121,6 +121,8 @@ export interface RoutineUnitOfWork {
   listOpenExecutions(routineIds: string[]): Promise<ExecutionState[]>;
   insertExecution(execution: ExecutionState, owner: ExecutionOwner, event: ExecutionEvent): Promise<void>;
   updateExecution(execution: ExecutionState, event: ExecutionEvent): Promise<void>;
+  /** 차량에 취소 요청을 보낸 시각만 적습니다. 상태 전이가 아니라 이력도 statusChangedAt도 건드리지 않습니다. */
+  markCancelRequested(executionId: string, at: Date): Promise<void>;
   /** 사용자 소유인 실행 건 하나. 다른 사용자의 건은 없는 것과 같습니다. */
   findExecution(subjectRef: string, executionId: string): Promise<StoredExecution | null>;
   listExecutionsForSubject(subjectRef: string, query: ExecutionQuery): Promise<StoredExecution[]>;

@@ -72,9 +72,32 @@ describe('InteractionService', () => {
     store = new MemoryInteractionStore(); service = new InteractionService(store, clock);
     await service.receiveVehicleAction(request());
     await service.listVehicleActions(car);
-    expect(await service.cancelRequest({ ...cancel, vehicleActionRef: null })).toMatchObject({ status: 202, body: { outcome: 'forwarded', status: 'sent' } });
+    expect(await service.cancelRequest({ ...cancel, vehicleActionRef: null })).toMatchObject({ status: 202, body: { outcome: 'forwarded', status: 'sent', cancelRequestedAt: nowIso } });
     expect(store.snapshot().outbox).toHaveLength(0);
     expect(await failure(service.cancelRequest({ ...cancel, executionId: ROUTINE, vehicleActionRef: null }))).toBe('not_found');
+  });
+
+  it('shows the car a cancel request on an action it already took and confirms the cancel through its report', async () => {
+    await service.receiveVehicleAction(request());
+    const [taken] = await service.listVehicleActions(car);
+    expect(taken.cancelRequestedAt).toBeNull();
+    await service.reportVehicleAction(car, ACTION, { reportRef: '11111111-2222-4333-8444-555555555555', status: 'accepted' });
+
+    const requestedAt = nowIso;
+    const cancel = { eventId: 'ffffffff-1111-4222-8333-444444444444', eventType: 'ExecutionCancelRequested', occurredAt: nowIso, executionId: EXECUTION, reason: 'user_cancel', vehicleActionRef: ACTION };
+    expect(await service.cancelRequest(cancel)).toMatchObject({ status: 202, body: { outcome: 'forwarded', status: 'accepted', cancelRequestedAt: requestedAt } });
+    nowIso = '2026-11-03T22:26:00.000Z';
+    // 같은 요청이 다시 와도 처음 시각을 지킨다. 작업은 아직 열려 있고 차량 화면에 취소 요청 시각이 보인다.
+    expect(await service.cancelRequest(cancel)).toMatchObject({ status: 202, body: { cancelRequestedAt: requestedAt } });
+    const [pending] = await service.listVehicleActions(car);
+    expect(pending).toMatchObject({ id: ACTION, status: 'accepted', cancelRequestedAt: requestedAt });
+    expect(store.snapshot().outbox).toHaveLength(1); // accepted 보고뿐. 취소는 아직 확정이 아니다.
+
+    const cancelled = await service.reportVehicleAction(car, ACTION, { reportRef: '11111111-2222-4333-8444-555555555556', status: 'cancelled', sdkEvent: 'route_cancelled' });
+    expect(cancelled).toMatchObject({ status: 201, body: { status: 'cancelled', cancelRequestedAt: requestedAt } });
+    expect(await service.listVehicleActions(car)).toEqual([]);
+    expect(store.snapshot().outbox.map((o) => o.payload.status)).toEqual(['accepted', 'cancelled']);
+    expect(await service.cancelRequest(cancel)).toMatchObject({ status: 200, body: { outcome: 'already_final', status: 'cancelled' } });
   });
 
   it('marks a reminder delivered when the first device fetches it and reports delivery once', async () => {

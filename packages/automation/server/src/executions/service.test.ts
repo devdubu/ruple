@@ -38,7 +38,7 @@ describe('ExecutionService', () => {
     await routines.create(actor, commute('cmd-2', { target: { ...office, poiId: 'TEST-POI-0003', name: '헬스장' } })); // 내일 07:30
     const today = await service.listToday(actor);
     expect(today.map((e) => [e.routineName, e.dueAt, e.status])).toEqual([['회사까지 길안내', '2026-11-03T09:30:00.000Z', 'planned']]);
-    expect(today[0].allowed).toEqual({ snooze: true, cancel: true, retry: false, confirmNow: true });
+    expect(today[0].allowed).toEqual({ snooze: false, cancel: true, retry: false, confirmNow: true }); // 길안내 건은 연기 없음
     expect(today[0].timeline).toEqual([{ status: 'planned', at: '2026-11-03T09:00:00.000Z', source: 'system' }]);
 
     // 18:30 건을 차량에 요청한 뒤 날이 바뀌어도 진행 중이면 오늘 목록에 남습니다.
@@ -52,8 +52,11 @@ describe('ExecutionService', () => {
     expect(await failure(service.listToday(actor, 'Mars/Olympus'))).toBe('invalid');
   });
 
-  it('snoozes within the policy limit and refuses after it', async () => {
-    await routines.create(actor, commute('cmd-1'));
+  it('snoozes a reminder within the policy limit, refuses after it, and refuses snooze on guidance runs outright', async () => {
+    await routines.create(actor, commute('cmd-0'));
+    expect(await failure(service.snooze(actor, firstExecutionId(), { commandRef: 'cmd-nav' }))).toBe('state_conflict');
+    store = new MemoryRoutineStore(); routines = new RoutineService(store, clock); service = new ExecutionService(store, clock);
+    await routines.create(actor, commute('cmd-1', { action: { type: 'notify', message: '세차한 지 3개월이 지났어요' } }));
     const id = firstExecutionId();
     const snoozed = body(await service.snooze(actor, id, { commandRef: 'cmd-s1' }));
     expect(snoozed).toMatchObject({ status: 'snoozed', snoozeCount: 1, snoozedUntil: '2026-11-10T09:00:00.000Z', dueAt: '2026-11-03T22:30:00.000Z' });
@@ -79,9 +82,18 @@ describe('ExecutionService', () => {
     expect((await service.get(actor, id)).status).toBe('requested');
     const requested = await service.cancel(actor, id, { commandRef: 'cmd-k1' });
     expect(requested.status).toBe(202);
-    expect(body(requested).status).toBe('requested');
+    expect(body(requested)).toMatchObject({ status: 'requested', cancelRequestedAt: nowIso, allowed: { cancel: false } });
     expect(store.snapshot().outbox.map((o) => o.eventType)).toEqual(['RoutineStateChanged', 'VehicleActionRequest', 'ExecutionCancelRequested']);
     expect(await failure(service.retry(actor, id, { commandRef: 'cmd-r1' }))).toBe('state_conflict');
+    // 요청 중에 다시 눌러도 차량에 두 번 보내지 않습니다. 같은 commandRef는 영수증 재생, 새 commandRef는 충돌.
+    expect((await service.cancel(actor, id, { commandRef: 'cmd-k1' })).status).toBe(202);
+    expect(await failure(service.cancel(actor, id, { commandRef: 'cmd-k4' }))).toBe('state_conflict');
+    expect(store.snapshot().outbox.filter((o) => o.eventType === 'ExecutionCancelRequested')).toHaveLength(1);
+    // 상태 전이가 아니므로 이력과 상태 시각은 그대로입니다.
+    expect((await service.get(actor, id)).timeline?.map((t) => t.status)).toEqual(['planned', 'due', 'requested']);
+    // 차량이 취소를 보고하면 그때 취소됩니다.
+    await service.applyReport(actor, id, { reportRef: 'rep-cancel-1', kind: 'vehicle_report', status: 'cancelled' });
+    expect(await service.get(actor, id)).toMatchObject({ status: 'cancelled', cancelReason: 'user_cancel', cancelRequestedAt: nowIso });
 
     await routines.create(actor, commute('cmd-2', { target: { ...office, poiId: 'TEST-POI-0003', name: '헬스장' } }));
     const planned = store.snapshot().executions.find((e) => e.status === 'planned')!;
@@ -138,7 +150,7 @@ describe('ExecutionService', () => {
         const dueAt = new Date(`${day}T07:30:00+09:00`);
         const execution = {
           id: `00000000-0000-4000-8000-00000000000${i}`, routineId, routineVersion: 1, dueAt, status: 'succeeded' as const, cancelReason: null, attempt: 0,
-          snoozedUntil: null, snoozeCount: 0, expiresAt: null, vehicleActionRef: `va-${i}`, presentationRef: null, lastError: null, statusChangedAt: dueAt,
+          snoozedUntil: null, snoozeCount: 0, expiresAt: null, vehicleActionRef: `va-${i}`, presentationRef: null, lastError: null, cancelRequestedAt: null, statusChangedAt: dueAt,
         };
         await uow.insertExecution(execution, { subjectRef: actor.subjectRef, vehicleRef: actor.vehicleRef, dataMode: actor.dataMode },
           { executionId: execution.id, fromStatus: null, toStatus: 'succeeded', source: 'vehicle_report', commandRef: null, reportRef: null, at: dueAt, receivedAt: dueAt, payload: null });

@@ -96,6 +96,19 @@ describe('RoutineService', () => {
     expect(store.snapshot().events.at(-2)).toMatchObject({ toStatus: 'cancelled', source: 'user', commandRef: 'cmd-2' });
   });
 
+  it('keeps a skipped day skipped when the routine is edited afterwards, but replans a day dropped by the edit itself', async () => {
+    const id = ((await service.create(actor, commute('cmd-1'))).body as { id: string }).id;
+    await service.skipNext(actor, id, { commandRef: 'cmd-2' }); // 수요일 07:30 건너뜀, 목요일 07:30 예정
+    const edited = await service.update(actor, id, { commandRef: 'cmd-3', seenVersion: 1, schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:40', tz: KST } });
+    // 시각을 바꿔도 사용자가 건너뛴 수요일은 다시 잡지 않습니다. 수정으로 닫힌 목요일 회차는 새 시각으로 다시 잡습니다.
+    expect(edited.body).toMatchObject({ version: 2, nextRunAt: '2026-11-04T22:40:00.000Z' });
+    expect(store.snapshot().executions.map((e) => [e.dueAt.toISOString(), e.status, e.cancelReason])).toEqual([
+      ['2026-11-03T22:30:00.000Z', 'cancelled', 'user_skip'],
+      ['2026-11-04T22:30:00.000Z', 'cancelled', 'routine_changed'],
+      ['2026-11-04T22:40:00.000Z', 'planned', null],
+    ]);
+  });
+
   it('marks deletion, hides the routine and keeps the history', async () => {
     const id = ((await service.create(actor, commute('cmd-1'))).body as { id: string }).id;
     const removed = await service.remove(actor, id, { commandRef: 'cmd-2', seenVersion: 1 });
@@ -132,6 +145,30 @@ describe('RoutineService', () => {
     expect(snapshot.outbox.map((o) => o.eventType)).toEqual(['RoutineStateChanged', 'ExecutionCancelRequested', 'RoutineStateChanged']);
   });
 
+  it('closes a delivered reminder right away when its routine changes, is turned off or deleted', async () => {
+    // 알림 건은 차량 동작이 없어 전달된 뒤에도 바로 취소합니다. 길안내 건(위 시험)만 차량 확인을 기다립니다.
+    const carwash = (commandRef: string) => commute(commandRef, { name: '세차 알림', action: { type: 'notify', message: '세차한 지 3개월이 지났어요' } });
+    const deliver = async (id: string) => store.transaction(async (uow) => {
+      const [open] = await uow.listOpenExecutions([id]);
+      await uow.updateExecution({ ...open, status: 'accepted', statusChangedAt: new Date(nowIso) }, {
+        executionId: open.id, fromStatus: 'requested', toStatus: 'accepted', source: 'delivery_receipt', commandRef: null, reportRef: null,
+        at: new Date(nowIso), receivedAt: new Date(nowIso), payload: null,
+      });
+    });
+    const id = ((await service.create(actor, carwash('cmd-1'))).body as { id: string }).id;
+    await deliver(id);
+    await service.update(actor, id, { commandRef: 'cmd-2', seenVersion: 1, schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:20', tz: KST } });
+    expect(store.snapshot().executions.map((e) => [e.status, e.cancelReason])).toEqual([['cancelled', 'routine_changed'], ['planned', null]]);
+    await deliver(id);
+    await service.toggle(actor, id, { commandRef: 'cmd-3', seenVersion: 2, active: false });
+    expect(store.snapshot().executions.map((e) => e.status)).toEqual(['cancelled', 'cancelled']);
+    await service.toggle(actor, id, { commandRef: 'cmd-4', seenVersion: 2, active: true });
+    await deliver(id);
+    await service.remove(actor, id, { commandRef: 'cmd-5', seenVersion: 2 });
+    expect(store.snapshot().executions.map((e) => [e.status, e.cancelReason])).toEqual([['cancelled', 'routine_changed'], ['cancelled', 'routine_changed'], ['cancelled', 'routine_deleted']]);
+    expect(store.snapshot().outbox.map((o) => o.eventType)).not.toContain('ExecutionCancelRequested');
+  });
+
   describe('track A approvals', () => {
     const approval = () => JSON.parse(readFileSync(new URL('../../../../../contracts/drafts/automation-routines/examples.json', import.meta.url), 'utf8'))
       .valid.find((e: { name: string }) => e.name === 'approve-commute-request').value as Record<string, unknown>;
@@ -162,13 +199,22 @@ describe('RoutineService', () => {
       expect(approved.routine.nextRunAt).toBe('2026-11-03T00:00:00.000Z');
       const event = { ...read('baseline-visit-event'), routineRef: approved.routineRef };
       nowIso = '2026-11-14T15:00:00.000Z';
+      // 알림이 이미 폰·차량에 전달된 뒤 트랙 A가 방문을 감지한 경우. 전달된 알림은 차량 확인 없이 바로 닫혀야 합니다.
+      await store.transaction(async (uow) => {
+        const [open] = await uow.listOpenExecutions([approved.routineRef]);
+        await uow.updateExecution({ ...open, status: 'accepted', statusChangedAt: new Date(nowIso) }, {
+          executionId: open.id, fromStatus: 'requested', toStatus: 'accepted', source: 'delivery_receipt', commandRef: null, reportRef: null,
+          at: new Date(nowIso), receivedAt: new Date(nowIso), payload: null,
+        });
+      });
       const result = await service.applyBaseline(carwashOwner, event);
       expect(result.status).toBe(200);
       expect(result.body).toMatchObject({ outcome: 'applied', routineRef: approved.routineRef, routineVersion: 2, routine: { version: 2, nextRunAt: '2026-12-19T02:00:00.000Z', schedule: { type: 'once', at: '2026-12-19T02:00:00.000Z' } } });
       const snapshot = store.snapshot();
       expect(snapshot.versions.map((v) => [v.version, v.changeNote])).toEqual([[1, null], [2, 'baseline_updated']]);
       expect(snapshot.versions[1].conditions).toMatchObject({ condition: { kind: 'accumulation' }, baseline: { item: 'visit' } });
-      expect(snapshot.executions.map((e) => e.status).sort()).toEqual(['cancelled', 'planned']);
+      expect(snapshot.executions.map((e) => [e.status, e.cancelReason])).toEqual([['cancelled', 'routine_changed'], ['planned', null]]);
+      expect(snapshot.outbox.map((o) => o.eventType)).not.toContain('ExecutionCancelRequested');
       expect(await service.applyBaseline(carwashOwner, event)).toEqual(result);
       expect(await failure(service.applyBaseline(carwashOwner, { ...event, commandRef: 'baseline:11111111-2222-4333-8444-555555555555:11111111-2222-4333-8444-555555555556', routineVersion: '3' }))).toBe('state_conflict');
       expect(await failure(service.applyBaseline(actor, event))).toBe('invalid');

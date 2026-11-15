@@ -124,6 +124,7 @@ export const execution = app.table('execution', {
   vehicleActionRef: text('vehicle_action_ref'),
   presentationRef: text('presentation_ref'),
   lastError: text('last_error'),
+  cancelRequestedAt: timestamptz('cancel_requested_at'),
   ...auditColumns,
 }, (t) => [
   foreignKey({ columns: [t.routineId, t.routineVersion], foreignColumns: [routineVersion.routineId, routineVersion.version], name: 'execution_routine_version_fk' }),

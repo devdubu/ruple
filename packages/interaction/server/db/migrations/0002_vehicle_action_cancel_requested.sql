@@ -1,0 +1,1 @@
+ALTER TABLE "app"."vehicle_action" ADD COLUMN "cancel_requested_at" timestamp with time zone;

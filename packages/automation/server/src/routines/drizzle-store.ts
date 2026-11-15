@@ -93,6 +93,10 @@ function unitOfWork(tx: Tx): SchedulerUnitOfWork {
       await tx.update(schema.execution).set({ ...columns, updatedAt: statusChangedAt }).where(eq(schema.execution.id, id));
       await tx.insert(schema.executionEvent).values({ id: randomUUID(), ...event });
     },
+    async markCancelRequested(executionId, at) {
+      // updated_at은 statusChangedAt으로 읽히므로 여기서는 바꾸지 않습니다.
+      await tx.update(schema.execution).set({ cancelRequestedAt: at }).where(eq(schema.execution.id, executionId));
+    },
     async findExecution(subjectRef, executionId) {
       const [row] = await tx.select().from(schema.execution)
         .where(and(eq(schema.execution.subjectRef, subjectRef), eq(schema.execution.id, executionId))).limit(1);
@@ -196,7 +200,7 @@ function toExecution(row: typeof schema.execution.$inferSelect): ExecutionState 
     status: row.status as ExecutionState['status'], cancelReason: row.cancelReason as ExecutionState['cancelReason'],
     attempt: row.attempt, snoozedUntil: row.snoozedUntil, snoozeCount: row.snoozeCount, expiresAt: row.expiresAt,
     vehicleActionRef: row.vehicleActionRef, presentationRef: row.presentationRef, lastError: row.lastError,
-    statusChangedAt: row.updatedAt,
+    cancelRequestedAt: row.cancelRequestedAt, statusChangedAt: row.updatedAt,
   };
 }
 
