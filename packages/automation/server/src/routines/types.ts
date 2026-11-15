@@ -157,7 +157,10 @@ export interface TestClockRecord {
 /** 판정 루프가 쓰는 읽기·쓰기. 사용자 범위를 넘어 켜진 루틴 전체를 봅니다. */
 export interface SchedulerUnitOfWork extends RoutineUnitOfWork {
   listActiveRoutines(): Promise<Array<{ routine: RoutineRecord; version: RoutineVersionRecord }>>;
-  /** 같은 차량에서 차량 전달 대기~안내 중인 실행 건. 한 차량에 길안내 하나 규칙에 씁니다. */
+  /**
+   * 같은 차량에서 차량 전달 대기~안내 중인 길안내 건. 한 차량에 길안내 하나 규칙에 씁니다.
+   * 차량에 보낸 건(vehicleActionRef 있음)만 셉니다. 같은 차량 루틴의 알림(장주기·정비)은 폰에 떠 있어도 차량을 붙잡지 않습니다.
+   */
   listActiveExecutionsForVehicle(vehicleRef: string): Promise<ExecutionState[]>;
   findPolicy(subjectRef: string, routineId: string): Promise<StoredPolicy | null>;
   getTestClock(subjectRef: string): Promise<TestClockRecord | null>;

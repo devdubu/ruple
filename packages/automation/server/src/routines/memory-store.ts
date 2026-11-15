@@ -171,7 +171,8 @@ export class MemoryRoutineStore implements RoutineStore {
           });
       },
       async listActiveExecutionsForVehicle(vehicleRef) {
-        return [...s.executions.values()].filter((e) => e.vehicleRef === vehicleRef && ACTIVE.includes(e.status)).map((e) => clone(withoutOwner(e)));
+        return [...s.executions.values()].filter((e) => e.vehicleRef === vehicleRef && ACTIVE.includes(e.status) && e.vehicleActionRef !== null)
+          .map((e) => clone(withoutOwner(e)));
       },
       async findPolicy(subjectRef, routineId) {
         return clone(s.policies.find((p) => p.subjectRef === subjectRef && p.routineId === routineId)
