@@ -8,6 +8,7 @@ import { appendReaction, reactionOf, routineReactionOf } from '../outbox/reactio
 import { baselineSchedule, parseBaselineUpdate, type BaselineResult } from './baselines';
 import { runCommand } from './command-runner';
 import { RoutineError } from './errors';
+import { nextPlannableDueAt } from './planning';
 import type {
   ApprovedFrom, CommandKind, DataMode, ExecutionOwner, PlaceTarget, ReceiptResult, RoutineAction, RoutineKind, RoutineRecord,
   RoutineSource, RoutineStore, RoutineTarget, RoutineUnitOfWork, RoutineVersionRecord, StateTarget,
@@ -286,9 +287,9 @@ export class RoutineService {
     return { version, open };
   }
 
-  /** after 이후 첫 예정 시각에 planned 실행 건을 만듭니다. 시간 일정이 아니거나 남은 회차가 없으면 만들지 않습니다. */
+  /** after 이후 아직 쓰지 않은 첫 회차에 planned 실행 건을 만듭니다(planning.ts). 시간 일정이 아니거나 남은 회차가 없으면 만들지 않습니다. */
   private async plan(uow: RoutineUnitOfWork, routine: RoutineRecord, version: RoutineVersionRecord, after: Date, now: Date): Promise<ExecutionState | null> {
-    const dueAt = nextDueAt(version.schedule, after);
+    const dueAt = await nextPlannableDueAt(uow, routine, version.schedule, after);
     if (!dueAt) return null;
     const { execution, event } = createPlanned({
       id: randomUUID(), routineId: routine.id, routineVersion: version.version, dueAt,

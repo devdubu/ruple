@@ -98,3 +98,25 @@ export function nextDueAt(schedule: Schedule, after: Date): Date | null {
       return null;
   }
 }
+
+/**
+ * 회차 키. 한 루틴은 일정 시간대의 하루에 회차 하나만 가집니다. 매주·주기 일정은 그 날짜(YYYY-MM-DD)가 키이고,
+ * 시간대가 없는 once 일정은 예정 순간 자체가 키입니다.
+ */
+export function occurrenceKey(schedule: Schedule, instant: Date): string {
+  if (schedule.type === 'weekly' || schedule.type === 'interval') {
+    const { year, month, day } = wallClock(instant, schedule.tz);
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  return instant.toISOString();
+}
+
+/** after 이후 첫 예정 시각 가운데 이미 쓴 회차(taken)를 건너뛴 시각. 남은 회차가 없으면 null입니다. */
+export function nextFreeDueAt(schedule: Schedule, after: Date, taken: ReadonlySet<string>): Date | null {
+  let candidate = nextDueAt(schedule, after);
+  for (let guard = 0; candidate && guard < 1000; guard += 1) {
+    if (!taken.has(occurrenceKey(schedule, candidate))) return candidate;
+    candidate = nextDueAt(schedule, candidate);
+  }
+  return null;
+}

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ExecutionService } from '../executions/service';
 import { MemoryRoutineStore } from '../routines/memory-store';
 import { RoutineService, type Actor, type CreateRoutineInput } from '../routines/service';
 import { runEvaluationCycle, subjectNow } from './evaluate';
@@ -68,6 +69,34 @@ describe('evaluation cycle', () => {
     const states = executions();
     expect(states.map((e) => e.status).sort()).toEqual(['planned', 'requested', 'succeeded']);
     expect(states.find((e) => e.status === 'planned')?.dueAt).toBe('2026-11-04T22:30:00.000Z');
+  });
+
+  it('does not plan the same day again when the run ended before its time', async () => {
+    const r = (await service.create(actor, commute('cmd-1'))).body as { id: string };
+    nowIso = '2026-11-03T22:20:00.000Z'; // 수요일 07:20 KST, 예정 07:30
+    await cycle();
+    // 예정 시각보다 일찍 길안내가 끝납니다. 같은 07:30 회차를 다시 잡아 차량에 또 요청하면 안 됩니다.
+    await store.transaction(async (uow) => {
+      const [first] = await uow.listOpenExecutions([r.id]);
+      await uow.updateExecution({ ...first, status: 'succeeded', statusChangedAt: new Date(nowIso) }, {
+        executionId: first.id, fromStatus: 'requested', toStatus: 'succeeded', source: 'vehicle_report', commandRef: null, reportRef: 'r1',
+        at: new Date(nowIso), receivedAt: new Date(nowIso), payload: null,
+      });
+    });
+    nowIso = '2026-11-03T22:25:00.000Z';
+    expect(await cycle()).toMatchObject({ planned: 1, requested: 0 });
+    expect(executions().map((e) => [e.status, e.dueAt])).toEqual([['succeeded', '2026-11-03T22:30:00.000Z'], ['planned', '2026-11-04T22:30:00.000Z']]);
+    expect(outboxTypes().filter((t) => t === 'VehicleActionRequest')).toHaveLength(1);
+  });
+
+  it('keeps a run the user cancelled for today cancelled and plans the next day', async () => {
+    await service.create(actor, commute('cmd-1'));
+    const [today] = store.snapshot().executions;
+    await new ExecutionService(store, clock).cancel(actor, today.id, { commandRef: 'cmd-c' });
+    expect(await cycle()).toMatchObject({ planned: 1 });
+    expect(executions().map((e) => [e.status, e.dueAt])).toEqual([['cancelled', '2026-11-03T22:30:00.000Z'], ['planned', '2026-11-04T22:30:00.000Z']]);
+    // 다음 판정에서도 그대로입니다.
+    expect(await cycle()).toMatchObject({ planned: 0 });
   });
 
   it('expires a request nobody accepted and marks a silent guidance unconfirmed', async () => {

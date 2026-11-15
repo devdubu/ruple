@@ -96,6 +96,19 @@ describe('RoutineService', () => {
     expect(store.snapshot().events.at(-2)).toMatchObject({ toStatus: 'cancelled', source: 'user', commandRef: 'cmd-2' });
   });
 
+  it('keeps a skipped day skipped when the routine is edited afterwards, but replans a day dropped by the edit itself', async () => {
+    const id = ((await service.create(actor, commute('cmd-1'))).body as { id: string }).id;
+    await service.skipNext(actor, id, { commandRef: 'cmd-2' }); // 수요일 07:30 건너뜀, 목요일 07:30 예정
+    const edited = await service.update(actor, id, { commandRef: 'cmd-3', seenVersion: 1, schedule: { type: 'weekly', days: [1, 2, 3, 4, 5], time: '07:40', tz: KST } });
+    // 시각을 바꿔도 사용자가 건너뛴 수요일은 다시 잡지 않습니다. 수정으로 닫힌 목요일 회차는 새 시각으로 다시 잡습니다.
+    expect(edited.body).toMatchObject({ version: 2, nextRunAt: '2026-11-04T22:40:00.000Z' });
+    expect(store.snapshot().executions.map((e) => [e.dueAt.toISOString(), e.status, e.cancelReason])).toEqual([
+      ['2026-11-03T22:30:00.000Z', 'cancelled', 'user_skip'],
+      ['2026-11-04T22:30:00.000Z', 'cancelled', 'routine_changed'],
+      ['2026-11-04T22:40:00.000Z', 'planned', null],
+    ]);
+  });
+
   it('marks deletion, hides the routine and keeps the history', async () => {
     const id = ((await service.create(actor, commute('cmd-1'))).body as { id: string }).id;
     const removed = await service.remove(actor, id, { commandRef: 'cmd-2', seenVersion: 1 });

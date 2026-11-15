@@ -4,10 +4,11 @@ import { resolvePolicy, type NotificationPolicy } from '../domain/policy';
 import { nextDueAt } from '../domain/schedule';
 import type { Clock } from '../domain/time';
 import { appendReaction, reactionOf } from '../outbox/reactions';
+import { nextPlannableDueAt } from '../routines/planning';
 import type { RoutineRecord, RoutineStore, RoutineVersionRecord, SchedulerUnitOfWork, TestClockRecord } from '../routines/types';
 
 // M4 판정 루프. 워커가 1분마다 부릅니다. 저장 규칙 문서의 "판정 루프"를 코드로 옮긴 것입니다.
-//  1. 켜진 루틴마다 열린 실행 건이 없으면 다음 예정 시각에 planned를 만듭니다.
+//  1. 켜진 루틴마다 열린 실행 건이 없으면 아직 쓰지 않은 다음 회차에 planned를 만듭니다. 같은 날 끝났거나 사용자가 닫은 회차는 건너뜁니다.
 //  2. 시계만 보고 되는 전이(깨우기·만료·미확인)를 적용합니다.
 //  3. 예정 시각이 사전 알림 간격 안에 들어온 planned를 due로 바꿉니다. 🚧 차량 상태 조건(트랙 A 근거)은 아직 보지 않습니다.
 //  4. due를 요청으로 바꿉니다. 길안내는 차량 작업 요청, 알림은 표시 요청을 outbox에 넣습니다. 한 차량에 길안내는 하나만 보냅니다.
@@ -98,7 +99,7 @@ async function applyTimeouts(
 }
 
 async function plan(uow: SchedulerUnitOfWork, routine: RoutineRecord, version: RoutineVersionRecord, after: Date, newId: () => string): Promise<ExecutionState | null> {
-  const dueAt = nextDueAt(version.schedule, after);
+  const dueAt = await nextPlannableDueAt(uow, routine, version.schedule, after);
   if (!dueAt) return null;
   const { execution, event } = createPlanned({
     id: newId(), routineId: routine.id, routineVersion: version.version, dueAt,
